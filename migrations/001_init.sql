@@ -1,4 +1,4 @@
--- hakeem-auth issuer schema. No tokens are ever stored here.
+-- AuthSign issuer schema. No tokens are ever stored here.
 -- MySQL 5.7+/8.0. Run once on the issuer's database.
 
 CREATE TABLE IF NOT EXISTS `clients` (

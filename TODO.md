@@ -46,7 +46,10 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] `Issuer/introspect` — RFC 7662, local verify + revocation, fail-closed `active:false`
 - [x] `Issuer/RateLimiter` + `Client/Cache/FileCache` — fixed-window limit by IP and client
       on `/oauth/token` and `/oauth/introspect` (Retry-After on 429)
-- [ ] `/admin/*` (clients, scopes, keys, audit) admin UI
+- [x] `/admin/*` admin panel: login (sessions, CSRF, CSP, login rate-limit), client CRUD,
+      one-time secrets + rotation, enable/disable, revoke, signing-key lifecycle, audit log.
+      Backends: Array (tests), File/JSON (local, no DB), PDO (prod); `bin/authsign-admin` to
+      seed accounts; migration `002_admin.sql`. Verified end-to-end over HTTP.
 - [x] Tests: issue happy-path, bad secret, scope clamp, rotation, revocation list output
 
 ## Milestone 5 — Yii adapters
@@ -57,9 +60,10 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] Example configs for a consumer project and for Hakeem API
 
 ## Milestone 6 — Integration + rollout
-- [ ] Minimal runnable issuer in `examples/` + README quick-start
+- [x] Minimal runnable pilot in `examples/pilot/pilot.php` (admin→issue→verify→revoke, no DB)
+- [x] `examples/pilot/PILOT.md` — recipe to run a real project in `report` mode, then enforce
 - [ ] Inventory script: list clients from `tbl_auth_users` + last activity
-- [ ] Pilot: profession-certificate or sick-leave on the new token
+- [ ] Pilot deploy: profession-certificate on the new token (report mode) — needs prod access
 - [ ] Hakeem API in `report` mode; watch logs for unexpected rejects
 - [ ] Waves of projects → My Hakeem last
 - [ ] Switch Hakeem API to `enforce`, remove legacy headers, retire old server, final secret rotation
