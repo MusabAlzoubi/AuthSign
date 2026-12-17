@@ -1,0 +1,71 @@
+# authsign — TODO
+
+Status: `[ ]` todo · `[~]` in progress · `[x]` done
+
+## Milestone 1 — Crypto + JWT core (no dependencies)
+- [x] Project skeleton, `composer.json`, PSR-4 `AuthSign\`
+- [x] `Support/Base64Url` — RFC 4648 §5 encode/decode
+- [x] `Support/Clock` + `SystemClock` — injectable time for tests
+- [x] `Jwt/Algorithm/Es256` — sign/verify, DER↔raw(64) conversion
+- [x] `Jwt/KeyPair` — generate, load PEM, export public PEM + JWK (x/y)
+- [x] `Jwt/Jwks` — build a key set; parse JSON → public PEM by `kid` (P-256 SPKI rebuild)
+- [x] `Jwt/Claims` — typed claim accessor
+- [x] `Jwt/TokenBuilder` — RFC 9068 `at+jwt`, iss/aud/sub/scope/iat/nbf/exp/jti
+- [x] `Jwt/TokenVerifier` — pinned alg, kid lookup, signature, iss/aud/exp/nbf (+leeway)
+- [x] `Jwt/Exception/*` — Invalid / Expired / Signature / Jwt
+- [x] `Scope/Scope` — parse, `has()`, grant matching
+- [x] No-dep test runner `tests/run.php`
+- [x] Tests: Base64Url, Es256 (incl. tamper), KeyPair/JWKS round-trip, TokenVerifier (all
+      rejection paths), Scope
+- [x] `Scope/ScopeMapper` — route + HTTP method → required `module:read|write` (+ overrides)
+- [ ] PHPUnit test suite mirroring `tests/run.php` for CI
+
+## Milestone 2 — Client
+- [x] `Client/Cache` interface (get/set/delete) + `Client/Lock` (mutex) interface
+- [x] `Client/Http` interface + `CurlHttpClient` (timeout, TLS-required outside dev)
+- [x] `Client/TokenProvider` interface
+- [x] `Client/CachingTokenClient` — client_credentials fetch, cache by client+scope,
+      refresh `refreshSkew`s before exp, single-flight via lock, retry-once on `invalid_token`
+- [x] Tests: cache hit/miss, expiry refresh, concurrent single-flight, error handling
+
+## Milestone 3 — Guard
+- [x] `Guard/JwksProvider` — fetch+cache JWKS, refetch on unknown kid (≤1/min), 24h stale
+- [x] `Guard/RevocationList` — fetch+cache `revoked_before` per client, 60s TTL
+- [x] `Guard/GuardResult` — allow / 401 / 403 with reason + `WWW-Authenticate`
+- [x] `Guard/ResourceGuard` — public list → header → verify → scope → revocation
+- [x] Tests: every allow/deny branch, stale-JWKS fallback, revoked client
+
+## Milestone 4 — Issuer (PHP 8.2 service)
+- [x] DB migrations: `clients`, `client_secrets`, `signing_keys`, `audit_log`
+- [x] `Issuer/KeyStore` — active/next/retired keys, rotation, private key from env/secret
+- [x] `Issuer/ClientRepository` — lookup, secret check (SHA-256, two active secrets), scopes
+- [x] `Issuer/Issuer` — validate client_credentials, clamp scope to allowed, mint token
+- [x] HTTP: `POST /oauth/token`, `GET /.well-known/jwks.json`,
+      `GET /.well-known/oauth-authorization-server`, `GET /oauth/revocations`,
+      `POST /oauth/introspect`
+- [x] `Issuer/introspect` — RFC 7662, local verify + revocation, fail-closed `active:false`
+- [x] `Issuer/RateLimiter` + `Client/Cache/FileCache` — fixed-window limit by IP and client
+      on `/oauth/token` and `/oauth/introspect` (Retry-After on 429)
+- [ ] `/admin/*` (clients, scopes, keys, audit) admin UI
+- [x] Tests: issue happy-path, bad secret, scope clamp, rotation, revocation list output
+
+## Milestone 5 — Yii adapters
+- [x] `Yii/Cache/YiiCacheAdapter`, `Yii/Lock/YiiLockAdapter`
+- [x] `Yii/AuthClient` — component exposing `token()` over `CachingTokenClient`
+- [x] `Yii/ClientTokenFilter` — action filter over `ResourceGuard`; modes off|report|enforce;
+      accepts legacy header names during migration
+- [x] Example configs for a consumer project and for Hakeem API
+
+## Milestone 6 — Integration + rollout
+- [ ] Minimal runnable issuer in `examples/` + README quick-start
+- [ ] Inventory script: list clients from `tbl_auth_users` + last activity
+- [ ] Pilot: profession-certificate or sick-leave on the new token
+- [ ] Hakeem API in `report` mode; watch logs for unexpected rejects
+- [ ] Waves of projects → My Hakeem last
+- [ ] Switch Hakeem API to `enforce`, remove legacy headers, retire old server, final secret rotation
+
+## Cross-cutting
+- [ ] README with quick-start for issuer, client, guard
+- [ ] CHANGELOG, LICENSE
+- [ ] CI: PHPUnit on 7.4 + 8.2, gitleaks, PHPStan
+- [ ] Threat-model notes: `alg` pinning, kid allowlist, no token logging, TLS required

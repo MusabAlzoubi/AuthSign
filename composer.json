@@ -1,0 +1,32 @@
+{
+    "name": "musab/authsign",
+    "description": "Self-contained OAuth2 client_credentials auth for Hakeem: issuer, client and resource-server guard with locally verified ES256 JWTs. No runtime dependencies.",
+    "type": "library",
+    "license": "proprietary",
+    "require": {
+        "php": ">=7.4",
+        "ext-openssl": "*",
+        "ext-json": "*"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^9.5"
+    },
+    "suggest": {
+        "yiisoft/yii2": "Thin Yii2 adapters (AuthClient component, ClientTokenFilter) live under AuthSign\\Yii",
+        "ext-apcu": "Fast shared token cache for the client"
+    },
+    "autoload": {
+        "psr-4": {
+            "AuthSign\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "AuthSign\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable"
+}
