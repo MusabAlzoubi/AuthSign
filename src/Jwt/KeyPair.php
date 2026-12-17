@@ -122,6 +122,27 @@ final class KeyPair
     }
 
     /**
+     * Export the private key as PEM. For key provisioning only: the result is a
+     * secret — show it once to put in the issuer's env/secret store, never log or
+     * persist it in the database.
+     *
+     * @throws JwtException when this key pair has no private part.
+     */
+    public function privatePem(): string
+    {
+        if ($this->privateKey === null) {
+            throw new JwtException('This key pair has no private key to export.');
+        }
+
+        $pem = '';
+        if (!openssl_pkey_export($this->privateKey, $pem)) {
+            throw new JwtException('Could not export the private key.');
+        }
+
+        return $pem;
+    }
+
+    /**
      * The public JWK for this key, for a JWKS document.
      *
      * @return array<string,string>
