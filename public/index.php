@@ -24,6 +24,7 @@ require is_file($autoload) ? $autoload : dirname(__DIR__) . '/autoload.php';
 
 use AuthSign\Client\Cache\FileCache;
 use AuthSign\Issuer\Exception\OAuthException;
+use AuthSign\Issuer\FormFields;
 use AuthSign\Issuer\Issuer;
 use AuthSign\Issuer\RateLimiter;
 use AuthSign\Issuer\TokenEndpoint;
@@ -85,14 +86,14 @@ $path = '/' . ltrim(preg_replace('#^.*/index\.php#', '', $path) ?: $path, '/');
 try {
     if ($method === 'POST' && $path === '/oauth/token') {
         [$clientId, $clientSecret] = resolveClientCredentials();
-        echo json_encode($endpoint->token($clientIp, $clientId, $clientSecret, $_POST));
+        echo json_encode($endpoint->token($clientIp, $clientId, $clientSecret, FormFields::normalise($_POST)));
         return;
     }
 
     if ($method === 'POST' && $path === '/oauth/introspect') {
         // RFC 7662: the introspection endpoint must be protected.
         [$callerId, $callerSecret] = resolveClientCredentials();
-        echo json_encode($endpoint->introspect($clientIp, $callerId, $callerSecret, (string) ($_POST['token'] ?? '')));
+        echo json_encode($endpoint->introspect($clientIp, $callerId, $callerSecret, FormFields::value($_POST['token'] ?? '')));
         return;
     }
 
@@ -152,7 +153,7 @@ function resolveClientCredentials(): array
         }
     }
 
-    return [(string) ($_POST['client_id'] ?? ''), (string) ($_POST['client_secret'] ?? '')];
+    return [FormFields::value($_POST['client_id'] ?? ''), FormFields::value($_POST['client_secret'] ?? '')]; // QA-SV-04
 }
 
 /**

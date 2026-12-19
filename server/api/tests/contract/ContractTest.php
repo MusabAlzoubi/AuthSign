@@ -112,6 +112,18 @@ final class ContractTest extends TestCase
             ['introspect unauthenticated', 'POST', '/oauth/introspect', 'token=x', self::FORM],
             ['introspect wrong secret', 'POST', '/oauth/introspect', 'token=x', self::FORM + self::basic('app-one', 'nope')],
             ['introspect via GET', 'GET', '/oauth/introspect', null, []],
+            // Malformed input (QA-SV-04): array-valued fields, empty/odd bodies, oversized fields.
+            ['grant_type array', 'POST', '/oauth/token', 'grant_type[]=client_credentials', self::FORM + $one],
+            ['credentials as arrays', 'POST', '/oauth/token', $tok . '&client_id[]=app-one&client_secret[]=' . rawurlencode(self::$secrets['app-one']), self::FORM],
+            ['credentials as keyed arrays', 'POST', '/oauth/token', $tok . '&client_id[a]=app-one&client_secret[b][c]=x', self::FORM],
+            ['scope array', 'POST', '/oauth/token', $tok . '&scope[]=hakeemi%3Aread', self::FORM + $one],
+            ['introspect token array', 'POST', '/oauth/introspect', 'token[]=abc', self::FORM + $one],
+            ['introspect caller as arrays', 'POST', '/oauth/introspect', 'token=x&client_id[]=app-one&client_secret[]=y', self::FORM],
+            ['empty body, no content type', 'POST', '/oauth/token', '', $one],
+            ['form body as text/plain', 'POST', '/oauth/token', $tok, ['Content-Type' => 'text/plain'] + $one],
+            ['multipart content type, form body', 'POST', '/oauth/token', $tok, ['Content-Type' => 'multipart/form-data; boundary=x'] + $one],
+            ['oversized client_id', 'POST', '/oauth/token', $tok . '&client_id=' . str_repeat('a', 20000) . '&client_secret=x', self::FORM],
+            ['oversized scope', 'POST', '/oauth/token', $tok . '&scope=' . str_repeat('s', 20000), self::FORM + $one],
         ];
         // Failure-only per-client limit (3): 401, 401, 401, then 429 — case variants share it.
         foreach (['victim-app', 'Victim-App', ' victim-app', 'victim-app'] as $i => $id) {
@@ -258,6 +270,12 @@ final class ContractTest extends TestCase
         $this->assertSame(200, $byName['victim correct secret after failures']['status']);
         $this->assertTrue($byName['introspect valid']['body']['active']);
         $this->assertSame(429, $byName['introspect over ip limit']['status']);
+        $this->assertArrayNotHasKey(500, $statuses, 'malformed input is never a 500 (QA-SV-04)');
+        foreach (['grant_type array' => 400, 'credentials as arrays' => 401, 'credentials as keyed arrays' => 401,
+                  'scope array' => 400, 'introspect token array' => 200, 'introspect caller as arrays' => 401] as $case => $code) {
+            $this->assertSame($code, $byName[$case]['status'], $case);
+        }
+        $this->assertFalse($byName['introspect token array']['body']['active']);
         fwrite(STDERR, sprintf("\n  contract: %d requests compared, all identical (statuses: %s)\n", count($old), json_encode($statuses)));
     }
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace common\components;
 
+use AuthSign\Issuer\FormFields;
+
 /**
  * Client credentials via HTTP Basic (preferred) or the form body
  * (client_secret_post). A line-for-line port of resolveClientCredentials() in
@@ -32,6 +34,6 @@ final class ClientCredentials
             }
         }
 
-        return [(string) ($post['client_id'] ?? ''), (string) ($post['client_secret'] ?? '')];
+        return [FormFields::value($post['client_id'] ?? ''), FormFields::value($post['client_secret'] ?? '')]; // QA-SV-04
     }
 }

@@ -7,6 +7,7 @@ namespace api\controllers;
 use api\components\IssuerBootstrap;
 use api\components\JsonResponse;
 use AuthSign\Issuer\Exception\OAuthException;
+use AuthSign\Issuer\FormFields;
 use AuthSign\Jwt\Exception\JwtException;
 use common\components\ClientCredentials;
 use Yii;
@@ -38,7 +39,7 @@ final class OauthController extends Controller
         return $this->handle(function (): array {
             [$clientId, $clientSecret] = ClientCredentials::resolve($_SERVER, $_POST);
 
-            return $this->authsign()->tokenEndpoint()->token($this->authsign()->clientIp(), $clientId, $clientSecret, $_POST);
+            return $this->authsign()->tokenEndpoint()->token($this->authsign()->clientIp(), $clientId, $clientSecret, FormFields::normalise($_POST));
         });
     }
 
@@ -47,7 +48,7 @@ final class OauthController extends Controller
         return $this->handle(function (): array {
             [$callerId, $callerSecret] = ClientCredentials::resolve($_SERVER, $_POST);
 
-            return $this->authsign()->tokenEndpoint()->introspect($this->authsign()->clientIp(), $callerId, $callerSecret, (string) ($_POST['token'] ?? ''));
+            return $this->authsign()->tokenEndpoint()->introspect($this->authsign()->clientIp(), $callerId, $callerSecret, FormFields::value($_POST['token'] ?? ''));
         });
     }
 
