@@ -49,7 +49,7 @@ for v in $PHP_VERSIONS; do
     -e AUTH_TEST_DB_USER=authsign -e AUTH_TEST_DB_PASSWORD="$DB_PASSWORD" \
     -e AUTH_TEST_REDIS_HOST="$RUN_ID-redis" -e AUTH_TEST_REDIS_PORT=6379 \
     "yiisoftware/yii2-php:$v-apache" -c '
-      set -e
+      set -eo pipefail
       php -v | head -1
       php -r "require \"server/vendor/autoload.php\"; echo \"Yii \", (new ReflectionClass(\"yii\\BaseYii\"))->getMethod(\"getVersion\")->invoke(null), PHP_EOL;"
       echo "--- core (php tests/run.php)"

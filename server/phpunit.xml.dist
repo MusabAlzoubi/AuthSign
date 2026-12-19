@@ -11,7 +11,8 @@
          executionOrder="default"
          beStrictAboutOutputDuringTests="true"
          failOnRisky="true"
-         failOnWarning="true">
+         failOnWarning="true"
+         convertDeprecationsToExceptions="true">
     <testsuites>
         <testsuite name="common">
             <directory>common/tests/unit</directory>

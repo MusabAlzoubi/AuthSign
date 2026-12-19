@@ -28,3 +28,11 @@ foreach (['/../../yii', '/../../api/web/index.php', '/../../backend/web/index.ph
 if ((string) getenv('AUTH_TEST_DB_DSN') !== '') {
     \common\tests\_support\Console::migrate();
 }
+
+// Servers stopped by their destructor cannot fail a test: fail the run instead.
+register_shutdown_function(static function (): void {
+    if (\common\tests\_support\HttpServer::$problems !== []) {
+        fwrite(STDERR, "\nFAILED: servers under test logged PHP errors:\n  " . implode("\n  ", array_unique(\common\tests\_support\HttpServer::$problems)) . "\n");
+        exit(1);
+    }
+});

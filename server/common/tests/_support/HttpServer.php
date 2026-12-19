@@ -24,7 +24,7 @@ final class HttpServer
         $port = self::freePort();
         $this->base = "http://127.0.0.1:{$port}";
         $this->log = TestEnv::tmp() . "/server-{$port}.log";
-        $cmd = array_merge([PHP_BINARY, '-d', 'display_errors=0', '-d', 'log_errors=1', '-S', "127.0.0.1:{$port}"], $args);
+        $cmd = array_merge([PHP_BINARY, '-d', 'display_errors=0', '-d', 'log_errors=1', '-d', 'error_reporting=-1', '-S', "127.0.0.1:{$port}"], $args);
         $this->proc = proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['file', $this->log, 'a'], 2 => ['file', $this->log, 'a']], $pipes, $cwd, $env);
         for ($i = 0; $i < 100; $i++) {
             $fp = @fsockopen('127.0.0.1', $port, $errno, $errstr, 0.1);
@@ -59,19 +59,32 @@ final class HttpServer
         return (string) @file_get_contents($this->log);
     }
 
+    /** Stops the server; fails the test run if PHP logged any deprecation, notice, warning or error. */
     public function stop(): void
     {
-        if ($this->proc !== null) {
-            proc_terminate($this->proc);
-            proc_close($this->proc);
-            $this->proc = null;
+        if ($this->proc === null) {
+            return;
+        }
+        proc_terminate($this->proc);
+        proc_close($this->proc);
+        $this->proc = null;
+        if (preg_match('/PHP (Deprecated|Notice|Warning|Fatal error|Parse error|Strict Standards):[^\n]*/', $this->logContents(), $m) === 1) {
+            throw new \RuntimeException('Server under test logged: ' . $m[0]);
         }
     }
 
     public function __destruct()
     {
-        $this->stop();
+        try {
+            $this->stop();
+        } catch (\RuntimeException $e) {
+            fwrite(STDERR, "\n" . $e->getMessage() . "\n");
+            self::$problems[] = $e->getMessage();
+        }
     }
+
+    /** @var string[] PHP errors seen in servers stopped by their destructor */
+    public static array $problems = [];
 
     private static function freePort(): int
     {
