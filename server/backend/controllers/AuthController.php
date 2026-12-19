@@ -50,7 +50,7 @@ final class AuthController extends BaseController
             $session->regenerateID(true);            // new session id on login (fixation)
             $this->request->getCsrfToken(true);      // and a new CSRF token
             unset($_SESSION['_reveal']);
-            $this->authsign()->sessionPolicy()->start($_SESSION, $account->username(), time());
+            $this->authsign()->sessionPolicy()->start($_SESSION, $account->username(), time(), $account); // QA-SV-05
             $store->audit('admin_login', $account->username(), null, 'ip=' . $ip);
 
             return $this->seeOther('/');

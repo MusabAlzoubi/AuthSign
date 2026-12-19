@@ -180,7 +180,7 @@ if ($path === '/login') {
         );
         if ($account !== null && $isAdminRole($account->username())) {
             session_regenerate_id(true); // new session id on login (fixation)
-            $sessionPolicy->start($_SESSION, $account->username(), time());
+            $sessionPolicy->start($_SESSION, $account->username(), time(), $account); // QA-SV-05
             $store->audit('admin_login', $account->username(), null, 'ip=' . $loginIp);
             $redirect('/');
         }

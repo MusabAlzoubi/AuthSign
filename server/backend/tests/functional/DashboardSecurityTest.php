@@ -139,6 +139,26 @@ final class DashboardSecurityTest extends DashboardTestCase
         $this->assertSame(0, (int) TestEnv::pdo()->query("SELECT COUNT(*) FROM audit_log WHERE event = 'admin_login'")->fetchColumn());
     }
 
+    /** QA-SV-05: a password reset ends the account's other sessions; the new password works. */
+    public function testPasswordResetEndsExistingSessions(): void
+    {
+        $node = self::node();
+        $http = new HttpClient($node->base);
+        $this->assertSeeOther($this->login($http, 'root', self::ADMIN_PW), '/');
+        $this->assertSame(200, $http->get('/')->status);
+        $other = new HttpClient($node->base);
+        $this->assertSeeOther($this->login($other, 'watcher', self::VIEWER_PW), '/');
+
+        TestEnv::seedAdmin('root', 'a-brand-new-password-1');   // what ./yii admin/add does
+        $this->assertSeeOther($http->get('/'), '/login');
+        $this->assertStringContainsString('session has ended', self::flashText($http->get('/login')));
+        $this->assertSame(200, $other->get('/')->status, "another account's session is untouched");
+
+        $again = new HttpClient($node->base);
+        $this->assertSeeOther($this->login($again, 'root', 'a-brand-new-password-1'), '/');
+        $this->assertSame(200, $again->get('/')->status);
+    }
+
     public function testStoreFailureDuringLoginIsAPlain500(): void
     {
         // QA-AS-04: an unsafe state dir makes the store throw while the login is processed.
