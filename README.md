@@ -110,3 +110,4 @@ Changes that consumers must act on. Details: `docs/auth-architecture/17-CHANGELO
 - **Security events** are logged as `authsign.security {json}` lines by the issuer and as `guard_denied`
   JSON lines (category `authsign`, in both report and enforce mode) by `ClientTokenFilter`. Admin logins
   are audited. `TokenEndpoint` accepts any `callable(string $event, array $context)` logger.
+- The admin panel rejects client token TTLs above `AUTH_MAX_TTL` (the issuer used to clamp them silently).

@@ -160,3 +160,12 @@ test('admin accounts verify by password hash', function (): void {
     assertFalse($admin->verify('wrong'));
     assertFalse($store->findAdmin('ghost') !== null);
 });
+
+test('client TTL is validated against the issuer max TTL, not a separate 24h limit (AS-17)', function (): void {
+    $clock = new FixedClock(1_800_000_000);
+    $svc = new AdminService(new ArrayAdminStore($clock), $clock, 3600);
+    $svc->createClient('ok-ttl', 'x', null, ['a:read'], 3600, 'admin');
+    assertThrows(AdminException::class, static function () use ($svc): void {
+        $svc->createClient('too-long', 'x', null, ['a:read'], 3601, 'admin');
+    });
+});

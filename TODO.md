@@ -86,3 +86,4 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] AS-22 — DB connection errors never expose DSN/password
 - [x] SEC-14, AS-16 — state under var/ (0700, owner-checked); failed admin-store writes throw; no object unserialize
 - [x] SEC-13 — security events: issuer (token_issued/denied, rate_limited), guard rejections (both modes), admin logins
+- [x] AS-17 — admin TTL validated against AUTH_MAX_TTL

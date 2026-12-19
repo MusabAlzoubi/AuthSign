@@ -379,8 +379,9 @@ final class AdminService
 
     private function cleanTtl(int $ttl): int
     {
-        if ($ttl < 60 || $ttl > 86400) {
-            throw new AdminException('Token TTL must be between 60 and 86400 seconds.');
+        // Same ceiling as the issuer (AUTH_MAX_TTL), which would otherwise clamp silently (AS-17).
+        if ($ttl < 60 || $ttl > $this->maxTokenTtl) {
+            throw new AdminException("Token TTL must be between 60 and {$this->maxTokenTtl} seconds (the issuer's AUTH_MAX_TTL).");
         }
 
         return $ttl;
