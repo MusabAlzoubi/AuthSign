@@ -16,6 +16,7 @@ declare(strict_types=1);
  *   AUTH_ADMIN_BASE=/authsign-admin   (if mounted under a path; add a rewrite to index.php)
  */
 
+ini_set('zend.exception_ignore_args', '1'); // no DSN/password/PEM in traces (AS-22)
 require dirname(__DIR__, 2) . '/autoload.php';
 
 use AuthSign\Admin\AdminService;

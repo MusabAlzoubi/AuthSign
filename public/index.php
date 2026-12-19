@@ -15,7 +15,12 @@ declare(strict_types=1);
  *   GET  /oauth/revocations         (restrict to the internal network at the vhost)
  */
 
-require dirname(__DIR__) . '/vendor/autoload.php'; // or the package's own autoloader
+// Exceptions must never carry call arguments (DSN, DB password, private key PEM)
+// into a trace that could be displayed or logged (AS-22).
+ini_set('zend.exception_ignore_args', '1');
+
+$autoload = dirname(__DIR__) . '/vendor/autoload.php';
+require is_file($autoload) ? $autoload : dirname(__DIR__) . '/autoload.php';
 
 use AuthSign\Client\Cache\FileCache;
 use AuthSign\Issuer\Exception\OAuthException;
@@ -26,38 +31,21 @@ use AuthSign\Issuer\Repository\PdoClientRepository;
 use AuthSign\Issuer\Repository\PdoKeyStore;
 use AuthSign\Support\ClientIp;
 
-$env = static function (string $name) {
-    $value = getenv($name);
-    if ($value === false || $value === '') {
-        http_response_code(500);
-        header('Content-Type: application/json');
-        echo json_encode(['error' => 'server_error', 'error_description' => "Missing config: {$name}"]);
-        exit;
-    }
-    return $value;
-};
-
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('Pragma: no-cache');
 header('X-Content-Type-Options: nosniff');
 
-$pdo = new PDO(
-    $env('AUTH_DB_DSN'),
-    $env('AUTH_DB_USER'),
-    $env('AUTH_DB_PASSWORD'),
-    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_EMULATE_PREPARES => false]
-);
-
-$issuer = new Issuer(
-    new PdoClientRepository($pdo),
-    // Retired keys stay published for one max token lifetime + leeway.
-    new PdoKeyStore($pdo, $env('AUTH_SIGNING_KEY'), $env('AUTH_SIGNING_KID'), (int) (getenv('AUTH_MAX_TTL') ?: 3600) + 60),
-    $env('AUTH_ISSUER_URL'),
-    $env('AUTH_AUDIENCE'),
-    (int) (getenv('AUTH_DEFAULT_TTL') ?: 600),
-    (int) (getenv('AUTH_MAX_TTL') ?: 3600)
-);
+try {
+    $issuer = buildIssuer();
+} catch (\Throwable $e) {
+    // Log only the exception class and our own messages: never the PDO message,
+    // the trace, or any config value (AS-22).
+    error_log('AuthSign issuer: startup failed: ' . ($e instanceof \RuntimeException && !$e instanceof \PDOException ? $e->getMessage() : get_class($e)));
+    http_response_code(500);
+    echo json_encode(['error' => 'server_error', 'error_description' => 'Internal error.']);
+    exit;
+}
 
 // Rate limiting on the sensitive endpoints, backed by a file cache with atomic
 // counters (per node; use a shared Redis-backed Cache + AtomicCounter for a
@@ -148,4 +136,48 @@ function resolveClientCredentials(): array
     }
 
     return [(string) ($_POST['client_id'] ?? ''), (string) ($_POST['client_secret'] ?? '')];
+}
+
+/**
+ * Build the issuer from the environment. Takes no arguments, so no secret can
+ * appear in the frames of a stack trace; a DB connection error is replaced by a
+ * generic exception (the PDOException, with its DSN/user details, is dropped).
+ */
+function buildIssuer(): Issuer
+{
+    $env = static function (string $name): string {
+        $value = getenv($name);
+        if ($value === false || $value === '') {
+            throw new \RuntimeException("Missing config: {$name}"); // the name only, never a value
+        }
+
+        return $value;
+    };
+
+    try {
+        $pdo = new PDO(
+            $env('AUTH_DB_DSN'),
+            $env('AUTH_DB_USER'),
+            $env('AUTH_DB_PASSWORD'),
+            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_EMULATE_PREPARES => false]
+        );
+    } catch (\PDOException $e) {
+        throw new \RuntimeException('Database connection failed.');
+    }
+
+    try {
+        // Retired keys stay published for one max token lifetime + leeway.
+        $keys = new PdoKeyStore($pdo, $env('AUTH_SIGNING_KEY'), $env('AUTH_SIGNING_KID'), (int) (getenv('AUTH_MAX_TTL') ?: 3600) + 60);
+    } catch (\AuthSign\Jwt\Exception\JwtException $e) {
+        throw new \RuntimeException('AUTH_SIGNING_KEY is not a usable EC P-256 private key.');
+    }
+
+    return new Issuer(
+        new PdoClientRepository($pdo),
+        $keys,
+        $env('AUTH_ISSUER_URL'),
+        $env('AUTH_AUDIENCE'),
+        (int) (getenv('AUTH_DEFAULT_TTL') ?: 600),
+        (int) (getenv('AUTH_MAX_TTL') ?: 3600)
+    );
 }
