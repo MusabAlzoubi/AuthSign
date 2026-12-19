@@ -19,6 +19,7 @@ declare(strict_types=1);
 ini_set('zend.exception_ignore_args', '1'); // no DSN/password/PEM in traces (AS-22)
 require dirname(__DIR__, 2) . '/autoload.php';
 
+use AuthSign\Admin\AdminLogin;
 use AuthSign\Admin\AdminService;
 use AuthSign\Admin\Exception\AdminException;
 use AuthSign\Admin\FileAdminStore;
@@ -161,11 +162,13 @@ if ($path === '/login') {
             $flash('err', 'Too many attempts. Wait a few minutes and try again.');
             $redirect('/login');
         }
-        $account = $store->findAdmin((string) ($_POST['username'] ?? ''));
-        if ($account === null) {
-            // Same cost as a real check, so response time does not reveal valid usernames.
-            password_verify((string) ($_POST['password'] ?? ''), '$2y$10$MhDrEGyjZ/NOv2vIQ8dbc.Ae8CLF/5PWyJtZiqCwgGgl3C.I/pgSC');
-        } elseif ($account->verify((string) ($_POST['password'] ?? ''))) {
+        // One full-cost password operation on every path, so response time does not
+        // reveal valid usernames (QA-SV-01).
+        $account = (new AdminLogin($store))->attempt(
+            is_string($_POST['username'] ?? null) ? $_POST['username'] : '',
+            is_string($_POST['password'] ?? null) ? $_POST['password'] : ''
+        );
+        if ($account !== null) {
             session_regenerate_id(true); // new session id on login (fixation)
             $sessionPolicy->start($_SESSION, $account->username(), time());
             $store->audit('admin_login', $account->username(), null, 'ip=' . $loginIp);

@@ -105,6 +105,40 @@ final class DashboardSecurityTest extends DashboardTestCase
         $this->assertSame(0, (int) TestEnv::pdo()->query("SELECT COUNT(*) FROM audit_log WHERE event = 'admin_login'")->fetchColumn(), 'even the right password is refused while limited');
     }
 
+    /**
+     * QA-SV-01: an unknown, empty or disabled username, an empty password and a wrong
+     * password all cost one full password operation, so timing does not tell them apart.
+     */
+    public function testLoginTimingDoesNotRevealWhichUsernamesExist(): void
+    {
+        TestEnv::seedAdmin('off', self::ADMIN_PW, 'admin', false);
+        $node = self::node(['AUTH_ADMIN_LOGIN_LIMIT' => '1000']);
+        $http = new HttpClient($node->base);
+        $csrf = $http->get('/login')->csrf();
+        $time = function (string $user, string $pw) use ($http, $csrf): float {
+            $samples = [];
+            for ($i = 0; $i < 5; $i++) {
+                $t = microtime(true);
+                $r = $http->post('/login', ['_csrf-backend' => $csrf, 'username' => $user, 'password' => $pw]);
+                $samples[] = microtime(true) - $t;
+                $this->assertSame(303, $r->status);
+            }
+            sort($samples);
+
+            return $samples[2]; // median
+        };
+        $time('root', 'warm-up');
+        $ref = $time('root', 'wrong-password');
+        foreach (['unknown user' => ['ghost', 'wrong-password'], 'empty username' => ['', ''],
+                  'empty password' => ['root', ''], 'disabled' => ['off', 'wrong-password']] as $case => [$user, $pw]) {
+            $t = $time($user, $pw);
+            $this->assertTrue($t > $ref * 0.6 && $t < $ref * 1.6, sprintf('%s: %.3fs vs wrong password %.3fs', $case, $t, $ref));
+        }
+        $r = $http->post('/login', ['_csrf-backend' => $csrf, 'username' => ['root'], 'password' => [self::ADMIN_PW]]);
+        $this->assertSame(303, $r->status, 'array-valued fields are a failed login, not a 500');
+        $this->assertSame(0, (int) TestEnv::pdo()->query("SELECT COUNT(*) FROM audit_log WHERE event = 'admin_login'")->fetchColumn());
+    }
+
     public function testStoreFailureDuringLoginIsAPlain500(): void
     {
         // QA-AS-04: an unsafe state dir makes the store throw while the login is processed.

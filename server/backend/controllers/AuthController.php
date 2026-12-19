@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace backend\controllers;
 
+use AuthSign\Admin\AdminLogin;
 use backend\components\Bootstrap;
 use backend\components\Ui;
 use Yii;
@@ -14,9 +15,6 @@ use yii\web\Response;
 final class AuthController extends BaseController
 {
     protected array $publicActions = ['login', 'logout', 'lang'];
-
-    /** Same cost as a real check for an unknown user, so timing does not reveal usernames. */
-    private const DUMMY_HASH = '$2y$10$MhDrEGyjZ/NOv2vIQ8dbc.Ae8CLF/5PWyJtZiqCwgGgl3C.I/pgSC';
 
     public function actionLogin()
     {
@@ -31,8 +29,10 @@ final class AuthController extends BaseController
 
         $store = $this->authsign()->adminStore();
         $ip = $this->authsign()->clientIp();
-        $username = (string) $this->request->post('username', '');
-        $password = (string) $this->request->post('password', '');
+        $username = $this->request->post('username', '');
+        $username = is_string($username) ? $username : '';
+        $password = $this->request->post('password', '');
+        $password = is_string($password) ? $password : '';
         $label = substr((string) preg_replace('/[^\x21-\x7e]/', '?', $username), 0, 190);
 
         // Brute-force guard: sign-in attempts per client IP, on the shared counters.
@@ -43,10 +43,9 @@ final class AuthController extends BaseController
             return $this->seeOther('/login');
         }
 
-        $account = $store->findAdmin($username);
-        if ($account === null) {
-            password_verify($password, self::DUMMY_HASH);
-        } elseif ($account->verify($password)) {
+        // One full-cost password operation on every path (QA-SV-01).
+        $account = (new AdminLogin($store))->attempt($username, $password);
+        if ($account !== null) {
             $session = Yii::$app->getSession();
             $session->regenerateID(true);            // new session id on login (fixation)
             $this->request->getCsrfToken(true);      // and a new CSRF token
@@ -58,7 +57,8 @@ final class AuthController extends BaseController
         }
         // Record the username only when it is a real account: people sometimes type
         // their password into the username field (QA-AS-10).
-        $store->audit('admin_login_failed', $account !== null ? $label : '(unknown user)', null, 'ip=' . $ip);
+        $known = $username !== '' && $store->findAdmin($username) !== null;
+        $store->audit('admin_login_failed', $known ? $label : '(unknown user)', null, 'ip=' . $ip);
         $this->flash('err', Ui::t('Invalid username or password.'));
 
         return $this->seeOther('/login');
