@@ -1,0 +1,126 @@
+<?php
+
+declare(strict_types=1);
+
+use AuthSign\Admin\FileAdminStore;
+
+/**
+ * Drives the real admin front controller under `php -S` (P12/P12b from the review):
+ * one-time secrets never reach the session store; a disabled admin's session dies.
+ */
+final class AdminHttp
+{
+    public string $base;
+    public string $cookie = '';
+    /** @var resource */
+    private $proc;
+    public string $dir;
+
+    public function __construct(string $dir, array $env)
+    {
+        $this->dir = $dir;
+        $port = 20000 + random_int(0, 20000);
+        $this->base = "http://127.0.0.1:{$port}";
+        $cmd = [PHP_BINARY, '-d', 'session.save_path=' . $dir . '/sess', '-S', "127.0.0.1:{$port}", dirname(__DIR__, 2) . '/public/admin/index.php'];
+        $this->proc = proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['file', $dir . '/server.log', 'a'], 2 => ['file', $dir . '/server.log', 'a']], $pipes, null, $env + ['XDEBUG_MODE' => 'off', 'PATH' => (string) getenv('PATH')]);
+        for ($i = 0; $i < 50; $i++) {
+            if (@fsockopen('127.0.0.1', $port, $e, $s, 0.1)) {
+                return;
+            }
+            usleep(100000);
+        }
+        throw new RuntimeException('php -S did not start');
+    }
+
+    public function stop(): void
+    {
+        proc_terminate($this->proc);
+        proc_close($this->proc);
+    }
+
+    /** @return array{0:int,1:string,2:array<int,string>} status, body, headers */
+    public function request(string $method, string $path, array $form = []): array
+    {
+        $headers = "Content-Type: application/x-www-form-urlencoded\r\n";
+        if ($this->cookie !== '') {
+            $headers .= "Cookie: {$this->cookie}\r\n";
+        }
+        $ctx = stream_context_create(['http' => [
+            'method' => $method, 'header' => $headers, 'content' => http_build_query($form),
+            'follow_location' => 0, 'ignore_errors' => true, 'timeout' => 5,
+        ]]);
+        $body = (string) @file_get_contents($this->base . $path, false, $ctx);
+        $respHeaders = $http_response_header ?? [];
+        foreach ($respHeaders as $h) {
+            if (stripos($h, 'Set-Cookie: authsign_admin=') === 0) {
+                $this->cookie = explode(';', substr($h, 12))[0];
+            }
+        }
+        $status = (int) (explode(' ', $respHeaders[0] ?? 'HTTP/1.1 0')[1] ?? 0);
+
+        return [$status, $body, $respHeaders];
+    }
+
+    public function csrf(string $path): string
+    {
+        [, $body] = $this->request('GET', $path);
+        preg_match('/name="_csrf" value="([0-9a-f]+)"/', $body, $m);
+
+        return $m[1] ?? '';
+    }
+
+    public function sessionFilesContain(string $needle): bool
+    {
+        foreach (glob($this->dir . '/sess/sess_*') ?: [] as $f) {
+            if (strpos((string) file_get_contents($f), $needle) !== false) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
+
+test('admin http: secrets and private keys never touch the session; disabled admin is logged out (AS-06/AS-11)', function (): void {
+    if (!function_exists('proc_open')) {
+        return;
+    }
+    $dir = sys_get_temp_dir() . '/authsign-admin-http-' . bin2hex(random_bytes(4));
+    mkdir($dir . '/sess', 0700, true);
+    $storeFile = $dir . '/store.json';
+    $password = bin2hex(random_bytes(8));
+    (new FileAdminStore($storeFile))->upsertAdmin('root', password_hash($password, PASSWORD_DEFAULT), true);
+
+    $http = new AdminHttp($dir, ['AUTH_ADMIN_FILE' => $storeFile, 'AUTH_ADMIN_DATA_DIR' => $dir]);
+    try {
+        $csrf = $http->csrf('/login');
+        [$status] = $http->request('POST', '/login', ['_csrf' => $csrf, 'username' => 'root', 'password' => $password]);
+        assertSame(303, $status, 'login');
+
+        $csrf = $http->csrf('/keys');
+        [$status, $body] = $http->request('POST', '/keys/generate', ['_csrf' => $csrf]);
+        assertSame(200, $status);
+        assertTrue(strpos($body, 'PRIVATE KEY') !== false, 'PEM shown in the POST response');
+        assertFalse($http->sessionFilesContain('PRIVATE KEY'), 'PEM not in any session file');
+
+        [$status, $body] = $http->request('POST', '/clients', ['_csrf' => $csrf, 'id' => 'app1', 'name' => 'App', 'scopes' => 'a:read', 'token_ttl' => '600']);
+        assertSame(200, $status);
+        preg_match('/<code class="v">([^<]+)<\/code>/', $body, $m);
+        $secret = $m[1] ?? '';
+        assertTrue(strlen($secret) > 20, 'secret shown once in the response');
+        assertFalse($http->sessionFilesContain($secret), 'secret not in any session file');
+
+        // Disable the admin out-of-band: the existing session must stop working.
+        (new FileAdminStore($storeFile))->upsertAdmin('root', password_hash($password, PASSWORD_DEFAULT), false);
+        [$status, , $headers] = $http->request('GET', '/keys');
+        assertSame(303, $status);
+        assertTrue((bool) preg_grep('#^Location: /login#i', $headers));
+    } finally {
+        $http->stop();
+        foreach (array_merge(glob($dir . '/sess/*') ?: [], glob($dir . '/*') ?: []) as $f) {
+            is_file($f) && @unlink($f);
+        }
+        @rmdir($dir . '/sess');
+        @rmdir($dir);
+    }
+});

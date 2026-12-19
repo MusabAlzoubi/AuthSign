@@ -22,13 +22,17 @@ use AuthSign\Admin\AdminService;
 use AuthSign\Admin\Exception\AdminException;
 use AuthSign\Admin\FileAdminStore;
 use AuthSign\Admin\Http\Csrf;
+use AuthSign\Admin\Http\SessionPolicy;
 use AuthSign\Admin\Http\View;
 use AuthSign\Admin\PdoAdminStore;
 use AuthSign\Client\Cache\FileCache;
 use AuthSign\Issuer\RateLimiter;
 
 // ---- session (hardened cookie) --------------------------------------------
-$https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['SERVER_PORT'] ?? '') === '443';
+// Behind a TLS-terminating proxy the request looks like plain HTTP: set
+// AUTH_ADMIN_SECURE_COOKIE=1 to force the Secure flag (AS-18).
+$https = getenv('AUTH_ADMIN_SECURE_COOKIE') === '1'
+    || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['SERVER_PORT'] ?? '') === '443';
 session_set_cookie_params([
     'lifetime' => 0,
     'path' => '/',
@@ -38,6 +42,7 @@ session_set_cookie_params([
 ]);
 session_name('authsign_admin');
 session_start();
+unset($_SESSION['_once']); // written by older versions; one-time secrets never live in the session now
 
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
@@ -117,7 +122,21 @@ $pull = static function (string $key) {
     return $v;
 };
 
-$loggedIn = isset($_SESSION['admin']);
+// Session validity is re-checked on every request: account still enabled, idle and
+// absolute timeouts (AS-11). Configurable via AUTH_ADMIN_IDLE / AUTH_ADMIN_ABSOLUTE (seconds).
+$sessionPolicy = new SessionPolicy(
+    (int) (getenv('AUTH_ADMIN_IDLE') ?: 900),
+    (int) (getenv('AUTH_ADMIN_ABSOLUTE') ?: 28800)
+);
+$hadLogin = isset($_SESSION['admin']);
+$loggedIn = $sessionPolicy->check(
+    $_SESSION,
+    $hadLogin ? $store->findAdmin((string) $_SESSION['admin']) : null,
+    time()
+);
+if ($hadLogin && !$loggedIn) {
+    $flash('err', 'Your session has ended. Please sign in again.');
+}
 
 // ---- auth routes -----------------------------------------------------------
 if ($path === '/login') {
@@ -136,9 +155,12 @@ if ($path === '/login') {
             $redirect('/login');
         }
         $account = $store->findAdmin((string) ($_POST['username'] ?? ''));
-        if ($account !== null && $account->verify((string) ($_POST['password'] ?? ''))) {
-            session_regenerate_id(true);
-            $_SESSION['admin'] = $account->username();
+        if ($account === null) {
+            // Same cost as a real check, so response time does not reveal valid usernames.
+            password_verify((string) ($_POST['password'] ?? ''), '$2y$10$MhDrEGyjZ/NOv2vIQ8dbc.Ae8CLF/5PWyJtZiqCwgGgl3C.I/pgSC');
+        } elseif ($account->verify((string) ($_POST['password'] ?? ''))) {
+            session_regenerate_id(true); // new session id on login (fixation)
+            $sessionPolicy->start($_SESSION, $account->username(), time());
             $redirect('/');
         }
         $flash('err', 'Invalid username or password.');
@@ -190,9 +212,12 @@ try {
                 (int) ($_POST['token_ttl'] ?? 600),
                 $me
             );
-            $_SESSION['_once'] = ['label' => 'Client secret for ' . $id, 'note' => 'Copy it now — it is shown only once.', 'value' => $secret];
+            // Shown once, in THIS response only: never written to the session (AS-06).
             $flash('ok', "Client '{$id}' created.");
-            $redirect('/clients/' . rawurlencode($id));
+            echo $view->render('client_detail', ['client' => $service->clientDetail($id)], layoutContext($pull, $me, 'clients', [
+                'label' => 'Client secret for ' . $id, 'note' => 'Copy it now — it is shown only once.', 'value' => $secret,
+            ]));
+            exit;
         } catch (AdminException $e) {
             $_SESSION['_old'] = $_POST;
             $flash('err', $e->getMessage());
@@ -261,8 +286,11 @@ try {
             $requirePost();
             try {
                 $secret = $service->rotateSecret($id, $me);
-                $_SESSION['_once'] = ['label' => 'New secret for ' . $id, 'note' => 'Copy it now — it is shown only once.', 'value' => $secret];
                 $flash('ok', 'New secret issued. Both secrets are valid until you delete the old one.');
+                echo $view->render('client_detail', ['client' => $service->clientDetail($id)], layoutContext($pull, $me, 'clients', [
+                    'label' => 'New secret for ' . $id, 'note' => 'Copy it now — it is shown only once.', 'value' => $secret,
+                ]));
+                exit;
             } catch (AdminException $e) {
                 $flash('err', $e->getMessage());
             }
@@ -289,13 +317,14 @@ try {
     if ($path === '/keys/generate' && $method === 'POST') {
         $requirePost();
         $res = $service->generateKey($me);
-        $_SESSION['_once'] = [
+        $flash('ok', 'Key ' . $res['kid'] . ' generated as "next".');
+        // The private PEM goes into this response only — never into the session store (AS-06).
+        echo $view->render('keys', ['keys' => $service->listKeys()], layoutContext($pull, $me, 'keys', [
             'label' => 'Private key for ' . $res['kid'],
             'note' => 'Put this in the issuer\'s AUTH_SIGNING_KEY (and AUTH_SIGNING_KID=' . $res['kid'] . '), then Activate. Shown once.',
             'value' => $res['private_pem'],
-        ];
-        $flash('ok', 'Key ' . $res['kid'] . ' generated as "next".');
-        $redirect('/keys');
+        ]));
+        exit;
     }
     if (preg_match('#^/keys/([^/]+)/(activate|retire|delete)$#', $path, $km) === 1 && $method === 'POST') {
         $requirePost();
@@ -324,17 +353,19 @@ try {
 }
 
 /**
- * Assemble the layout context (flash + one-time secret + current user) from the
- * session, clearing the one-shot values.
+ * Assemble the layout context (flash messages from the session + current user).
+ * A one-time secret is passed in directly by the POST handler that created it;
+ * it is never stored in the session.
  *
+ * @param array{label:string,note:string,value:string}|null $once
  * @return array<string,mixed>
  */
-function layoutContext(callable $pull, ?string $user, string $active = ''): array
+function layoutContext(callable $pull, ?string $user, string $active = '', ?array $once = null): array
 {
     return [
         'user' => $user,
         'flash' => $pull('_flash') ?: [],
-        'once' => $pull('_once') ?: null,
+        'once' => $once,
         'active' => $active,
         'title' => ucfirst($active ?: 'Admin'),
     ];

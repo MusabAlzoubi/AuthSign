@@ -91,3 +91,7 @@ Changes that consumers must act on. Details: `docs/auth-architecture/17-CHANGELO
 - **Canonical ES256 only.** Guards reject high-S signatures, r/s out of range, and non-canonical
   base64url. Upgrade the **issuer first** (it now always signs low-S), wait `AUTH_MAX_TTL`, then
   upgrade guards. A malformed token is now `401 invalid_token`, not `503`.
+- **Admin panel:** one-time secrets and generated private keys are shown in the POST response only
+  (never stored in the session). Sessions end when the admin is disabled, after `AUTH_ADMIN_IDLE`
+  (900 s) of inactivity, or after `AUTH_ADMIN_ABSOLUTE` (8 h). Set `AUTH_ADMIN_SECURE_COOKIE=1` behind a
+  TLS-terminating proxy.
