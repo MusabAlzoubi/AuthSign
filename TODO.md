@@ -78,7 +78,7 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] AS-01/02/05/14, SEC-22 — revocation last-known-good + fail closed; explicit opt-out; disable revokes; safe delete
 - [x] SEC-06 — scope derived from the real transport method (no X-Http-Method-Override downgrade)
 - [x] AS-03, SEC-21 — key lifecycle: JWKS = signing key + active/next + retired-within-grace; guarded admin actions
-- [ ] AS-04, PERF-01 — JWKS negative cache + parsed-key memo
+- [x] AS-04, PERF-01, AS-15 — JWKS negative cache + parsed-key memo
 - [ ] AS-07, AS-10 — low-S + canonical base64url; malformed token → 401
 - [ ] AS-06, AS-11 — admin: no secrets in session; account re-check; idle/absolute timeout
 - [x] AS-12 — filter isolates guard exceptions (report passes, enforce 503)

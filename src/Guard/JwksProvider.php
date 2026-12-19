@@ -20,6 +20,11 @@ use AuthSign\Support\SystemClock;
  *   names an unknown kid (the issuer may have rotated keys).
  * - If the issuer is unreachable, the last good JWKS is used for up to staleTtl
  *   (24h by default), so a brief outage does not take verification down.
+ * - A failed fetch is remembered for refreshThrottle seconds (`<prefix>fail`): during
+ *   an outage each cache sees at most one fetch attempt per window, not one per
+ *   request (AS-04).
+ * - Parsed key sets are memoised per process, keyed by a hash of the JSON, and
+ *   keys are built lazily per kid (PERF-01).
  */
 final class JwksProvider
 {
@@ -33,6 +38,9 @@ final class JwksProvider
     private int $refreshThrottle;
     private int $timeout;
     private string $prefix;
+
+    /** @var array<string,Jwks> sha1(json) => parsed set, per process */
+    private static array $parsed = [];
 
     public function __construct(
         HttpClient $http,
@@ -60,10 +68,10 @@ final class JwksProvider
     {
         $fresh = $this->cache->get($this->prefix . 'fresh');
         if (is_string($fresh)) {
-            return Jwks::fromJson($fresh);
+            return self::parse($fresh);
         }
 
-        return $this->fetch();
+        return $this->recentlyFailed() ? $this->stale() : $this->fetch();
     }
 
     /**
@@ -74,7 +82,7 @@ final class JwksProvider
     {
         $lastKey = $this->prefix . 'last_refresh';
         $last = (int) ($this->cache->get($lastKey) ?? 0);
-        if ($this->clock->now() - $last < $this->refreshThrottle) {
+        if ($this->clock->now() - $last < $this->refreshThrottle || $this->recentlyFailed()) {
             return $this->current();
         }
         $this->cache->set($lastKey, $this->clock->now(), $this->refreshThrottle);
@@ -88,7 +96,7 @@ final class JwksProvider
             $response = $this->http->get($this->jwksUrl, ['Accept' => 'application/json'], $this->timeout);
             if ($response->isOk()) {
                 $json = $response->body();
-                $jwks = Jwks::fromJson($json); // validates before we cache it
+                $jwks = self::parse($json); // validates before we cache it
                 $this->cache->set($this->prefix . 'fresh', $json, $this->freshTtl);
                 $this->cache->set($this->prefix . 'stale', $json, $this->staleTtl);
                 return $jwks;
@@ -97,11 +105,37 @@ final class JwksProvider
             // fall through to stale
         }
 
+        // Remember the failure so the next requests use the stale copy without a network call.
+        $this->cache->set($this->prefix . 'fail', $this->clock->now(), $this->refreshThrottle);
+
+        return $this->stale();
+    }
+
+    private function recentlyFailed(): bool
+    {
+        return $this->cache->get($this->prefix . 'fail') !== null;
+    }
+
+    private function stale(): Jwks
+    {
         $stale = $this->cache->get($this->prefix . 'stale');
         if (is_string($stale)) {
-            return Jwks::fromJson($stale);
+            return self::parse($stale);
         }
 
         throw new JwtException('No signing keys available (issuer unreachable and no cached JWKS).');
+    }
+
+    private static function parse(string $json): Jwks
+    {
+        $hash = sha1($json);
+        if (!isset(self::$parsed[$hash])) {
+            if (count(self::$parsed) >= 8) {
+                self::$parsed = []; // tiny bound: a process only ever sees a few key sets
+            }
+            self::$parsed[$hash] = Jwks::fromJson($json);
+        }
+
+        return self::$parsed[$hash];
     }
 }

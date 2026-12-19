@@ -86,3 +86,5 @@ Changes that consumers must act on. Details: `docs/auth-architecture/17-CHANGELO
   it then refuses to activate any other key, and refuses to retire or delete the signing key.
   New optional constructor arguments: `PdoKeyStore`/`StoreKeyStore(…, int $retiredGrace = 3660, ?Clock)`,
   `AdminService(…, ?string $signingKid = null)`, `AdminService::deleteKey(…, bool $compromised = false)`.
+- `Jwks::fromJson` builds keys lazily (an off-curve key is reported as unknown when used, instead of
+  making the whole document throw), skips bad entries, and keeps the **first** entry for a duplicate kid.
