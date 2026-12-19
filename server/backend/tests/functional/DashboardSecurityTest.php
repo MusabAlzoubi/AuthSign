@@ -112,7 +112,7 @@ final class DashboardSecurityTest extends DashboardTestCase
     public function testLoginTimingDoesNotRevealWhichUsernamesExist(): void
     {
         TestEnv::seedAdmin('off', self::ADMIN_PW, 'admin', false);
-        $node = self::node(['AUTH_ADMIN_LOGIN_LIMIT' => '1000']);
+        $node = self::node(['AUTH_ADMIN_LOGIN_LIMIT' => '1000', 'AUTH_ADMIN_USER_LOGIN_LIMIT' => '1000']);
         $http = new HttpClient($node->base);
         $csrf = $http->get('/login')->csrf();
         $time = function (string $user, string $pw) use ($http, $csrf): float {
@@ -157,6 +157,41 @@ final class DashboardSecurityTest extends DashboardTestCase
         $again = new HttpClient($node->base);
         $this->assertSeeOther($this->login($again, 'root', 'a-brand-new-password-1'), '/');
         $this->assertSame(200, $again->get('/')->status);
+    }
+
+    /**
+     * QA-SV-06: failed sign-ins are limited per username across IPs (trusted-proxy XFF
+     * gives each attempt its own client IP), only failures count, and the block is
+     * bounded by the window.
+     */
+    public function testLoginLimitPerUsernameAcrossIps(): void
+    {
+        $node = self::node(['AUTH_ADMIN_USER_LOGIN_LIMIT' => '3', 'AUTH_ADMIN_USER_LOGIN_WINDOW' => '3', 'AUTH_TRUSTED_PROXIES' => '127.0.0.1']);
+        $from = function (string $ip) use ($node): HttpClient {
+            return new HttpClient($node->base, ['X-Forwarded-For' => $ip]);
+        };
+        // Correct sign-ins do not count.
+        for ($i = 0; $i < 4; $i++) {
+            $this->assertSeeOther($this->login($from("10.0.1.{$i}"), 'root', self::ADMIN_PW), '/');
+        }
+        $this->waitForNextWindow(3);
+        for ($i = 0; $i < 3; $i++) {
+            $this->login($from("10.0.0.{$i}"), ' ROOT ', 'guess-' . $i);   // case/space variants share one budget
+        }
+        $http = $from('10.0.0.99');
+        $this->assertSeeOther($this->login($http, 'root', self::ADMIN_PW), '/login');
+        $this->assertStringContainsString('Too many attempts', self::flashText($http->get('/login')));
+        $this->assertSeeOther($this->login($from('10.0.0.98'), 'watcher', self::VIEWER_PW), '/', 'other accounts are not affected');
+        $this->assertSame(1, (int) TestEnv::pdo()->query("SELECT COUNT(*) FROM audit_log WHERE event = 'admin_login_rate_limited' AND reason LIKE '%per-username'")->fetchColumn());
+
+        $this->waitForNextWindow(3);
+        $this->assertSeeOther($this->login($from('10.0.0.97'), 'root', self::ADMIN_PW), '/', 'the block ends with the window');
+    }
+
+    private function waitForNextWindow(int $window): void
+    {
+        $now = microtime(true);
+        usleep((int) ((($window - fmod($now, $window)) + 0.05) * 1e6));
     }
 
     public function testStoreFailureDuringLoginIsAPlain500(): void

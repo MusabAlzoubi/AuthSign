@@ -39,3 +39,25 @@ test('retryAfter is within the window', function (): void {
     $after = $limiter->retryAfter();
     assertTrue($after >= 1 && $after <= 60);
 });
+
+test('rate limiter exceeded() only reads: count failures by checking first, then hitting (QA-SV-06)', function (): void {
+    $dir = sys_get_temp_dir() . '/authsign-rl-peek-' . bin2hex(random_bytes(4));
+    $clock = new FixedClock(1_000_000);
+    foreach (['array' => new ArrayCache(), 'file' => new \AuthSign\Client\Cache\FileCache($dir)] as $kind => $cache) {
+        $limiter = new RateLimiter($cache, 2, 60, $clock, 'peek.');
+        assertFalse($limiter->exceeded('bob'), $kind);
+        assertFalse($limiter->exceeded('bob'), "{$kind}: reading does not count");
+        $limiter->hit('bob');
+        assertFalse($limiter->exceeded('bob'), $kind);
+        $limiter->hit('bob');
+        assertTrue($limiter->exceeded('bob'), "{$kind}: at the limit");
+        assertFalse($limiter->exceeded('alice'), "{$kind}: per id");
+        $clock->set(1_000_060);
+        assertFalse($limiter->exceeded('bob'), "{$kind}: bounded by the window");
+        $clock->set(1_000_000);
+    }
+    foreach (glob($dir . '/*') ?: [] as $f) {
+        @unlink($f);
+    }
+    @rmdir($dir);
+});

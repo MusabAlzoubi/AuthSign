@@ -74,6 +74,21 @@ final class RateLimiter
         return true;
     }
 
+    /**
+     * Has $id already used up the current window? A read only: nothing is counted.
+     * Lets a caller count only failures (check first, hit() after a failure). Never
+     * throws; an unreadable counter reads as "not exceeded", like hit().
+     */
+    public function exceeded(string $id): bool
+    {
+        $bucket = intdiv($this->clock->now(), $this->window);
+        try {
+            return (int) $this->cache->get($this->prefix . $bucket . '.' . sha1($id)) >= $this->limit;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
     /** Seconds until the current window rolls over (for a Retry-After header). */
     public function retryAfter(): int
     {

@@ -10,10 +10,14 @@ final class HttpClient
     private string $base;
     /** @var array<string,string> */
     public array $cookies = [];
+    /** @var array<string,string> sent with every request (e.g. X-Forwarded-For) */
+    private array $defaultHeaders;
 
-    public function __construct(string $base)
+    /** @param array<string,string> $defaultHeaders */
+    public function __construct(string $base, array $defaultHeaders = [])
     {
         $this->base = rtrim($base, '/');
+        $this->defaultHeaders = $defaultHeaders;
     }
 
     /**
@@ -24,7 +28,7 @@ final class HttpClient
     {
         $ch = curl_init($this->base . $path);
         $h = [];
-        foreach ($headers as $k => $v) {
+        foreach ($headers + $this->defaultHeaders as $k => $v) {
             $h[] = "{$k}: {$v}";
         }
         if ($useCookies && $this->cookies !== []) {

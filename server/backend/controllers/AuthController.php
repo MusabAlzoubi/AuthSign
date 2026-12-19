@@ -6,6 +6,7 @@ namespace backend\controllers;
 
 use AuthSign\Admin\AdminLogin;
 use backend\components\Bootstrap;
+use common\components\AuthSign;
 use backend\components\Ui;
 use Yii;
 use yii\web\Cookie;
@@ -43,6 +44,17 @@ final class AuthController extends BaseController
             return $this->seeOther('/login');
         }
 
+        // And failed attempts per username, from any IP (QA-SV-06). Keyed on the typed
+        // name whether or not the account exists, so it reveals nothing.
+        $userLimiter = $this->authsign()->loginUserLimiter();
+        $userKey = AuthSign::loginUserKey($username);
+        if ($userLimiter->exceeded($userKey)) {
+            $store->audit('admin_login_rate_limited', '(not checked)', null, 'ip=' . $ip . ' per-username');
+            $this->flash('err', Ui::t('Too many attempts. Wait a few minutes and try again.'));
+
+            return $this->seeOther('/login');
+        }
+
         // One full-cost password operation on every path (QA-SV-01).
         $account = (new AdminLogin($store))->attempt($username, $password);
         if ($account !== null) {
@@ -55,6 +67,7 @@ final class AuthController extends BaseController
 
             return $this->seeOther('/');
         }
+        $userLimiter->hit($userKey); // failures only
         // Record the username only when it is a real account: people sometimes type
         // their password into the username field (QA-AS-10).
         $known = $username !== '' && $store->findAdmin($username) !== null;

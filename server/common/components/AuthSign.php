@@ -211,6 +211,29 @@ final class AuthSign extends Component
         );
     }
 
+    /**
+     * Failed sign-ins per username (QA-SV-06), on the same shared counters, so guessing
+     * spread over many IPs is bounded too. Only failures are counted, and the window is
+     * fixed, so the most an attacker can do to the real admin is block their sign-in
+     * until the window ends (default 20 failures, 15 minutes).
+     */
+    public function loginUserLimiter(): RateLimiter
+    {
+        return new RateLimiter(
+            $this->counters(),
+            Env::int('AUTH_ADMIN_USER_LOGIN_LIMIT', 20),
+            Env::int('AUTH_ADMIN_USER_LOGIN_WINDOW', 900),
+            null,
+            'authsign.admin.login.user.'
+        );
+    }
+
+    /** The key for the per-username limiter: case and surrounding space do not matter. */
+    public static function loginUserKey(string $username): string
+    {
+        return mb_strtolower(trim($username), 'UTF-8');
+    }
+
     public static function cacheDir(): string
     {
         return rtrim((string) Env::get('AUTH_CACHE_DIR', Yii::getAlias('@runtime') . '/authsign-cache'), '/');
