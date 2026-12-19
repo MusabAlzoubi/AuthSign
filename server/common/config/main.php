@@ -21,6 +21,10 @@ return [
                     // Never dump $_POST / $_SERVER / $_SESSION / $_COOKIE into logs: they hold
                     // client secrets, Basic credentials, admin passwords and session ids.
                     'logVars' => [],
+                    // Yii's default prefix contains the session id: never write it to a log file.
+                    'prefix' => static function (): string {
+                        return '';
+                    },
                     'except' => ['yii\web\HttpException:404', 'yii\web\HttpException:400', 'yii\web\HttpException:403'],
                 ],
             ],

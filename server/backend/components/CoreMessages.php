@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+namespace backend\components;
+
+/**
+ * Arabic versions of the AdminService (core) error messages. The core stays
+ * English and framework-free; the dashboard translates its known messages by
+ * pattern and shows anything unknown as is.
+ */
+final class CoreMessages
+{
+    /** @var array<string,string> regex => Arabic template ($1, $2 … are captured values) */
+    private const AR = [
+        "/^A client with id '(.+)' already exists\\.$/u" => 'يوجد تطبيق بالمعرّف «$1» مسبقاً.',
+        '/^Disable the client first \\(this revokes its tokens\\), then delete it once they have expired\\.$/u' => 'عطّل التطبيق أولاً (يُلغي ذلك رموزه)، ثم احذفه بعد انتهاء صلاحيتها.',
+        '/^Tokens of this client may still be valid; it can be deleted after (.+) UTC \\(keep it disabled until then\\)\\.$/u' => 'قد تكون رموز هذا التطبيق ما زالت صالحة؛ يمكن حذفه بعد $1 بالتوقيت العالمي (أبقه معطّلاً حتى ذلك الحين).',
+        "/^Key '(.+)' is not the issuer's signing key \\(AUTH_SIGNING_KID=(.+)\\)\\. Deploy it to the issuer first, then activate it\\.$/u" => 'المفتاح «$1» ليس مفتاح التوقيع لدى المُصدِر (AUTH_SIGNING_KID=$2). انشره على المُصدِر أولاً ثم فعّله.',
+        "/^Key '(.+)' is active\\. Activate its replacement instead; that retires this one\\.$/u" => 'المفتاح «$1» نشط. فعّل المفتاح البديل بدلاً من ذلك؛ وسيُتقاعد هذا تلقائياً.',
+        "/^Key '(.+)' is active\\. Activate its replacement first\\.$/u" => 'المفتاح «$1» نشط. فعّل المفتاح البديل أولاً.',
+        "/^Tokens signed by '(.+)' may still be valid; it can be deleted after (.+) UTC \\(or delete it as compromised\\)\\.$/u" => 'قد تكون الرموز الموقّعة بالمفتاح «$1» ما زالت صالحة؛ يمكن حذفه بعد $2 بالتوقيت العالمي (أو احذفه كمفتاح مُخترَق).',
+        "/^Unknown key '(.+)'\\.$/u" => 'مفتاح غير معروف «$1».',
+        "/^Key '(.+)' is the issuer's current signing key \\(AUTH_SIGNING_KID\\); cannot retire it\\. Deploy and activate a new key first\\.$/u" => 'المفتاح «$1» هو مفتاح التوقيع الحالي للمُصدِر (AUTH_SIGNING_KID)؛ لا يمكن إحالته للتقاعد. انشر مفتاحاً جديداً وفعّله أولاً.',
+        "/^Key '(.+)' is the issuer's current signing key \\(AUTH_SIGNING_KID\\); cannot delete it\\. Deploy and activate a new key first\\.$/u" => 'المفتاح «$1» هو مفتاح التوقيع الحالي للمُصدِر (AUTH_SIGNING_KID)؛ لا يمكن حذفه. انشر مفتاحاً جديداً وفعّله أولاً.',
+        "/^Unknown client '(.+)'\\.$/u" => 'تطبيق غير معروف «$1».',
+        '/^Client id must be 2–100 chars: a letter then letters, digits, dot, dash or underscore\\.$/u' => 'معرّف التطبيق من 2 إلى 100 حرف: يبدأ بحرف لاتيني ثم حروف أو أرقام أو نقطة أو شرطة أو شرطة سفلية.',
+        '/^A client name \\(1–190 chars\\) is required\\.$/u' => 'اسم التطبيق مطلوب (من 1 إلى 190 حرفاً).',
+        "/^Invalid scope '(.+)'\\. Use module:read or module:write\\.$/u" => 'صلاحية غير صالحة «$1». استخدم module:read أو module:write.',
+        '/^At least one scope \\(module:read or module:write\\) is required\\.$/u' => 'صلاحية واحدة على الأقل مطلوبة (module:read أو module:write).',
+        "/^Token TTL must be between 60 and (\\d+) seconds \\(the issuer's AUTH_MAX_TTL\\)\\.$/u" => 'مدة صلاحية الرمز يجب أن تكون بين 60 و$1 ثانية (AUTH_MAX_TTL لدى المُصدِر).',
+    ];
+
+    public static function translate(string $message): string
+    {
+        if (!Bootstrap::isArabic()) {
+            return $message;
+        }
+        foreach (self::AR as $pattern => $template) {
+            if (preg_match($pattern, $message, $m) === 1) {
+                return (string) preg_replace_callback('/\$(\d)/', static function (array $x) use ($m): string {
+                    return $m[(int) $x[1]] ?? '';
+                }, $template);
+            }
+        }
+
+        return $message;
+    }
+
+    /** @return string[] the patterns (for the test that keeps them in sync with the core) */
+    public static function patterns(): array
+    {
+        return array_keys(self::AR);
+    }
+}

@@ -1,0 +1,54 @@
+/* AuthSign dashboard. Served as a file so the CSP needs no 'unsafe-inline'. RTL-ready
+   (logical properties only). */
+:root{color-scheme:light dark;--bg:#f4f3f0;--panel:#fff;--ink:#17150f;--mute:#6b665d;--line:#d9d4ca;--acc:#1f6f4a;--danger:#c0341d;--code:#f0ede7;--next:#2c5d8f}
+@media(prefers-color-scheme:dark){:root{--bg:#141310;--panel:#201d18;--ink:#eceae4;--mute:#a39d93;--line:#39342c;--acc:#52c98a;--danger:#ff6a4d;--code:#1b1915;--next:#7fb2e5}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.65 system-ui,"Segoe UI",Tahoma,"Noto Sans Arabic",sans-serif}
+a{color:var(--acc)}
+header{background:var(--ink);color:var(--bg)}
+header .in{max-width:1020px;margin:0 auto;padding:12px 18px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+header b{font-size:16px}
+header nav{display:flex;gap:4px;flex-wrap:wrap}
+header nav a,header a.lang{color:var(--bg);text-decoration:none;padding:6px 11px;border-radius:6px;font-size:14px;opacity:.85}
+header nav a.on,header nav a:hover,header a.lang:hover{background:rgba(255,255,255,.16);opacity:1}
+header .sp{margin-inline-start:auto;font-size:13.5px;display:flex;gap:10px;align-items:center}
+header .role{font-size:11.5px;border:1px solid currentColor;border-radius:999px;padding:0 7px;opacity:.8}
+header form{margin:0}
+header .lg{background:none;border:1px solid currentColor;color:inherit;border-radius:6px;padding:5px 10px;cursor:pointer;font:inherit;font-size:13px}
+main{max-width:1020px;margin:0 auto;padding:22px 18px 70px}
+h1{font-size:25px;margin:0 0 4px}
+h2{font-size:18px;margin:0 0 8px}
+.sub{color:var(--mute);margin:0 0 18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:14px 0}
+.card.narrow{max-width:420px}.card.medium{max-width:640px}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{padding:10px 12px;text-align:start;border-bottom:1px solid var(--line);font-size:14px;vertical-align:top}
+th{background:var(--code);font-size:12.5px;letter-spacing:.02em;color:var(--mute)}
+tr:last-child td{border-bottom:0}
+code,pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em;background:var(--code);padding:1px 5px;border-radius:4px;word-break:break-all}
+label{display:block;font-weight:600;font-size:13.5px;margin:12px 0 4px}
+label.check{display:inline;font-weight:400;font-size:12px;margin:0}
+input[type=text],input[type=password],input[type=number],textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font:inherit}
+textarea{min-height:76px;resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:13.5px}
+small.hint{color:var(--mute);font-size:12.5px;display:block;margin-top:3px}
+.btn{display:inline-block;border:0;border-radius:7px;background:var(--acc);color:#fff;padding:9px 15px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:var(--danger)}
+.btn.sm{padding:5px 10px;font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row.between{justify-content:space-between}
+.actions{margin-top:16px}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}
+.pill.on{background:var(--acc);color:#fff}.pill.off{background:var(--line);color:var(--mute)}
+.pill.rev{background:var(--danger);color:#fff}.pill.next{background:var(--next);color:#fff}
+.flash{padding:11px 14px;border-radius:9px;margin:12px 0;font-weight:600;border:1px solid}
+.flash.ok{border-color:var(--acc)}
+.flash.err{border-color:var(--danger);color:var(--danger)}
+.once{border:2px dashed var(--acc);border-radius:10px;padding:14px 16px;margin:14px 0;background:var(--panel)}
+.once .v{display:block;margin-top:8px;font-size:14px;padding:10px 12px;border:1px solid var(--line);white-space:pre-wrap;user-select:all}
+.danger-zone{border-color:var(--danger)}
+.muted{color:var(--mute)}.small{font-size:13px}
+.steps{color:var(--mute);font-size:13.5px;padding-inline-start:22px}
+dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0}
+dl.kv dt{font-weight:600;font-size:13.5px}dl.kv dd{margin:0}
+form.inline{display:inline;margin:0}

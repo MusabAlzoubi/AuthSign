@@ -9,6 +9,8 @@ final class HttpServer
 {
     public string $base;
     public string $log;
+    /** @var array<string,string> the environment the server runs with */
+    public array $env;
     /** @var resource|null */
     private $proc;
 
@@ -18,6 +20,7 @@ final class HttpServer
      */
     public function __construct(array $args, array $env, string $cwd)
     {
+        $this->env = $env;
         $port = self::freePort();
         $this->base = "http://127.0.0.1:{$port}";
         $this->log = TestEnv::tmp() . "/server-{$port}.log";
