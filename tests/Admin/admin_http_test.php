@@ -117,10 +117,20 @@ test('admin http: secrets and private keys never touch the session; disabled adm
         assertTrue((bool) preg_grep('#^Location: /login#i', $headers));
     } finally {
         $http->stop();
-        foreach (array_merge(glob($dir . '/sess/*') ?: [], glob($dir . '/*') ?: []) as $f) {
-            is_file($f) && @unlink($f);
-        }
-        @rmdir($dir . '/sess');
-        @rmdir($dir);
+        rm_tree($dir);
     }
 });
+
+function rm_tree(string $path): void
+{
+    if (is_dir($path) && !is_link($path)) {
+        foreach (scandir($path) ?: [] as $entry) {
+            if ($entry !== '.' && $entry !== '..') {
+                rm_tree($path . '/' . $entry);
+            }
+        }
+        @rmdir($path);
+    } else {
+        @unlink($path);
+    }
+}

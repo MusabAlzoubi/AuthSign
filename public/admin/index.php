@@ -7,8 +7,8 @@ declare(strict_types=1);
  * (never public): it manages clients, secrets, signing keys and shows the audit log.
  *
  * Local run (file store, no database):
- *   bin/authsign-admin add-admin root --file=/tmp/authsign-admin.json   # once
- *   AUTH_ADMIN_FILE=/tmp/authsign-admin.json \
+ *   bin/authsign-admin add-admin root            # once; file store in var/ (0700)
+ *   \
  *     php -S 127.0.0.1:8787 public/admin/index.php
  *
  * Production (database):
@@ -54,6 +54,8 @@ header('Cache-Control: no-store');
 header("Content-Security-Policy: default-src 'none'; style-src 'self' 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
 
 // ---- store + service -------------------------------------------------------
+// Private state (file store, login limiter). Override with AUTH_ADMIN_DATA_DIR.
+$dataDir = rtrim((string) (getenv('AUTH_ADMIN_DATA_DIR') ?: (dirname(__DIR__, 2) . '/var')), '/');
 try {
     $driver = getenv('AUTH_ADMIN_STORE') ?: 'file';
     if ($driver === 'pdo') {
@@ -65,7 +67,8 @@ try {
         );
         $store = new PdoAdminStore($pdo);
     } else {
-        $store = new FileAdminStore((string) (getenv('AUTH_ADMIN_FILE') ?: (sys_get_temp_dir() . '/authsign-admin.json')));
+        // Default under the package's var/ (0700), never a shared /tmp (SEC-14).
+        $store = new FileAdminStore((string) (getenv('AUTH_ADMIN_FILE') ?: ($dataDir . '/authsign-admin.json')));
     }
 } catch (\Throwable $e) {
     http_response_code(500);
@@ -145,7 +148,7 @@ if ($path === '/login') {
         $requirePost();
         // Brute-force guard: cap sign-in attempts per client IP.
         $loginLimiter = new RateLimiter(
-            new FileCache(sys_get_temp_dir() . '/authsign-admin-rl'),
+            new FileCache($dataDir . '/admin-rl'),
             (int) (getenv('AUTH_ADMIN_LOGIN_LIMIT') ?: 10),
             (int) (getenv('AUTH_ADMIN_LOGIN_WINDOW') ?: 300),
             null,

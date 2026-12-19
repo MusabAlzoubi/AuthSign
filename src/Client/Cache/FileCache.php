@@ -17,12 +17,14 @@ final class FileCache implements Cache, AtomicCounter
 {
     private string $dir;
 
+    /**
+     * @throws \RuntimeException when the directory cannot be created, or exists but is
+     *         not owned by this user / is writable by others (SEC-14, AS-16)
+     */
     public function __construct(string $dir)
     {
         $this->dir = rtrim($dir, '/');
-        if (!is_dir($this->dir)) {
-            @mkdir($this->dir, 0700, true);
-        }
+        \AuthSign\Support\SecurePath::directory($this->dir);
     }
 
     /** @return mixed|null */
@@ -46,7 +48,8 @@ final class FileCache implements Cache, AtomicCounter
             return null;
         }
 
-        $value = @unserialize(substr($raw, $nl + 1));
+        // Only scalars/arrays are ever cached: never instantiate objects (AS-16).
+        $value = @unserialize(substr($raw, $nl + 1), ['allowed_classes' => false]);
 
         return $value === false ? null : $value;
     }

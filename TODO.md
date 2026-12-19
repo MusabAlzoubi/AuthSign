@@ -84,3 +84,4 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] AS-12 — filter isolates guard exceptions (report passes, enforce 503)
 - [x] AS-08, AS-09, AS-13, SEC-12 — trusted proxies; failure-only client limit; atomic counter; secret rotation grace
 - [x] AS-22 — DB connection errors never expose DSN/password
+- [x] SEC-14, AS-16 — state under var/ (0700, owner-checked); failed admin-store writes throw; no object unserialize

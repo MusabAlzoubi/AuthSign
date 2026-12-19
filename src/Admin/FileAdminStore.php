@@ -7,6 +7,7 @@ namespace AuthSign\Admin;
 use AuthSign\Issuer\Client;
 use AuthSign\Issuer\ClientRepository;
 use AuthSign\Support\Clock;
+use AuthSign\Support\SecurePath;
 
 /**
  * JSON-file-backed AdminStore + ClientRepository for a local or small single-node
@@ -21,10 +22,16 @@ final class FileAdminStore implements AdminStore, ClientRepository
     private ArrayAdminStore $inner;
     private string $path;
 
+    /**
+     * @throws \RuntimeException when the file or its directory is not owned by this
+     *         user or is writable by others (it could have been planted) (SEC-14)
+     */
     public function __construct(string $path, ?Clock $clock = null)
     {
         $this->path = $path;
         $this->inner = new ArrayAdminStore($clock);
+        SecurePath::directory(dirname($path));
+        SecurePath::file($path);
 
         $raw = @file_get_contents($path);
         if ($raw !== false && $raw !== '') {
@@ -35,18 +42,21 @@ final class FileAdminStore implements AdminStore, ClientRepository
         }
     }
 
+    /**
+     * Write the snapshot atomically. A failed write THROWS: a change (e.g. a
+     * revocation) must never be reported as done when it was not saved (SEC-14).
+     */
     private function persist(): void
     {
-        $dir = dirname($this->path);
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0700, true);
-        }
         $tmp = $this->path . '.' . bin2hex(random_bytes(6)) . '.tmp';
-        if (@file_put_contents($tmp, json_encode($this->inner->export(), JSON_PRETTY_PRINT), LOCK_EX) !== false) {
-            @chmod($tmp, 0600);
-            if (!@rename($tmp, $this->path)) {
-                @unlink($tmp);
-            }
+        if (@file_put_contents($tmp, json_encode($this->inner->export(), JSON_PRETTY_PRINT), LOCK_EX) === false) {
+            @unlink($tmp);
+            throw new \RuntimeException('Admin store: could not write ' . $this->path);
+        }
+        @chmod($tmp, 0600);
+        if (!@rename($tmp, $this->path)) {
+            @unlink($tmp);
+            throw new \RuntimeException('Admin store: could not replace ' . $this->path);
         }
     }
 

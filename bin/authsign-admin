@@ -45,7 +45,8 @@ function make_store(array $argv)
         return new PdoAdminStore($pdo);
     }
 
-    $file = opt($argv, 'file', getenv('AUTH_ADMIN_FILE') ?: (sys_get_temp_dir() . '/authsign-admin.json'));
+    $dataDir = rtrim((string) (getenv('AUTH_ADMIN_DATA_DIR') ?: (dirname(__DIR__) . '/var')), '/');
+    $file = opt($argv, 'file', getenv('AUTH_ADMIN_FILE') ?: ($dataDir . '/authsign-admin.json'));
 
     return new FileAdminStore((string) $file);
 }

@@ -102,3 +102,8 @@ Changes that consumers must act on. Details: `docs/auth-architecture/17-CHANGELO
   implements `AtomicCounter`.
 - **Secret rotation expires the old secret** after `AUTH_SECRET_ROTATION_GRACE` (default 24 h).
   `AdminStore` gained `expireSecret()`. Custom `AdminStore` implementations must add it.
+- **State files moved out of `/tmp`.** The admin file store, admin login limiter and issuer cache now
+  default to `var/` in the package (0700). An existing state path that is not owned by the PHP user, or
+  is group/world-writable, is refused. If you relied on the old `/tmp` default, move
+  `/tmp/authsign-admin.json` to `var/` or set `AUTH_ADMIN_FILE`. Admin-store write failures now raise
+  an error instead of being ignored.

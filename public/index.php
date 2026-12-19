@@ -55,8 +55,16 @@ try {
 //   AUTH_RL_CLIENT_FAIL failed authentications per window per client id; over it,
 //                      failures get 429 — a correct secret is never blocked by them
 //   AUTH_TRUSTED_PROXIES comma-separated IPs/CIDRs whose X-Forwarded-For is believed
-$cacheDir = getenv('AUTH_CACHE_DIR') ?: (sys_get_temp_dir() . '/authsign-cache');
-$rlCache = new FileCache($cacheDir);
+// Default under the package's var/ (0700), never a shared /tmp (SEC-14).
+$cacheDir = getenv('AUTH_CACHE_DIR') ?: (dirname(__DIR__) . '/var/cache');
+try {
+    $rlCache = new FileCache($cacheDir);
+} catch (\RuntimeException $e) {
+    error_log('AuthSign issuer: ' . $e->getMessage());
+    http_response_code(500);
+    echo json_encode(['error' => 'server_error', 'error_description' => 'Internal error.']);
+    exit;
+}
 $rlWindow = (int) (getenv('AUTH_RL_WINDOW') ?: 60);
 $ipLimiter = new RateLimiter($rlCache, (int) (getenv('AUTH_RL_IP') ?: 120), $rlWindow, null, 'authsign.rl.ip.');
 $clientLimiter = new RateLimiter($rlCache, (int) (getenv('AUTH_RL_CLIENT') ?: 60), $rlWindow, null, 'authsign.rl.cli.');
