@@ -112,6 +112,34 @@ final class ConsoleCommandsTest extends TestCase
         $this->assertNotSame(0, Console::run(['admin/disable', 'ghost'])[0]);
     }
 
+    /** QA-SV-02: a password reset without --role must not promote (or re-enable) an account. */
+    public function testPasswordResetKeepsRoleAndEnabledState(): void
+    {
+        TestEnv::wipe();
+        $store = new PdoAdminStore(TestEnv::pdo());
+        $this->assertSame(0, Console::run(['admin/add', 'bob', '--role=viewer'], ['ADMIN_PASSWORD' => 'first-password-123'])[0]);
+
+        [$code, $out] = Console::run(['admin/add', 'bob'], ['ADMIN_PASSWORD' => 'second-password-123']);
+        $this->assertSame(0, $code);
+        $this->assertSame('viewer', $store->roleOf('bob'), 'reset without --role keeps viewer');
+        $this->assertStringContainsString('role: viewer', $out);
+        $this->assertTrue($store->findAdmin('bob')->verify('second-password-123'));
+
+        $this->assertSame(0, Console::run(['admin/disable', 'bob'])[0]);
+        [$code, $out] = Console::run(['admin/add', 'bob'], ['ADMIN_PASSWORD' => 'third-password-1234']);
+        $this->assertSame(0, $code);
+        $this->assertFalse($store->findAdmin('bob')->isEnabled(), 'a reset does not re-enable');
+        $this->assertStringContainsString('disabled', $out);
+
+        $this->assertSame(0, Console::run(['admin/add', 'bob', '--role=admin'], ['ADMIN_PASSWORD' => 'third-password-1234'])[0]);
+        $this->assertSame('admin', $store->roleOf('bob'), 'an explicit --role still applies');
+
+        [$code, $out] = Console::run(['admin/add', 'newbie'], ['ADMIN_PASSWORD' => 'newbie-password-12']);
+        $this->assertSame(0, $code);
+        $this->assertSame('admin', $store->roleOf('newbie'), 'a new account defaults to admin, as documented');
+        $this->assertStringContainsString('role: admin', $out);
+    }
+
     public function testKeyGenerateWritesAPrivateFileAndRegistersNext(): void
     {
         TestEnv::wipe();

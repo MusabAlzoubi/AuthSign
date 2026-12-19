@@ -14,6 +14,8 @@ use yii\console\ExitCode;
  * Dashboard accounts (replaces bin/authsign-admin add-admin).
  *
  *   ./yii admin/add <username> [--role=admin|viewer]   create, or reset the password
+ *       A new account is an admin unless --role says otherwise. A reset keeps the
+ *       account's role and enabled state unless --role is given (QA-SV-02).
  *   ./yii admin/role <username> <admin|viewer>
  *   ./yii admin/disable <username>                     ends their sessions at the next request
  *   ./yii admin/enable <username>
@@ -23,8 +25,8 @@ use yii\console\ExitCode;
  */
 final class AdminController extends Controller
 {
-    /** @var string role for admin/add: admin (full access) or viewer (read-only) */
-    public $role = AdminRoles::ADMIN;
+    /** @var string|null role for admin/add: admin (full access) or viewer (read-only); unset keeps the current role */
+    public $role;
 
     public function options($actionID)
     {
@@ -38,7 +40,7 @@ final class AdminController extends Controller
 
             return ExitCode::USAGE;
         }
-        if (!in_array($this->role, AdminRoles::ALL, true)) {
+        if ($this->role !== null && !in_array($this->role, AdminRoles::ALL, true)) {
             $this->stderr("--role must be admin or viewer.\n");
 
             return ExitCode::USAGE;
@@ -53,10 +55,14 @@ final class AdminController extends Controller
             return ExitCode::USAGE;
         }
         $store = $this->authsign()->adminStore();
-        $store->upsertAdmin($username, password_hash($password, PASSWORD_DEFAULT), true);
-        $store->setRole($username, $this->role);
-        $store->audit('admin_saved', 'console', null, $username . ' role=' . $this->role);
-        $this->stdout("Admin '{$username}' saved (role: {$this->role}).\n");
+        $existing = $store->findAdmin($username);
+        $role = $this->role ?? ($existing !== null ? $store->roleOf($username) : AdminRoles::ADMIN);
+        $enabled = $existing === null || $existing->isEnabled();
+        $store->upsertAdmin($username, password_hash($password, PASSWORD_DEFAULT), $enabled);
+        $store->setRole($username, $role);
+        $state = $enabled ? '' : ', disabled: run admin/enable to allow sign-in';
+        $store->audit($existing === null ? 'admin_created' : 'admin_password_reset', 'console', null, $username . ' role=' . $role);
+        $this->stdout(($existing === null ? "Admin '{$username}' created" : "Password for '{$username}' reset") . " (role: {$role}{$state}).\n");
 
         return ExitCode::OK;
     }
