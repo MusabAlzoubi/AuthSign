@@ -26,6 +26,16 @@ Milestone 1 (crypto + JWT core) is done and tested: `Base64Url`, `Es256`, `KeyPa
 `TokenBuilder`, `TokenVerifier`, `Scope`. The client, guard, issuer and Yii adapters are next
 (see `TODO.md`).
 
+## Server (Yii2) — `server/`
+
+The issuer and the admin dashboard now run as a Yii2 application (advanced template layout: `api/`,
+`backend/`, `console/`, `common/`) in [`server/`](server/README.md). It uses this package's core
+unchanged and answers with the identical HTTP contract. Yii2 is a dependency of `server/` only; the
+core still has no runtime dependencies.
+
+> **Deprecated:** `public/index.php` and `public/admin/index.php` still work but are deprecated. Use
+> `server/` for new deployments; see `server/README.md` for migration and rollback.
+
 ## Try it
 
 No Composer needed:
@@ -111,3 +121,12 @@ Changes that consumers must act on. Details: `docs/auth-architecture/17-CHANGELO
   JSON lines (category `authsign`, in both report and enforce mode) by `ClientTokenFilter`. Admin logins
   are audited. `TokenEndpoint` accepts any `callable(string $event, array $context)` logger.
 - The admin panel rejects client token TTLs above `AUTH_MAX_TTL` (the issuer used to clamp them silently).
+- **Yii2 server (`server/`).** `public/` is deprecated. New env vars (documented in `server/README.md`):
+  `AUTH_SERVER_COOKIE_KEY` (required for the dashboard), `AUTH_REDIS_*`, `AUTH_SIGNING_KEY_FILE`,
+  `AUTH_ADMIN_LANG`, `AUTH_SERVER_DEBUG`, `AUTH_*_RUNTIME`.
+- **Admin roles (run `migrations/004_admin_role.sql`, or `./yii migrate`).** `admin_users.role` is
+  `admin` (default, so existing admins keep full rights) or `viewer` (read only). The admin stores
+  implement the new `AdminRoles` interface; custom `AdminStore` implementations may implement it too.
+- `PdoAdminStore::upsertClient` no longer fails with `SQLSTATE[HY093]` when PDO emulated prepares are off.
+- `FileCache::purgeExpired()` removes expired entries (`./yii cleanup/rate-limits`).
+- The new console command `./yii admin/add` requires admin passwords of at least 12 characters.
