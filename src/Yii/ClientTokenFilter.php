@@ -31,7 +31,8 @@ use yii\web\Response;
  *       'issuer'         => 'https://auth.hakeem.internal',
  *       'audience'       => 'hakeem-api',
  *       'jwksUrl'        => 'https://auth.hakeem.internal/.well-known/jwks.json',
- *       'revocationsUrl' => 'https://auth.hakeem.internal/oauth/revocations',
+ *       'revocationsUrl' => 'https://auth.hakeem.internal/oauth/revocations', // required
+ *       // 'revocation'   => false, // explicit opt-out of revocation checks (NOT recommended)
  *       'public'         => ['site/*', 'base/base/error'],
  *       'legacyHeaders'  => ['webauthorization', 'web_authorization'], // migration only
  *       'mode'           => getenv('AUTH_MODE') ?: 'enforce',
@@ -45,8 +46,13 @@ class ClientTokenFilter extends ActionFilter
     public $audience;
     /** @var string */
     public $jwksUrl;
-    /** @var string|null */
+    /** @var string|null required unless $revocation is explicitly false */
     public $revocationsUrl;
+    /**
+     * @var bool set to false to explicitly opt out of revocation checks. Without a
+     *      revocationsUrl and without this opt-out, enforce mode refuses to start.
+     */
+    public $revocation = true;
     /** @var string primary token header */
     public $header = 'X-Client-Token';
     /** @var string[] header names also accepted during migration */
@@ -78,6 +84,14 @@ class ClientTokenFilter extends ActionFilter
             if (empty($this->$required)) {
                 throw new InvalidConfigException("ClientTokenFilter: '{$required}' must be set.");
             }
+        }
+        if ($this->revocation !== false && empty($this->revocationsUrl)) {
+            $message = "ClientTokenFilter: 'revocationsUrl' must be set (or set 'revocation' => false to opt out explicitly).";
+            if ($this->mode === 'enforce') {
+                throw new InvalidConfigException($message);
+            }
+            // report mode: keep the rollout running, but say loudly that revocation is off.
+            Yii::warning($message . ' Revocation checks are disabled.', 'authsign');
         }
     }
 
@@ -151,13 +165,9 @@ class ClientTokenFilter extends ActionFilter
             $http = new CurlHttpClient($this->allowInsecure);
             $cache = new YiiCacheAdapter(Yii::$app->get($this->cache));
             $jwks = new JwksProvider($http, $cache, (string) $this->jwksUrl, 600, 86400, 60, (int) $this->timeout);
-            $revocations = new RevocationList(
-                $http,
-                $cache,
-                (string) ($this->revocationsUrl ?? ''),
-                60,
-                (int) $this->timeout
-            );
+            $revocations = ($this->revocation === false || empty($this->revocationsUrl))
+                ? RevocationList::disabled()
+                : new RevocationList($http, $cache, (string) $this->revocationsUrl, 60, (int) $this->timeout);
             $this->guard = new ResourceGuard(
                 $jwks,
                 $revocations,

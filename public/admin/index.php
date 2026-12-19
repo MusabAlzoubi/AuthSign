@@ -67,7 +67,7 @@ try {
     exit;
 }
 
-$service = new AdminService($store);
+$service = new AdminService($store, null, (int) (getenv('AUTH_MAX_TTL') ?: 3600));
 
 $base = rtrim((string) (getenv('AUTH_ADMIN_BASE') ?: ''), '/');
 $view = new View(dirname(__DIR__, 2) . '/src/Admin/views', $base);

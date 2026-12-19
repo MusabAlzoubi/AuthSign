@@ -121,8 +121,9 @@ final class Issuer
         $clientId = (string) $claims->clientId();
         $iat = $claims->issuedAt();
         $revocations = $this->clients->revocations();
+        // Same boundary as the guard (RevocationList::isRevoked): issued AT or before is revoked.
         if ($clientId !== '' && $iat !== null
-            && isset($revocations[$clientId]) && $iat < (int) $revocations[$clientId]) {
+            && isset($revocations[$clientId]) && $iat <= (int) $revocations[$clientId]) {
             return ['active' => false];
         }
 

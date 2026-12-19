@@ -21,13 +21,22 @@ use AuthSign\Support\SystemClock;
  */
 final class AdminService
 {
+    /** Clock-skew allowance added to token lifetimes (the guard accepts exp + leeway). */
+    public const LEEWAY = 60;
+
     private AdminStore $store;
     private Clock $clock;
+    private int $maxTokenTtl;
 
-    public function __construct(AdminStore $store, ?Clock $clock = null)
+    /**
+     * @param int $maxTokenTtl the issuer's AUTH_MAX_TTL: no token lives longer than this
+     *        (used to decide when every token of a client / signed by a key has expired)
+     */
+    public function __construct(AdminStore $store, ?Clock $clock = null, int $maxTokenTtl = 3600)
     {
         $this->store = $store;
         $this->clock = $clock ?? new SystemClock();
+        $this->maxTokenTtl = max(60, $maxTokenTtl);
     }
 
     // ---- clients -----------------------------------------------------------
@@ -85,16 +94,41 @@ final class AdminService
         $this->store->audit('client_updated', $actor, $id, null);
     }
 
+    /**
+     * Enable or disable a client. Disabling also revokes every token it holds
+     * (revoked_before = now): a disabled client must not keep working on old tokens.
+     */
     public function setEnabled(string $id, bool $enabled, string $actor): void
     {
         $this->mustExist($id);
         $this->store->setClientEnabled($id, $enabled);
-        $this->store->audit($enabled ? 'client_enabled' : 'client_disabled', $actor, $id, null);
+        if (!$enabled) {
+            $this->store->setRevokedBefore($id, $this->clock->now());
+        }
+        $this->store->audit($enabled ? 'client_enabled' : 'client_disabled', $actor, $id, $enabled ? null : 'tokens revoked');
     }
 
+    /**
+     * Delete a client. The revocation list is derived from the clients table, so a
+     * delete would also erase the client's revocation and re-validate its stolen
+     * tokens. Deleting is therefore only allowed once the client is disabled (which
+     * revokes) and every token it could hold has expired.
+     */
     public function deleteClient(string $id, string $actor): void
     {
         $this->mustExist($id);
+        $client = $this->store->getClient($id);
+        $revokedBefore = $client !== null ? $client->revokedBefore() : null;
+        if ($client === null || $client->isEnabled() || $revokedBefore === null) {
+            throw new AdminException('Disable the client first (this revokes its tokens), then delete it once they have expired.');
+        }
+        $safeAt = $revokedBefore + $this->maxTokenTtl + self::LEEWAY;
+        if ($this->clock->now() < $safeAt) {
+            throw new AdminException(sprintf(
+                'Tokens of this client may still be valid; it can be deleted after %s UTC (keep it disabled until then).',
+                gmdate('Y-m-d H:i:s', $safeAt)
+            ));
+        }
         $this->store->deleteClient($id);
         $this->store->audit('client_deleted', $actor, $id, null);
     }

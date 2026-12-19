@@ -61,3 +61,17 @@ $claims->scope()->grants('certificate:read');        // route authorisation
 - Claims are trusted **only after** the signature verifies.
 - `iss`, `aud`, `exp` (with configurable leeway), `nbf` and the `at+jwt` type are all checked.
 - Tokens, secrets and request headers are never logged by this package.
+
+## Upgrade notes (config / contract changes)
+
+Changes that consumers must act on. Details: `docs/auth-architecture/17-CHANGELOG.md`.
+
+- **Revocation fails closed.** If the guard cannot fetch `/oauth/revocations` and holds no
+  last-known-good copy, it answers `503 temporarily_unavailable` instead of allowing the request.
+- **`ClientTokenFilter.revocationsUrl` is required** in `enforce` mode. To run without revocation
+  checks, set `'revocation' => false` explicitly. In `report` mode a missing URL only logs a warning.
+  `new RevocationList(..., '')` now throws; use `RevocationList::disabled()`.
+- **Disabling a client revokes its tokens** (`revoked_before = now`). **Deleting a client** is only
+  allowed once it is disabled and `AUTH_MAX_TTL` + 60 s have passed since the revocation.
+  `AdminService::__construct(AdminStore, ?Clock, int $maxTokenTtl = 3600)`.
+- Introspection treats `iat == revoked_before` as revoked, the same as the guard.

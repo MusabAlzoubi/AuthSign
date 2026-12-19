@@ -25,4 +25,9 @@ final class FixedClock implements Clock
     {
         $this->time = $time;
     }
+
+    public function advance(int $seconds): void
+    {
+        $this->time += $seconds;
+    }
 }

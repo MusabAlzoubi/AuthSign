@@ -73,3 +73,13 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [ ] CHANGELOG, LICENSE
 - [ ] CI: PHPUnit on 7.4 + 8.2, gitleaks, PHPStan
 - [ ] Threat-model notes: `alg` pinning, kid allowlist, no token logging, TLS required
+
+## Hardening (auth-architecture review, see docs/auth-architecture/17-CHANGELOG.md)
+- [x] AS-01/02/05/14, SEC-22 — revocation last-known-good + fail closed; explicit opt-out; disable revokes; safe delete
+- [ ] SEC-06 — scope derived from the real transport method (no X-Http-Method-Override downgrade)
+- [ ] AS-03, SEC-21 — key lifecycle: JWKS = signing key + active/next + retired-within-grace; guarded admin actions
+- [ ] AS-04, PERF-01 — JWKS negative cache + parsed-key memo
+- [ ] AS-07, AS-10 — low-S + canonical base64url; malformed token → 401
+- [ ] AS-06, AS-11 — admin: no secrets in session; account re-check; idle/absolute timeout
+- [ ] AS-08, AS-09, AS-13, SEC-12 — trusted proxies; failure-only client limit; atomic counter; secret rotation grace
+- [ ] AS-22 — DB connection errors never expose DSN/password
