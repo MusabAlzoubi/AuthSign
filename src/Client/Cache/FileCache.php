@@ -111,6 +111,47 @@ final class FileCache implements Cache, AtomicCounter
         }
     }
 
+    /**
+     * Delete expired entries (QA-AS-03). Rate-limit counter keys carry their window
+     * number and are only ever incremented, so without this the directory grows by
+     * one file per id per window. Run it from cron (e.g. every 10 minutes). Entries
+     * that are still valid, never expire, or are locked by a writer are kept; stray
+     * temp files older than $tmpAgeSeconds are removed.
+     *
+     * @return int the number of files removed
+     */
+    public function purgeExpired(int $tmpAgeSeconds = 300): int
+    {
+        $removed = 0;
+        $now = time();
+        foreach (glob($this->dir . '/*.cache') ?: [] as $file) {
+            $fh = @fopen($file, 'r');
+            if ($fh === false) {
+                continue;
+            }
+            $expired = false;
+            // A counter being incremented holds LOCK_EX: skip it rather than wait.
+            if (flock($fh, LOCK_SH | LOCK_NB)) {
+                $line = fgets($fh, 32);
+                $expiry = is_string($line) ? (int) trim($line) : 0;
+                $expired = $expiry !== 0 && $expiry < $now;
+                flock($fh, LOCK_UN);
+            }
+            fclose($fh);
+            if ($expired && @unlink($file)) {
+                $removed++;
+            }
+        }
+        foreach (glob($this->dir . '/*.tmp') ?: [] as $file) {
+            $mtime = @filemtime($file);
+            if ($mtime !== false && $mtime < $now - $tmpAgeSeconds && @unlink($file)) {
+                $removed++;
+            }
+        }
+
+        return $removed;
+    }
+
     public function delete(string $key): void
     {
         @unlink($this->path($key));

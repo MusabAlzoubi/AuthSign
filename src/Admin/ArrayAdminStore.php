@@ -14,7 +14,7 @@ use AuthSign\Support\SystemClock;
  * {@see ClientRepository} — so one instance backs both the admin panel and the
  * issuer in tests, demos and the pilot (a single process, no database).
  */
-final class ArrayAdminStore implements AdminStore, ClientRepository
+final class ArrayAdminStore implements AdminStore, AdminRoles, ClientRepository
 {
     /** @var array<string,array<string,mixed>> */
     private array $clients = [];
@@ -26,6 +26,8 @@ final class ArrayAdminStore implements AdminStore, ClientRepository
     private array $audit = [];
     /** @var array<string,AdminAccount> */
     private array $admins = [];
+    /** @var array<string,string> username => role (absent = admin) */
+    private array $roles = [];
 
     private Clock $clock;
     private int $seq = 0;
@@ -263,6 +265,22 @@ final class ArrayAdminStore implements AdminStore, ClientRepository
         $this->admins[$username] = new AdminAccount($username, $passwordHash, $enabled);
     }
 
+    public function roleOf(string $username): string
+    {
+        return $this->roles[$username] ?? AdminRoles::ADMIN;
+    }
+
+    public function setRole(string $username, string $role): void
+    {
+        if (!in_array($role, AdminRoles::ALL, true)) {
+            throw new \InvalidArgumentException("Unknown role '{$role}'.");
+        }
+        if (!isset($this->admins[$username])) {
+            throw new \InvalidArgumentException("Unknown admin '{$username}'.");
+        }
+        $this->roles[$username] = $role;
+    }
+
     // ---- snapshot (used by FileAdminStore to persist) ----------------------
 
     /** @return array<string,mixed> */
@@ -274,6 +292,7 @@ final class ArrayAdminStore implements AdminStore, ClientRepository
                 'username' => $account->username(),
                 'hash' => $account->passwordHash(),
                 'enabled' => $account->isEnabled(),
+                'role' => $this->roleOf($username),
             ];
         }
 
@@ -296,8 +315,12 @@ final class ArrayAdminStore implements AdminStore, ClientRepository
         $this->audit = $data['audit'] ?? [];
         $this->seq = (int) ($data['seq'] ?? 0);
         $this->admins = [];
+        $this->roles = [];
         foreach ($data['admins'] ?? [] as $username => $a) {
             $this->admins[(string) $username] = new AdminAccount((string) $a['username'], (string) $a['hash'], (bool) $a['enabled']);
+            if (isset($a['role']) && in_array($a['role'], AdminRoles::ALL, true)) {
+                $this->roles[(string) $username] = (string) $a['role'];
+            }
         }
     }
 }

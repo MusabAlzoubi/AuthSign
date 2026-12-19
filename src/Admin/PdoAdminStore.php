@@ -15,7 +15,7 @@ use PDO;
  * 002_admin.sql). Also implements {@see ClientRepository} so a single connection
  * can serve both sides when desired. Run the admin panel on an internal-only vhost.
  */
-final class PdoAdminStore implements AdminStore, ClientRepository
+final class PdoAdminStore implements AdminStore, AdminRoles, ClientRepository
 {
     private PDO $pdo;
     private Clock $clock;
@@ -308,6 +308,25 @@ final class PdoAdminStore implements AdminStore, ClientRepository
              ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash), status = VALUES(status)',
             [':u' => $username, ':h' => $passwordHash, ':s' => $enabled ? 'active' : 'disabled', ':now' => $this->now()]
         );
+    }
+
+    /** Needs migrations/004_admin_role.sql (the `role` column). */
+    public function roleOf(string $username): string
+    {
+        $role = $this->run('SELECT role FROM admin_users WHERE username = :u', [':u' => $username])->fetchColumn();
+
+        return is_string($role) && in_array($role, AdminRoles::ALL, true) ? $role : AdminRoles::ADMIN;
+    }
+
+    public function setRole(string $username, string $role): void
+    {
+        if (!in_array($role, AdminRoles::ALL, true)) {
+            throw new \InvalidArgumentException("Unknown role '{$role}'.");
+        }
+        if ($this->findAdmin($username) === null) {
+            throw new \InvalidArgumentException("Unknown admin '{$username}'.");
+        }
+        $this->run('UPDATE admin_users SET role = :r WHERE username = :u', [':r' => $role, ':u' => $username]);
     }
 
     /** @return string[] */

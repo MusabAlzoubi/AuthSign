@@ -17,7 +17,7 @@ use AuthSign\Support\SecurePath;
  *
  * Not built for high concurrency: use {@see PdoAdminStore} in production.
  */
-final class FileAdminStore implements AdminStore, ClientRepository
+final class FileAdminStore implements AdminStore, AdminRoles, ClientRepository
 {
     private ArrayAdminStore $inner;
     private string $path;
@@ -185,6 +185,17 @@ final class FileAdminStore implements AdminStore, ClientRepository
     public function upsertAdmin(string $username, string $passwordHash, bool $enabled): void
     {
         $this->inner->upsertAdmin($username, $passwordHash, $enabled);
+        $this->persist();
+    }
+
+    public function roleOf(string $username): string
+    {
+        return $this->inner->roleOf($username);
+    }
+
+    public function setRole(string $username, string $role): void
+    {
+        $this->inner->setRole($username, $role);
         $this->persist();
     }
 }
