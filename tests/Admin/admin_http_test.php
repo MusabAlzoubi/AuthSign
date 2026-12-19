@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AuthSign\Admin\AdminRoles;
 use AuthSign\Admin\FileAdminStore;
 
 /**
@@ -112,6 +113,47 @@ test('admin http: secrets and private keys never touch the session; disabled adm
 
         // Disable the admin out-of-band: the existing session must stop working.
         (new FileAdminStore($storeFile))->upsertAdmin('root', password_hash($password, PASSWORD_DEFAULT), false);
+        [$status, , $headers] = $http->request('GET', '/keys');
+        assertSame(303, $status);
+        assertTrue((bool) preg_grep('#^Location: /login#i', $headers));
+    } finally {
+        $http->stop();
+        rm_tree($dir);
+    }
+});
+
+test('admin http: the legacy panel refuses viewers at sign-in and on every request (QA-SV-03)', function (): void {
+    if (!function_exists('proc_open')) {
+        return;
+    }
+    $dir = sys_get_temp_dir() . '/authsign-admin-http-' . bin2hex(random_bytes(4));
+    mkdir($dir . '/sess', 0700, true);
+    $storeFile = $dir . '/store.json';
+    $password = bin2hex(random_bytes(8));
+    $store = new FileAdminStore($storeFile);
+    $store->upsertAdmin('root', password_hash($password, PASSWORD_DEFAULT), true);
+    $store->upsertAdmin('watcher', password_hash($password, PASSWORD_DEFAULT), true);
+    $store->setRole('watcher', AdminRoles::VIEWER);
+
+    $http = new AdminHttp($dir, ['AUTH_ADMIN_FILE' => $storeFile, 'AUTH_ADMIN_DATA_DIR' => $dir]);
+    try {
+        $csrf = $http->csrf('/login');
+        [$status, , $headers] = $http->request('POST', '/login', ['_csrf' => $csrf, 'username' => 'watcher', 'password' => $password]);
+        assertSame(303, $status);
+        assertTrue((bool) preg_grep('#^Location: /login#i', $headers), 'a viewer cannot sign in');
+        [$status] = $http->request('POST', '/keys/generate', ['_csrf' => $http->csrf('/login')]);
+        assertSame(303, $status, 'and cannot reach a key action');
+        $keys = (new FileAdminStore($storeFile))->listKeys();
+        assertSame(0, count($keys), 'no key was generated');
+
+        // An admin signed in, then demoted: the next request ends the session.
+        $http->cookie = '';
+        $csrf = $http->csrf('/login');
+        [$status, , $headers] = $http->request('POST', '/login', ['_csrf' => $csrf, 'username' => 'root', 'password' => $password]);
+        assertTrue((bool) preg_grep('#^Location: /$#i', $headers), 'an admin signs in');
+        assertSame(200, $http->request('GET', '/keys')[0]);
+        $demote = new FileAdminStore($storeFile);
+        $demote->setRole('root', AdminRoles::VIEWER);
         [$status, , $headers] = $http->request('GET', '/keys');
         assertSame(303, $status);
         assertTrue((bool) preg_grep('#^Location: /login#i', $headers));

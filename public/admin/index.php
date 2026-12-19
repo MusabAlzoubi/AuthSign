@@ -20,6 +20,7 @@ ini_set('zend.exception_ignore_args', '1'); // no DSN/password/PEM in traces (AS
 require dirname(__DIR__, 2) . '/autoload.php';
 
 use AuthSign\Admin\AdminLogin;
+use AuthSign\Admin\AdminRoles;
 use AuthSign\Admin\AdminService;
 use AuthSign\Admin\Exception\AdminException;
 use AuthSign\Admin\FileAdminStore;
@@ -133,12 +134,21 @@ $sessionPolicy = new SessionPolicy(
     (int) (getenv('AUTH_ADMIN_IDLE') ?: 900),
     (int) (getenv('AUTH_ADMIN_ABSOLUTE') ?: 28800)
 );
+// This legacy panel has no read-only mode: only the admin role may use it. A viewer
+// (migrations/004, server/backend) is refused at sign-in and on every request (QA-SV-03).
+$isAdminRole = static function (string $username) use ($store): bool {
+    return !($store instanceof AdminRoles) || $store->roleOf($username) === AdminRoles::ADMIN;
+};
 $hadLogin = isset($_SESSION['admin']);
 $loggedIn = $sessionPolicy->check(
     $_SESSION,
     $hadLogin ? $store->findAdmin((string) $_SESSION['admin']) : null,
     time()
 );
+if ($loggedIn && !$isAdminRole((string) $_SESSION['admin'])) {
+    unset($_SESSION['admin'], $_SESSION['_login_at'], $_SESSION['_seen_at'], $_SESSION['_cred']);
+    $loggedIn = false;
+}
 if ($hadLogin && !$loggedIn) {
     $flash('err', 'Your session has ended. Please sign in again.');
 }
@@ -168,7 +178,7 @@ if ($path === '/login') {
             is_string($_POST['username'] ?? null) ? $_POST['username'] : '',
             is_string($_POST['password'] ?? null) ? $_POST['password'] : ''
         );
-        if ($account !== null) {
+        if ($account !== null && $isAdminRole($account->username())) {
             session_regenerate_id(true); // new session id on login (fixation)
             $sessionPolicy->start($_SESSION, $account->username(), time());
             $store->audit('admin_login', $account->username(), null, 'ip=' . $loginIp);
