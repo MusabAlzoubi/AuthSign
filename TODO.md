@@ -87,3 +87,10 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] SEC-14, AS-16 — state under var/ (0700, owner-checked); failed admin-store writes throw; no object unserialize
 - [x] SEC-13 — security events: issuer (token_issued/denied, rate_limited), guard rejections (both modes), admin logins
 - [x] AS-17 — admin TTL validated against AUTH_MAX_TTL
+- [ ] AS-18 — two-step confirm page for destructive admin actions (CSP blocks inline confirm)
+- [ ] AS-11 — password re-entry for key operations
+- [ ] AS-19 — end-user identity in tokens (redesign: IdP + token exchange)
+- [ ] AS-20 — default cache lock + jittered early refresh in CachingTokenClient
+- [ ] AS-21/SEC-23 — authenticate /oauth/revocations (guard credential); restrict introspection
+- [ ] AS-23 — token_issued/denied rows in audit_log (ip, jti)
+- [ ] Redis Cache + AtomicCounter adapter for multi-node rate limits; single-flight JWKS refresh

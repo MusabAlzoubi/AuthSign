@@ -124,6 +124,10 @@ try {
     echo json_encode($e->toArray());
 } catch (\Throwable $e) {
     http_response_code(500);
+    // Operators need to see e.g. "signing key is retired" (our own message); other
+    // exceptions are logged by class only (their messages/traces may hold DB detail).
+    error_log('AuthSign issuer: ' . get_class($e)
+        . ($e instanceof \AuthSign\Jwt\Exception\JwtException ? ': ' . $e->getMessage() : ''));
     // Do not leak internal detail (or anything secret) to the caller.
     echo json_encode(['error' => 'server_error', 'error_description' => 'Internal error.']);
 }
