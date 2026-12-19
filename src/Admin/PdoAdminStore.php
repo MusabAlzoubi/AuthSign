@@ -127,7 +127,7 @@ final class PdoAdminStore implements AdminStore, AdminRoles, ClientRepository
     {
         $this->run(
             'INSERT INTO clients (id, name, owner, status, allowed_scopes, token_ttl, created_at, updated_at)
-             VALUES (:id, :name, :owner, :status, :scopes, :ttl, :now, :now)
+             VALUES (:id, :name, :owner, :status, :scopes, :ttl, :created, :updated)
              ON DUPLICATE KEY UPDATE name = VALUES(name), owner = VALUES(owner), status = VALUES(status),
                  allowed_scopes = VALUES(allowed_scopes), token_ttl = VALUES(token_ttl), updated_at = VALUES(updated_at)',
             [
@@ -137,7 +137,10 @@ final class PdoAdminStore implements AdminStore, AdminRoles, ClientRepository
                 ':status' => $enabled ? 'active' : 'disabled',
                 ':scopes' => implode(' ', $allowedScopes),
                 ':ttl' => $tokenTtl,
-                ':now' => $this->now(),
+                // Two placeholders, not one used twice: with PDO::ATTR_EMULATE_PREPARES off (as the
+                // front controllers configure it) MySQL rejects a repeated named parameter (HY093).
+                ':created' => $this->now(),
+                ':updated' => $this->now(),
             ]
         );
     }
