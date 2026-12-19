@@ -13,7 +13,7 @@ namespace AuthSign\Client\Cache;
  * Writes are atomic (temp file + rename). Expired or unreadable entries read as
  * absent, so the cache always fails safe.
  */
-final class FileCache implements Cache
+final class FileCache implements Cache, AtomicCounter
 {
     private string $dir;
 
@@ -63,6 +63,48 @@ final class FileCache implements Cache
             if (!@rename($tmp, $file)) {
                 @unlink($tmp);
             }
+        }
+    }
+
+    /**
+     * Atomic under concurrent processes on one host: the counter file is updated
+     * in place under an exclusive flock. Use only increment() on counter keys
+     * (set() replaces the file and would bypass the lock).
+     */
+    public function increment(string $key, int $ttlSeconds): int
+    {
+        $file = $this->path($key);
+        $fh = @fopen($file, 'c+');
+        if ($fh === false) {
+            throw new \RuntimeException('FileCache: cannot open counter file.');
+        }
+        try {
+            @chmod($file, 0600);
+            if (!flock($fh, LOCK_EX)) {
+                throw new \RuntimeException('FileCache: cannot lock counter file.');
+            }
+            $raw = stream_get_contents($fh);
+            $count = 0;
+            $expiry = $ttlSeconds > 0 ? time() + $ttlSeconds : 0;
+            $nl = is_string($raw) ? strpos($raw, "\n") : false;
+            if ($nl !== false) {
+                $storedExpiry = (int) substr((string) $raw, 0, $nl);
+                $value = @unserialize(substr((string) $raw, $nl + 1), ['allowed_classes' => false]);
+                if (($storedExpiry === 0 || $storedExpiry >= time()) && is_int($value)) {
+                    $count = $value;
+                    $expiry = $storedExpiry;
+                }
+            }
+            $count++;
+            ftruncate($fh, 0);
+            rewind($fh);
+            fwrite($fh, $expiry . "\n" . serialize($count));
+            fflush($fh);
+
+            return $count;
+        } finally {
+            flock($fh, LOCK_UN);
+            fclose($fh);
         }
     }
 

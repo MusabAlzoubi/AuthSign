@@ -184,6 +184,13 @@ final class ArrayAdminStore implements AdminStore, ClientRepository
         unset($this->secrets[$clientId][$secretId]);
     }
 
+    public function expireSecret(string $clientId, string $secretId, int $expiresAt): void
+    {
+        if (isset($this->secrets[$clientId][$secretId])) {
+            $this->secrets[$clientId][$secretId]['expires_at'] = $expiresAt;
+        }
+    }
+
     // ---- keys --------------------------------------------------------------
 
     public function listKeys(): array

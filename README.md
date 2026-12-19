@@ -95,3 +95,10 @@ Changes that consumers must act on. Details: `docs/auth-architecture/17-CHANGELO
   (never stored in the session). Sessions end when the admin is disabled, after `AUTH_ADMIN_IDLE`
   (900 s) of inactivity, or after `AUTH_ADMIN_ABSOLUTE` (8 h). Set `AUTH_ADMIN_SECURE_COOKIE=1` behind a
   TLS-terminating proxy.
+- **Issuer rate limits:** the per-client-id limit now counts only failed authentications
+  (`AUTH_RL_CLIENT_FAIL`, default 20). `AUTH_RL_CLIENT` caps tokens issued to an authenticated client.
+  Behind a load balancer set `AUTH_TRUSTED_PROXIES` (IPs or CIDRs), otherwise `X-Forwarded-For` is ignored.
+  `FileCache` counters are atomic (flock). For multi-node limits, back the limiter with a shared cache that
+  implements `AtomicCounter`.
+- **Secret rotation expires the old secret** after `AUTH_SECRET_ROTATION_GRACE` (default 24 h).
+  `AdminStore` gained `expireSecret()`. Custom `AdminStore` implementations must add it.

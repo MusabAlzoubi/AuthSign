@@ -82,5 +82,5 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] AS-07, AS-10 — low-S + canonical base64url; malformed token → 401
 - [x] AS-06, AS-11 (+ AS-18 timing oracle / Secure cookie) — admin: no secrets in session; account re-check; idle/absolute timeout
 - [x] AS-12 — filter isolates guard exceptions (report passes, enforce 503)
-- [ ] AS-08, AS-09, AS-13, SEC-12 — trusted proxies; failure-only client limit; atomic counter; secret rotation grace
+- [x] AS-08, AS-09, AS-13, SEC-12 — trusted proxies; failure-only client limit; atomic counter; secret rotation grace
 - [ ] AS-22 — DB connection errors never expose DSN/password

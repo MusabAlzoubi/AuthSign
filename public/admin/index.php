@@ -285,8 +285,9 @@ try {
         if ($sub === '/rotate-secret' && $method === 'POST') {
             $requirePost();
             try {
-                $secret = $service->rotateSecret($id, $me);
-                $flash('ok', 'New secret issued. Both secrets are valid until you delete the old one.');
+                $grace = (int) (getenv('AUTH_SECRET_ROTATION_GRACE') ?: 86400);
+                $secret = $service->rotateSecret($id, $me, $grace);
+                $flash('ok', sprintf('New secret issued. Older secrets stop working in %d hour(s).', intdiv($grace + 3599, 3600)));
                 echo $view->render('client_detail', ['client' => $service->clientDetail($id)], layoutContext($pull, $me, 'clients', [
                     'label' => 'New secret for ' . $id, 'note' => 'Copy it now — it is shown only once.', 'value' => $secret,
                 ]));

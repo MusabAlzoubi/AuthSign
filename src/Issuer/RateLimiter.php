@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AuthSign\Issuer;
 
+use AuthSign\Client\Cache\AtomicCounter;
 use AuthSign\Client\Cache\Cache;
 use AuthSign\Support\Clock;
 use AuthSign\Support\SystemClock;
@@ -15,11 +16,11 @@ use AuthSign\Support\SystemClock;
  * (FileCache / APCu / Redis in production, ArrayCache in tests).
  *
  * Fixed window: each `windowSeconds` bucket holds its own counter, so at a
- * window boundary the count resets. The get-then-set is not atomic, so under
- * heavy concurrency the effective ceiling can drift slightly above `limit`;
- * that is acceptable for abuse-limiting (it never blocks a well-behaved caller,
- * only slows an abusive one). Back it with an atomic store if you need a hard
- * cap. The limiter never throws — the caller decides what a block means.
+ * window boundary the count resets. When the cache implements {@see AtomicCounter}
+ * (FileCache, ArrayCache; Redis/APCu adapters can) the count is a hard cap on that
+ * backend; otherwise it falls back to get-then-set, which can drift above `limit`
+ * under concurrency. A node-local cache gives a per-node limit. The limiter never
+ * throws — the caller decides what a block means.
  */
 final class RateLimiter
 {
@@ -53,6 +54,14 @@ final class RateLimiter
         $now = $this->clock->now();
         $bucket = intdiv($now, $this->window);
         $key = $this->prefix . $bucket . '.' . sha1($id);
+
+        if ($this->cache instanceof AtomicCounter) {
+            try {
+                return $this->cache->increment($key, $this->window + 1) <= $this->limit;
+            } catch (\Throwable $e) {
+                return true; // never throw; a broken counter store must not block everyone
+            }
+        }
 
         $count = (int) $this->cache->get($key);
         if ($count >= $this->limit) {

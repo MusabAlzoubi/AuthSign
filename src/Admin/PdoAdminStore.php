@@ -204,6 +204,14 @@ final class PdoAdminStore implements AdminStore, ClientRepository
         );
     }
 
+    public function expireSecret(string $clientId, string $secretId, int $expiresAt): void
+    {
+        $this->run(
+            'UPDATE client_secrets SET expires_at = :exp WHERE id = :id AND client_id = :cid',
+            [':exp' => $expiresAt, ':id' => $secretId, ':cid' => $clientId]
+        );
+    }
+
     // ---- keys --------------------------------------------------------------
 
     public function listKeys(): array

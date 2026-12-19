@@ -145,10 +145,21 @@ final class AdminService
 
     // ---- secrets -----------------------------------------------------------
 
-    /** Rotate: add a fresh secret (the old ones stay valid until you remove them). Returns the plaintext once. */
-    public function rotateSecret(string $id, string $actor): string
+    /**
+     * Rotate: add a fresh secret and give every older secret an expiry of now +
+     * $graceSeconds (default 24 h), so callers have time to switch but a leaked old
+     * secret does not stay valid forever (AS-13). An earlier expiry is never extended.
+     * Returns the new plaintext once.
+     */
+    public function rotateSecret(string $id, string $actor, int $graceSeconds = 86400): string
     {
         $this->mustExist($id);
+        $expiresAt = $this->clock->now() + max(0, $graceSeconds);
+        foreach ($this->store->listSecrets($id) as $old) {
+            if ($old['expires_at'] === null || (int) $old['expires_at'] > $expiresAt) {
+                $this->store->expireSecret($id, (string) $old['id'], $expiresAt);
+            }
+        }
         $secret = $this->issueSecret($id, 'rotated ' . gmdate('Y-m-d', $this->clock->now()));
         $this->store->audit('secret_rotated', $actor, $id, null);
 

@@ -10,7 +10,7 @@ use AuthSign\Support\SystemClock;
 /**
  * In-process cache with honest TTL. For tests and single-request fallbacks.
  */
-final class ArrayCache implements Cache
+final class ArrayCache implements Cache, AtomicCounter
 {
     /** @var array<string,array{0:mixed,1:int}> value => [value, expiresAt] */
     private array $store = [];
@@ -39,6 +39,19 @@ final class ArrayCache implements Cache
     {
         $expiresAt = $ttlSeconds > 0 ? $this->clock->now() + $ttlSeconds : 0;
         $this->store[$key] = [$value, $expiresAt];
+    }
+
+    public function increment(string $key, int $ttlSeconds): int
+    {
+        $current = $this->get($key);
+        if (!is_int($current)) {
+            $this->set($key, 1, $ttlSeconds);
+
+            return 1;
+        }
+        $this->store[$key][0] = $current + 1; // keep the original expiry
+
+        return $current + 1;
     }
 
     public function delete(string $key): void

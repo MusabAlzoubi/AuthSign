@@ -55,6 +55,9 @@ interface AdminStore
 
     public function deleteSecret(string $clientId, string $secretId): void;
 
+    /** Set a secret's expiry (unix time); the issuer stops accepting it after that. */
+    public function expireSecret(string $clientId, string $secretId, int $expiresAt): void;
+
     // ---- signing keys ------------------------------------------------------
 
     /**

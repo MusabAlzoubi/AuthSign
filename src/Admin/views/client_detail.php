@@ -35,7 +35,7 @@ $scopes = implode(' ', $client['scopes']);
 <h2 style="margin:0">Secrets</h2>
 <form class="inline" method="post" action="<?= $E($u . '/rotate-secret') ?>"><?= \AuthSign\Admin\Http\Csrf::field() ?><button class="btn sm" type="submit">Rotate (add new)</button></form>
 </div>
-<p class="muted" style="font-size:13.5px">Only the SHA-256 is stored. Keep two active during a rotation, then delete the old one.</p>
+<p class="muted" style="font-size:13.5px">Only the SHA-256 is stored. Rotating gives older secrets an expiry (24 h by default) so callers can switch over.</p>
 <?php $secrets = $client['secrets'] ?? []; if ($secrets === []): ?>
 <p class="muted">No active secrets — rotate to add one.</p>
 <?php else: ?>

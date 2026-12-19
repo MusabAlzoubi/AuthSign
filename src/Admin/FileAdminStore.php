@@ -142,6 +142,12 @@ final class FileAdminStore implements AdminStore, ClientRepository
         $this->persist();
     }
 
+    public function expireSecret(string $clientId, string $secretId, int $expiresAt): void
+    {
+        $this->inner->expireSecret($clientId, $secretId, $expiresAt);
+        $this->persist();
+    }
+
     public function addKey(string $kid, string $publicJwkJson, string $status): void
     {
         $this->inner->addKey($kid, $publicJwkJson, $status);
