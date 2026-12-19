@@ -106,3 +106,17 @@ test('filter: a guard exception is a 503 in enforce mode and passes in report mo
     [$ok] = ctf_run('GET', ['X-Client-Token' => 'Bearer x.y.z'], 'pharmacy/list', $broken, 'report');
     assertTrue($ok);
 });
+
+test('filter: enforce-mode rejections are logged with route, status and unverified client id (SEC-13)', function (): void {
+    [$guard, $builder] = guard_setup();
+    $jwt = $builder->issue(G_ISS, G_AUD, 'reporting', 'pharmacy:read', 600);
+    Yii::$logs = [];
+    ctf_run('POST', ['X-Client-Token' => 'Bearer ' . $jwt], 'pharmacy/update', $guard);
+    assertSame(1, count(Yii::$logs));
+    $line = Yii::$logs[0][1];
+    assertTrue(strpos($line, '"event":"guard_denied"') !== false);
+    assertTrue(strpos($line, '"route":"pharmacy/update"') !== false);
+    assertTrue(strpos($line, '"status":403') !== false);
+    assertTrue(strpos($line, '"unverified_client_id":"reporting"') !== false);
+    assertFalse(strpos($line, $jwt) !== false, 'token never logged');
+});

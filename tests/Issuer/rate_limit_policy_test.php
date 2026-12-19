@@ -131,3 +131,35 @@ test('secret rotation gives the old secret an expiry (AS-13)', function (): void
     }));
     assertSame('Bearer', $issuer->issueToken('victim-app', $new, $grant)['token_type']);
 });
+
+test('security log: issue, deny and rate-limit events, never secrets or tokens (SEC-13)', function (): void {
+    $clock = new FixedClock(1_800_000_000);
+    $store = new ArrayAdminStore($clock);
+    $secret = (new AdminService($store, $clock))->createClient('app', 'A', null, ['a:read'], 600, 'admin');
+    $issuer = new Issuer($store, new ArrayKeyStore(KeyPair::generate('k')), A_ISS, A_AUD, 600, 3600, $clock);
+    $cache = new ArrayCache($clock);
+    $events = [];
+    $endpoint = new TokenEndpoint(
+        $issuer,
+        new RateLimiter($cache, 100, 60, $clock, 'ip.'),
+        new RateLimiter($cache, 100, 60, $clock, 'ok.'),
+        new RateLimiter($cache, 1, 60, $clock, 'fail.'),
+        static function (string $event, array $context) use (&$events): void {
+            $events[] = [$event, $context];
+        }
+    );
+    $grant = ['grant_type' => 'client_credentials'];
+    $token = $endpoint->token('10.0.0.1', 'app', $secret, $grant)['access_token'];
+    oauth_error(static function () use ($endpoint, $grant): void { $endpoint->token('10.0.0.2', 'app', 'bad-secret-value', $grant); });
+    oauth_error(static function () use ($endpoint, $grant): void { $endpoint->token('10.0.0.2', 'app', 'bad-secret-value', $grant); });
+
+    $names = array_column($events, 0);
+    assertSame(['token_issued', 'token_denied', 'token_denied', 'rate_limited'], $names);
+    assertSame('app', $events[0][1]['client_id']);
+    assertTrue(is_string($events[0][1]['jti']) && $events[0][1]['jti'] !== '');
+    assertSame('invalid_client', $events[1][1]['error']);
+    $dump = json_encode($events);
+    assertFalse(strpos($dump, $secret) !== false, 'secret not logged');
+    assertFalse(strpos($dump, 'bad-secret-value') !== false, 'attempted secret not logged');
+    assertFalse(strpos($dump, $token) !== false, 'token not logged');
+});

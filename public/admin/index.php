@@ -154,7 +154,10 @@ if ($path === '/login') {
             null,
             'authsign.admin.login.'
         );
-        if (!$loginLimiter->hit((string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'))) {
+        $loginIp = (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+        $loginUser = substr((string) preg_replace('/[^\x21-\x7e]/', '?', (string) ($_POST['username'] ?? '')), 0, 190);
+        if (!$loginLimiter->hit($loginIp)) {
+            $store->audit('admin_login_rate_limited', $loginUser, null, 'ip=' . $loginIp); // SEC-13
             $flash('err', 'Too many attempts. Wait a few minutes and try again.');
             $redirect('/login');
         }
@@ -165,8 +168,10 @@ if ($path === '/login') {
         } elseif ($account->verify((string) ($_POST['password'] ?? ''))) {
             session_regenerate_id(true); // new session id on login (fixation)
             $sessionPolicy->start($_SESSION, $account->username(), time());
+            $store->audit('admin_login', $account->username(), null, 'ip=' . $loginIp);
             $redirect('/');
         }
+        $store->audit('admin_login_failed', $loginUser, null, 'ip=' . $loginIp); // SEC-13
         $flash('err', 'Invalid username or password.');
         $redirect('/login');
     }

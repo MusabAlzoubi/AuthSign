@@ -18,6 +18,11 @@ use AuthSign\Issuer\Exception\OAuthException;
  *
  * Client ids are normalised (lower case, trimmed) for limiter keys, like client
  * lookup, so case variants share one bucket (SEC-12).
+ *
+ * Security events (SEC-13) go to an optional logger callable
+ * `function (string $event, array $context): void` — token_issued, token_denied,
+ * rate_limited, introspect_denied. The context holds only client_id, jti, scope,
+ * ip, error/limit: never a secret or a token.
  */
 final class TokenEndpoint
 {
@@ -25,13 +30,21 @@ final class TokenEndpoint
     private RateLimiter $ipLimiter;
     private RateLimiter $issuedLimiter;
     private RateLimiter $failedLimiter;
+    /** @var callable|null */
+    private $log;
 
-    public function __construct(Issuer $issuer, RateLimiter $ipLimiter, RateLimiter $issuedLimiter, RateLimiter $failedLimiter)
-    {
+    public function __construct(
+        Issuer $issuer,
+        RateLimiter $ipLimiter,
+        RateLimiter $issuedLimiter,
+        RateLimiter $failedLimiter,
+        ?callable $securityLog = null
+    ) {
         $this->issuer = $issuer;
         $this->ipLimiter = $ipLimiter;
         $this->issuedLimiter = $issuedLimiter;
         $this->failedLimiter = $failedLimiter;
+        $this->log = $securityLog;
     }
 
     /**
@@ -41,16 +54,23 @@ final class TokenEndpoint
      */
     public function token(string $ip, string $clientId, string $clientSecret, array $params): array
     {
-        self::limit($this->ipLimiter, $ip);
+        $this->limit($this->ipLimiter, $ip, 'ip', $ip, null);
         try {
             $response = $this->issuer->issueToken($clientId, $clientSecret, $params);
         } catch (OAuthException $e) {
+            $this->event('token_denied', ['client_id' => self::label($clientId), 'ip' => $ip, 'error' => $e->error()]);
             if ($e->error() === 'invalid_client' && $clientId !== '') {
-                self::limit($this->failedLimiter, self::key($clientId));
+                $this->limit($this->failedLimiter, self::key($clientId), 'client_failures', $ip, $clientId);
             }
             throw $e;
         }
-        self::limit($this->issuedLimiter, self::key($clientId));
+        $this->limit($this->issuedLimiter, self::key($clientId), 'client_issued', $ip, $clientId);
+        $this->event('token_issued', [
+            'client_id' => self::label($clientId),
+            'jti' => self::jti((string) $response['access_token']),
+            'scope' => (string) $response['scope'],
+            'ip' => $ip,
+        ]);
 
         return $response;
     }
@@ -61,10 +81,11 @@ final class TokenEndpoint
      */
     public function introspect(string $ip, string $callerId, string $callerSecret, string $token): array
     {
-        self::limit($this->ipLimiter, $ip);
+        $this->limit($this->ipLimiter, $ip, 'ip', $ip, null);
         if (!$this->issuer->verifyClient($callerId, $callerSecret)) {
+            $this->event('introspect_denied', ['client_id' => self::label($callerId), 'ip' => $ip, 'error' => 'invalid_client']);
             if ($callerId !== '') {
-                self::limit($this->failedLimiter, self::key($callerId));
+                $this->limit($this->failedLimiter, self::key($callerId), 'client_failures', $ip, $callerId);
             }
             throw OAuthException::invalidClient();
         }
@@ -83,10 +104,39 @@ final class TokenEndpoint
         return strtolower(trim($clientId));
     }
 
-    private static function limit(RateLimiter $limiter, string $id): void
+    private function limit(RateLimiter $limiter, string $id, string $name, string $ip, ?string $clientId): void
     {
         if (!$limiter->hit($id)) {
+            $this->event('rate_limited', ['limit' => $name, 'ip' => $ip, 'client_id' => $clientId === null ? null : self::label($clientId)]);
             throw OAuthException::tooManyRequests();
         }
+    }
+
+    /** @param array<string,mixed> $context */
+    private function event(string $event, array $context): void
+    {
+        if ($this->log === null) {
+            return;
+        }
+        try {
+            ($this->log)($event, $context);
+        } catch (\Throwable $e) {
+            // logging must never break the endpoint
+        }
+    }
+
+    /** A caller-supplied client id, made safe for a log line (bounded, printable). */
+    private static function label(string $clientId): string
+    {
+        return substr((string) preg_replace('/[^\x21-\x7e]/', '?', $clientId), 0, 100);
+    }
+
+    /** The jti of a token we just minted (our own payload; never log the token itself). */
+    private static function jti(string $token): ?string
+    {
+        $parts = explode('.', $token);
+        $payload = json_decode((string) base64_decode(strtr($parts[1] ?? '', '-_', '+/')), true);
+
+        return is_array($payload) && isset($payload['jti']) ? (string) $payload['jti'] : null;
     }
 }

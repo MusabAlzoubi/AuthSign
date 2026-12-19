@@ -123,13 +123,9 @@ class ClientTokenFilter extends ActionFilter
             return true;
         }
 
+        // Log every rejection, in both modes (SEC-13, AS-23).
+        Yii::warning($this->denyLogLine($route, $result), 'authsign');
         if ($this->mode === 'report') {
-            Yii::warning(sprintf(
-                'AuthSign would reject %s: %s (%s)',
-                $route,
-                $result->error(),
-                $result->description()
-            ), 'authsign');
             return true;
         }
 
@@ -172,6 +168,44 @@ class ClientTokenFilter extends ActionFilter
         }
 
         return $real;
+    }
+
+    /**
+     * One structured line per rejection: route, status, error, method, ip, and the
+     * client_id/jti read from the token payload WITHOUT verification (labelled as
+     * such — the token was rejected). Never the token or header value itself.
+     */
+    private function denyLogLine(string $route, GuardResult $result): string
+    {
+        $hint = ['client_id' => null, 'jti' => null];
+        $header = $this->readHeader();
+        if ($header !== null && preg_match('/^Bearer\s+[^.\s]+\.([A-Za-z0-9_-]{1,4096})\./i', trim($header), $m) === 1) {
+            $payload = json_decode((string) base64_decode(strtr($m[1], '-_', '+/')), true);
+            if (is_array($payload)) {
+                foreach (['client_id', 'jti'] as $claim) {
+                    if (isset($payload[$claim]) && is_scalar($payload[$claim])) {
+                        $hint[$claim] = substr((string) preg_replace('/[^\x21-\x7e]/', '?', (string) $payload[$claim]), 0, 100);
+                    }
+                }
+            }
+        }
+
+        return sprintf(
+            '%s %s',
+            $this->mode === 'report' ? 'AuthSign would reject' : 'AuthSign rejected',
+            json_encode([
+                'event' => 'guard_denied',
+                'mode' => $this->mode,
+                'route' => $route,
+                'method' => (string) ($_SERVER['REQUEST_METHOD'] ?? ''),
+                'status' => $result->status(),
+                'error' => $result->error(),
+                'reason' => $result->description(),
+                'ip' => (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
+                'unverified_client_id' => $hint['client_id'],
+                'unverified_jti' => $hint['jti'],
+            ], JSON_UNESCAPED_SLASHES)
+        );
     }
 
     private function readHeader(): ?string

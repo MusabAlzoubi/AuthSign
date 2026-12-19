@@ -69,7 +69,12 @@ $rlWindow = (int) (getenv('AUTH_RL_WINDOW') ?: 60);
 $ipLimiter = new RateLimiter($rlCache, (int) (getenv('AUTH_RL_IP') ?: 120), $rlWindow, null, 'authsign.rl.ip.');
 $clientLimiter = new RateLimiter($rlCache, (int) (getenv('AUTH_RL_CLIENT') ?: 60), $rlWindow, null, 'authsign.rl.cli.');
 $failLimiter = new RateLimiter($rlCache, (int) (getenv('AUTH_RL_CLIENT_FAIL') ?: 20), $rlWindow, null, 'authsign.rl.fail.');
-$endpoint = new TokenEndpoint($issuer, $ipLimiter, $clientLimiter, $failLimiter);
+// Security events (SEC-13) as one JSON line each in the PHP error log, for the SIEM.
+// Context is limited to client_id / jti / scope / ip / error — never secrets or tokens.
+$securityLog = static function (string $event, array $context): void {
+    error_log('authsign.security ' . json_encode(['event' => $event, 'at' => gmdate('c')] + $context, JSON_UNESCAPED_SLASHES));
+};
+$endpoint = new TokenEndpoint($issuer, $ipLimiter, $clientLimiter, $failLimiter, $securityLog);
 $clientIp = ClientIp::resolve($_SERVER, ClientIp::parseList((string) getenv('AUTH_TRUSTED_PROXIES')));
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';

@@ -107,3 +107,6 @@ Changes that consumers must act on. Details: `docs/auth-architecture/17-CHANGELO
   is group/world-writable, is refused. If you relied on the old `/tmp` default, move
   `/tmp/authsign-admin.json` to `var/` or set `AUTH_ADMIN_FILE`. Admin-store write failures now raise
   an error instead of being ignored.
+- **Security events** are logged as `authsign.security {json}` lines by the issuer and as `guard_denied`
+  JSON lines (category `authsign`, in both report and enforce mode) by `ClientTokenFilter`. Admin logins
+  are audited. `TokenEndpoint` accepts any `callable(string $event, array $context)` logger.
