@@ -47,7 +47,7 @@ function guard_setup(array $publicRoutes = ['site/*'], array $revocations = []):
 
     $http = new RouteHttp();
     $http->routes['jwks'] = (new Jwks([$key]))->toJson();
-    $http->routes['revocations'] = json_encode($revocations);
+    $http->routes['revocations'] = json_encode(['revocations' => (object) $revocations]);
 
     $cache = new ArrayCache($clock);
     $jwksProvider = new JwksProvider($http, $cache, 'https://auth/jwks.json', 600, 86400, 60, 3, $clock);

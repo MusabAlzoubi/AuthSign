@@ -170,17 +170,20 @@ final class RevocationList
         if (!is_array($data)) {
             return null;
         }
-        // Accept either {"client":ts,...} or {"revocations":{...}}.
-        $entries = array_key_exists('revocations', $data) ? $data['revocations'] : $data;
-        if (!is_array($entries)) {
+        // Only the issuer's document shape {"revocations":{client:ts,...}} is
+        // accepted. Anything else (an error body, a bare [] from a proxy) is
+        // treated as a failed fetch, never as "nothing is revoked": that would
+        // admit revoked tokens and overwrite the last-known-good copy.
+        if (!array_key_exists('revocations', $data) || !is_array($data['revocations'])) {
             return null;
         }
 
         $map = [];
-        foreach ($entries as $client => $ts) {
-            if (is_string($client) && is_numeric($ts)) {
-                $map[$client] = (int) $ts;
+        foreach ($data['revocations'] as $client => $ts) {
+            if (!is_string($client) || !is_numeric($ts)) {
+                return null; // malformed entry: don't trust a partial list
             }
+            $map[$client] = (int) $ts;
         }
 
         return $map;

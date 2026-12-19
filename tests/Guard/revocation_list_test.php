@@ -105,6 +105,22 @@ test('revocation: no last-known-good copy + fetch failure fails closed', functio
     });
 });
 
+test('revocation: a 200 with a non-revocation JSON body never clears the list (QA-AS-01)', function (): void {
+    foreach (['{"error":"maintenance"}', '[]', '{}', '{"revocations":"x"}', '{"revocations":{"app1":"soon"}}', '{"app1":1}'] as $body) {
+        [$list, $http, $clock] = revlist_setup(['app1' => 1_800_000_000]);
+        assertTrue($list->isRevoked('app1', 1_799_999_000), 'revoked with a good list');
+        $http->routes['revocations'] = $body;
+        $clock->advance(61); // fresh copy expired, refetch returns the bad body
+        assertTrue($list->isRevoked('app1', 1_799_999_000), "last-known-good kept for body {$body}");
+        // and with no last-known-good copy the bad body fails closed
+        [$cold, $coldHttp] = revlist_setup([]);
+        $coldHttp->routes['revocations'] = $body;
+        assertThrows(RevocationUnavailableException::class, static function () use ($cold): void {
+            $cold->isRevoked('app1', 1);
+        });
+    }
+});
+
 test('revocation: an empty URL is refused; disabled() is the explicit opt-out', function (): void {
     assertThrows(InvalidArgumentException::class, static function (): void {
         new RevocationList(new SwitchHttp(), new ArrayCache(), '');
