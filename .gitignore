@@ -8,3 +8,9 @@ composer.lock
 .idea/
 .DS_Store
 /var/
+/.claude/
+# Analysis of other (non-public) Hakeem systems stays local: it describes
+# unpatched vulnerabilities and must never be pushed to this public repo.
+/docs/auth-architecture/*
+!/docs/auth-architecture/17-CHANGELOG.md
+!/docs/auth-architecture/GITHUB_PUSH_LOG.md
