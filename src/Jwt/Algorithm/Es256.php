@@ -12,11 +12,18 @@ use AuthSign\Jwt\Exception\SignatureException;
  *
  * JOSE requires the signature to be the fixed 64-byte concatenation R||S, while openssl
  * produces and consumes the ASN.1/DER ECDSA-Sig-Value. This class converts between the two.
+ *
+ * Signatures are canonical (AS-07): sign() always emits low-S (s <= n/2), and
+ * verify() rejects r or s outside [1, n-1] and any high-S signature, so a valid
+ * token has exactly one signature encoding (no (r, n-s) twin).
  */
 final class Es256
 {
     public const ALG = 'ES256';
     private const COORD_BYTES = 32; // P-256: R and S are 32 bytes each
+    /** P-256 group order n, and floor(n/2), big-endian hex. */
+    private const ORDER_HEX = 'ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551';
+    private const HALF_ORDER_HEX = '7fffffff800000007fffffffffffffffde737d56d38bcf4279dce5617e3192a8';
 
     /**
      * @param resource|\OpenSSLAsymmetricKey $privateKey
@@ -29,7 +36,13 @@ final class Es256
             throw new JwtException('ES256 signing failed: ' . self::opensslErrors());
         }
 
-        return self::derToRaw($der);
+        $raw = self::derToRaw($der);
+        $s = substr($raw, self::COORD_BYTES);
+        if (strcmp($s, hex2bin(self::HALF_ORDER_HEX)) > 0) {
+            $raw = substr($raw, 0, self::COORD_BYTES) . self::subtract(hex2bin(self::ORDER_HEX), $s);
+        }
+
+        return $raw;
     }
 
     /**
@@ -41,6 +54,17 @@ final class Es256
         if (strlen($rawSignature) !== self::COORD_BYTES * 2) {
             throw new SignatureException('ES256 signature must be 64 bytes.');
         }
+        // Fixed-width big-endian strings of equal length compare like the integers.
+        $r = substr($rawSignature, 0, self::COORD_BYTES);
+        $s = substr($rawSignature, self::COORD_BYTES);
+        $zero = str_repeat("\x00", self::COORD_BYTES);
+        $order = hex2bin(self::ORDER_HEX);
+        if ($r === $zero || $s === $zero || strcmp($r, $order) >= 0 || strcmp($s, $order) >= 0) {
+            throw new SignatureException('ES256 signature value out of range.');
+        }
+        if (strcmp($s, hex2bin(self::HALF_ORDER_HEX)) > 0) {
+            throw new SignatureException('ES256 signature is not canonical (high S).');
+        }
 
         $result = openssl_verify($message, self::rawToDer($rawSignature), $publicKey, OPENSSL_ALGO_SHA256);
         if ($result === -1) {
@@ -48,6 +72,20 @@ final class Es256
         }
 
         return $result === 1;
+    }
+
+    /** $a - $b for equal-length big-endian unsigned integers with $a >= $b. */
+    private static function subtract(string $a, string $b): string
+    {
+        $out = '';
+        $borrow = 0;
+        for ($i = strlen($a) - 1; $i >= 0; $i--) {
+            $d = ord($a[$i]) - ord($b[$i]) - $borrow;
+            $borrow = $d < 0 ? 1 : 0;
+            $out = chr($d + ($borrow << 8)) . $out;
+        }
+
+        return $out;
     }
 
     /** DER ECDSA-Sig-Value -> fixed 64-byte R||S. */

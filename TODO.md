@@ -79,7 +79,7 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] SEC-06 — scope derived from the real transport method (no X-Http-Method-Override downgrade)
 - [x] AS-03, SEC-21 — key lifecycle: JWKS = signing key + active/next + retired-within-grace; guarded admin actions
 - [x] AS-04, PERF-01, AS-15 — JWKS negative cache + parsed-key memo
-- [ ] AS-07, AS-10 — low-S + canonical base64url; malformed token → 401
+- [x] AS-07, AS-10 — low-S + canonical base64url; malformed token → 401
 - [ ] AS-06, AS-11 — admin: no secrets in session; account re-check; idle/absolute timeout
 - [x] AS-12 — filter isolates guard exceptions (report passes, enforce 503)
 - [ ] AS-08, AS-09, AS-13, SEC-12 — trusted proxies; failure-only client limit; atomic counter; secret rotation grace

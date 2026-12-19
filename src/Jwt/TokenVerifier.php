@@ -56,6 +56,20 @@ final class TokenVerifier
      */
     public function verify(string $jwt): Claims
     {
+        try {
+            return $this->verifyToken($jwt);
+        } catch (InvalidTokenException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            // Anything else raised while parsing attacker-supplied input (bad base64url,
+            // a DER/openssl error, a type error on odd claim values) is a bad token,
+            // never an outage: 401, not 503/500 (AS-10).
+            throw new InvalidTokenException('Token is malformed.', 0, $e);
+        }
+    }
+
+    private function verifyToken(string $jwt): Claims
+    {
         [$encodedHeader, $encodedPayload, $encodedSignature] = $this->split($jwt);
 
         $header = $this->decodeJson(Base64Url::decode($encodedHeader), 'header');

@@ -88,3 +88,6 @@ Changes that consumers must act on. Details: `docs/auth-architecture/17-CHANGELO
   `AdminService(…, ?string $signingKid = null)`, `AdminService::deleteKey(…, bool $compromised = false)`.
 - `Jwks::fromJson` builds keys lazily (an off-curve key is reported as unknown when used, instead of
   making the whole document throw), skips bad entries, and keeps the **first** entry for a duplicate kid.
+- **Canonical ES256 only.** Guards reject high-S signatures, r/s out of range, and non-canonical
+  base64url. Upgrade the **issuer first** (it now always signs low-S), wait `AUTH_MAX_TTL`, then
+  upgrade guards. A malformed token is now `401 invalid_token`, not `503`.
