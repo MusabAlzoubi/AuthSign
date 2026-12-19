@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  AuthSign server tests (PHPUnit 9.6: runs unchanged on PHP 7.4 and 8.4).
+  Needs: ./init (Development), a MySQL test DB (AUTH_TEST_DB_*; it is wiped) and
+  optionally Redis (AUTH_TEST_REDIS_HOST). tests/run-docker.sh provides all of it.
+-->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="common/tests/_bootstrap.php"
+         colors="false"
+         executionOrder="default"
+         beStrictAboutOutputDuringTests="true"
+         failOnRisky="true"
+         failOnWarning="true">
+    <testsuites>
+        <testsuite name="common">
+            <directory>common/tests/unit</directory>
+        </testsuite>
+        <testsuite name="console">
+            <directory>console/tests</directory>
+        </testsuite>
+        <testsuite name="api">
+            <directory>api/tests/functional</directory>
+        </testsuite>
+        <testsuite name="backend">
+            <directory>backend/tests</directory>
+        </testsuite>
+        <testsuite name="contract">
+            <directory>api/tests/contract</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

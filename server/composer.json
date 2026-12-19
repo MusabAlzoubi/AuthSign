@@ -1,0 +1,53 @@
+{
+    "name": "musab/authsign-server",
+    "description": "AuthSign server (Yii2 advanced layout): api = OAuth2 issuer endpoints, backend = admin dashboard, console = migrations and commands. Security logic lives in the framework-free AuthSign package (../src).",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=7.4",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "ext-openssl": "*",
+        "ext-pdo": "*",
+        "musab/authsign": "@dev",
+        "yiisoft/yii2": "^2.0.55",
+        "yiisoft/yii2-redis": "^2.1"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^9.6"
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../",
+            "options": {
+                "symlink": true
+            }
+        }
+    ],
+    "replace": {
+        "bower-asset/jquery": "*",
+        "bower-asset/inputmask": "*",
+        "bower-asset/punycode": "*",
+        "bower-asset/yii2-pjax": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "common\\": "common/",
+            "api\\": "api/",
+            "backend\\": "backend/",
+            "console\\": "console/"
+        }
+    },
+    "config": {
+        "platform": {
+            "php": "7.4.33"
+        },
+        "sort-packages": true,
+        "allow-plugins": {
+            "yiisoft/yii2-composer": true
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

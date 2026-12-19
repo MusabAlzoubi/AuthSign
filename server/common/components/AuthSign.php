@@ -1,0 +1,255 @@
+<?php
+
+declare(strict_types=1);
+
+namespace common\components;
+
+use AuthSign\Admin\AdminRoles;
+use AuthSign\Admin\AdminService;
+use AuthSign\Admin\AdminStore;
+use AuthSign\Admin\FileAdminStore;
+use AuthSign\Admin\Http\SessionPolicy;
+use AuthSign\Admin\PdoAdminStore;
+use AuthSign\Client\Cache\AtomicCounter;
+use AuthSign\Client\Cache\Cache;
+use AuthSign\Client\Cache\FileCache;
+use AuthSign\Issuer\Issuer;
+use AuthSign\Issuer\RateLimiter;
+use AuthSign\Issuer\Repository\PdoClientRepository;
+use AuthSign\Issuer\Repository\PdoKeyStore;
+use AuthSign\Issuer\TokenEndpoint;
+use AuthSign\Jwt\Exception\JwtException;
+use AuthSign\Support\ClientIp;
+use PDO;
+use Yii;
+use yii\base\Component;
+
+/**
+ * Yii component (`Yii::$app->authsign`) that wires the AuthSign core from the
+ * environment, once per request. Wiring only: every decision (client
+ * authentication, limits, key publication, admin rules) is made by the
+ * framework-free classes under src/.
+ *
+ * Bootstrap errors carry only our own messages (a missing config NAME, "Database
+ * connection failed.") — never a DSN, user, password or PEM — and the builders take
+ * no secret as an argument, so none can appear in a trace frame (AS-22).
+ */
+final class AuthSign extends Component
+{
+    private ?PDO $pdo = null;
+    private ?Issuer $issuer = null;
+    /** @var (Cache&AtomicCounter)|null */
+    private $counters = null;
+    private ?TokenEndpoint $endpoint = null;
+    /** @var (AdminStore&AdminRoles)|null */
+    private $adminStore = null;
+    private ?AdminService $adminService = null;
+
+    /** Shared PDO for the issuer and the PDO admin store. @throws \RuntimeException */
+    public function pdo(): PDO
+    {
+        if ($this->pdo === null) {
+            $dsn = self::required('AUTH_DB_DSN');
+            $user = self::required('AUTH_DB_USER');
+            $password = self::required('AUTH_DB_PASSWORD');
+            try {
+                $this->pdo = new PDO($dsn, $user, $password, [
+                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                    PDO::ATTR_EMULATE_PREPARES => false,
+                ]);
+            } catch (\PDOException $e) {
+                throw new \RuntimeException('Database connection failed.');
+            }
+        }
+
+        return $this->pdo;
+    }
+
+    /** The issuer, built exactly like buildIssuer() in public/index.php. @throws \RuntimeException */
+    public function issuer(): Issuer
+    {
+        if ($this->issuer === null) {
+            $pdo = $this->pdo();
+            try {
+                // Retired keys stay published for one max token lifetime + leeway.
+                $keys = new PdoKeyStore($pdo, self::signingKeyPem(), self::required('AUTH_SIGNING_KID'), Env::int('AUTH_MAX_TTL', 3600) + 60);
+            } catch (JwtException $e) {
+                throw new \RuntimeException('AUTH_SIGNING_KEY is not a usable EC P-256 private key.');
+            }
+            $this->issuer = new Issuer(
+                new PdoClientRepository($pdo),
+                $keys,
+                self::required('AUTH_ISSUER_URL'),
+                self::required('AUTH_AUDIENCE'),
+                Env::int('AUTH_DEFAULT_TTL', 600),
+                Env::int('AUTH_MAX_TTL', 3600)
+            );
+        }
+
+        return $this->issuer;
+    }
+
+    /**
+     * Rate-limit counters: Redis (shared by every node) when AUTH_REDIS_HOST is set,
+     * with the node-local FileCache as the degraded fallback; otherwise the
+     * node-local FileCache only (per-node limits, as with public/index.php).
+     *
+     * @return Cache&AtomicCounter
+     * @throws \RuntimeException when the local cache directory is unsafe (SEC-14)
+     */
+    public function counters()
+    {
+        if ($this->counters === null) {
+            $local = new FileCache(self::cacheDir());
+            if (Env::redisEnabled()) {
+                $this->counters = new RedisCounterCache(
+                    Yii::$app->get('redis'),
+                    $local,
+                    Env::get('AUTH_REDIS_PREFIX', 'authsign:') . 'rl:',
+                    Env::int('AUTH_REDIS_RETRY', 10),
+                    static function (string $class): void {
+                        self::securityLog('counter_store_degraded', [
+                            'error' => $class,
+                            'effect' => 'rate limits are per node until Redis is back',
+                        ]);
+                    }
+                );
+            } else {
+                $this->counters = $local;
+            }
+        }
+
+        return $this->counters;
+    }
+
+    /** Token + introspection policy: same limits, env names and key prefixes as public/index.php. */
+    public function tokenEndpoint(): TokenEndpoint
+    {
+        if ($this->endpoint === null) {
+            $issuer = $this->issuer();
+            $cache = $this->counters();
+            $window = Env::int('AUTH_RL_WINDOW', 60);
+            $this->endpoint = new TokenEndpoint(
+                $issuer,
+                new RateLimiter($cache, Env::int('AUTH_RL_IP', 120), $window, null, 'authsign.rl.ip.'),
+                new RateLimiter($cache, Env::int('AUTH_RL_CLIENT', 60), $window, null, 'authsign.rl.cli.'),
+                new RateLimiter($cache, Env::int('AUTH_RL_CLIENT_FAIL', 20), $window, null, 'authsign.rl.fail.'),
+                [self::class, 'securityLog']
+            );
+        }
+
+        return $this->endpoint;
+    }
+
+    /**
+     * Security events (SEC-13): one `authsign.security {json}` line each in the PHP
+     * error log — the format of public/index.php, so SIEM parsing is unchanged.
+     *
+     * @param array<string,mixed> $context
+     */
+    public static function securityLog(string $event, array $context): void
+    {
+        error_log('authsign.security ' . json_encode(['event' => $event, 'at' => gmdate('c')] + $context, JSON_UNESCAPED_SLASHES));
+    }
+
+    /** The caller's IP for rate limiting (X-Forwarded-For only from AUTH_TRUSTED_PROXIES). */
+    public function clientIp(): string
+    {
+        return ClientIp::resolve($_SERVER, Env::csv('AUTH_TRUSTED_PROXIES'));
+    }
+
+    /**
+     * The dashboard's store: the issuer database (AUTH_ADMIN_STORE=pdo, the default
+     * when AUTH_DB_DSN is set) or a JSON file for a single-node local setup.
+     *
+     * @return AdminStore&AdminRoles
+     */
+    public function adminStore()
+    {
+        if ($this->adminStore === null) {
+            $driver = Env::get('AUTH_ADMIN_STORE', Env::get('AUTH_DB_DSN') !== null ? 'pdo' : 'file');
+            if ($driver === 'pdo') {
+                $this->adminStore = new PdoAdminStore($this->pdo());
+            } elseif ($driver === 'file') {
+                $this->adminStore = new FileAdminStore((string) Env::get('AUTH_ADMIN_FILE', self::adminDataDir() . '/authsign-admin.json'));
+            } else {
+                throw new \RuntimeException('AUTH_ADMIN_STORE must be pdo or file.');
+            }
+        }
+
+        return $this->adminStore;
+    }
+
+    public function adminService(): AdminService
+    {
+        if ($this->adminService === null) {
+            $this->adminService = new AdminService(
+                $this->adminStore(),
+                null,
+                Env::int('AUTH_MAX_TTL', 3600),
+                Env::get('AUTH_SIGNING_KID') // key actions then protect the issuer's signing key
+            );
+        }
+
+        return $this->adminService;
+    }
+
+    public function sessionPolicy(): SessionPolicy
+    {
+        return new SessionPolicy(Env::int('AUTH_ADMIN_IDLE', 900), Env::int('AUTH_ADMIN_ABSOLUTE', 28800));
+    }
+
+    /** Brute-force guard for the dashboard sign-in (per client IP), on the shared counters. */
+    public function loginLimiter(): RateLimiter
+    {
+        return new RateLimiter(
+            $this->counters(),
+            Env::int('AUTH_ADMIN_LOGIN_LIMIT', 10),
+            Env::int('AUTH_ADMIN_LOGIN_WINDOW', 300),
+            null,
+            'authsign.admin.login.'
+        );
+    }
+
+    public static function cacheDir(): string
+    {
+        return rtrim((string) Env::get('AUTH_CACHE_DIR', Yii::getAlias('@runtime') . '/authsign-cache'), '/');
+    }
+
+    public static function adminDataDir(): string
+    {
+        return rtrim((string) Env::get('AUTH_ADMIN_DATA_DIR', Yii::getAlias('@runtime') . '/authsign-data'), '/');
+    }
+
+    /**
+     * AUTH_SIGNING_KEY (PEM), or the file named by AUTH_SIGNING_KEY_FILE (Docker or
+     * Kubernetes secrets, where a multi-line env value is awkward).
+     */
+    private static function signingKeyPem(): string
+    {
+        $pem = Env::get('AUTH_SIGNING_KEY');
+        if ($pem !== null) {
+            return $pem;
+        }
+        $file = Env::get('AUTH_SIGNING_KEY_FILE');
+        if ($file === null) {
+            throw new \RuntimeException('Missing config: AUTH_SIGNING_KEY');
+        }
+        $pem = @file_get_contents($file);
+        if ($pem === false || $pem === '') {
+            throw new \RuntimeException('AUTH_SIGNING_KEY_FILE is not readable.');
+        }
+
+        return $pem;
+    }
+
+    private static function required(string $name): string
+    {
+        $value = Env::get($name);
+        if ($value === null) {
+            throw new \RuntimeException("Missing config: {$name}"); // the name only, never a value
+        }
+
+        return $value;
+    }
+}

@@ -14,3 +14,6 @@ composer.lock
 /docs/auth-architecture/*
 !/docs/auth-architecture/17-CHANGELOG.md
 !/docs/auth-architecture/GITHUB_PUSH_LOG.md
+
+# The Yii2 server app commits its lock file (reproducible installs).
+!/server/composer.lock
