@@ -58,7 +58,8 @@ interface AdminStore
     // ---- signing keys ------------------------------------------------------
 
     /**
-     * @return array<int,array<string,mixed>> each: kid, status, created_at(int), public_jwk(string)
+     * @return array<int,array<string,mixed>> each: kid, status, created_at(int), public_jwk(string),
+     *   retired_at(int|null — set by setKeyStatus(…, 'retired'), cleared by any other status)
      */
     public function listKeys(): array;
 

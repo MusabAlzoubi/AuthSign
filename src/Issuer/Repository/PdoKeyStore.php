@@ -4,46 +4,70 @@ declare(strict_types=1);
 
 namespace AuthSign\Issuer\Repository;
 
+use AuthSign\Issuer\KeyPublication;
 use AuthSign\Issuer\KeyStore;
+use AuthSign\Jwt\Exception\JwtException;
 use AuthSign\Jwt\Jwks;
 use AuthSign\Jwt\KeyPair;
+use AuthSign\Support\Clock;
+use AuthSign\Support\SystemClock;
 use PDO;
 
 /**
  * KeyStore backed by the database for public keys (JWKS), with the active private
  * signing key supplied out-of-band (environment/secret), never stored in the DB.
+ * Publication rules: {@see KeyPublication}. Needs migrations/003_key_retired_at.sql.
  */
 final class PdoKeyStore implements KeyStore
 {
     private PDO $pdo;
     private KeyPair $signing;
+    private int $retiredGrace;
+    private Clock $clock;
+    private ?KeyPublication $publication = null;
 
-    public function __construct(PDO $pdo, string $signingPrivatePem, string $signingKid)
-    {
+    /**
+     * @param int $retiredGrace how long a retired key stays published: at least
+     *        AUTH_MAX_TTL plus clock leeway (default 3600 + 60)
+     */
+    public function __construct(
+        PDO $pdo,
+        string $signingPrivatePem,
+        string $signingKid,
+        int $retiredGrace = 3660,
+        ?Clock $clock = null
+    ) {
         $this->pdo = $pdo;
         $this->signing = KeyPair::fromPrivatePem($signingPrivatePem, $signingKid);
+        $this->retiredGrace = $retiredGrace;
+        $this->clock = $clock ?? new SystemClock();
     }
 
+    /** @throws JwtException when the database has withdrawn the configured signing key */
     public function signingKey(): KeyPair
     {
+        $publication = $this->publication();
+        if (!$publication->signingAllowed()) {
+            throw new JwtException($publication->reason());
+        }
+
         return $this->signing;
     }
 
     public function jwks(): Jwks
     {
-        $stmt = $this->pdo->query(
-            "SELECT public_jwk FROM signing_keys WHERE status IN ('active','next')"
-        );
-        $keys = [];
-        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) ?: [] as $jwkJson) {
-            $keys[] = json_decode((string) $jwkJson, true);
+        return $this->publication()->jwks();
+    }
+
+    /** Loaded once per instance (one request). */
+    private function publication(): KeyPublication
+    {
+        if ($this->publication === null) {
+            $rows = $this->pdo->query('SELECT kid, public_jwk, status, retired_at FROM signing_keys')
+                ->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            $this->publication = new KeyPublication($rows, $this->signing, $this->clock->now(), $this->retiredGrace);
         }
 
-        // If the DB has no rows yet, at least publish the active signing key.
-        if ($keys === []) {
-            return new Jwks([$this->signing]);
-        }
-
-        return Jwks::fromJson(json_encode(['keys' => $keys]));
+        return $this->publication;
     }
 }

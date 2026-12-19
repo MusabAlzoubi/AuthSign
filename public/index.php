@@ -49,7 +49,8 @@ $pdo = new PDO(
 
 $issuer = new Issuer(
     new PdoClientRepository($pdo),
-    new PdoKeyStore($pdo, $env('AUTH_SIGNING_KEY'), $env('AUTH_SIGNING_KID')),
+    // Retired keys stay published for one max token lifetime + leeway.
+    new PdoKeyStore($pdo, $env('AUTH_SIGNING_KEY'), $env('AUTH_SIGNING_KID'), (int) (getenv('AUTH_MAX_TTL') ?: 3600) + 60),
     $env('AUTH_ISSUER_URL'),
     $env('AUTH_AUDIENCE'),
     (int) (getenv('AUTH_DEFAULT_TTL') ?: 600),

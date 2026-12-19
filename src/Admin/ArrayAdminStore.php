@@ -188,7 +188,11 @@ final class ArrayAdminStore implements AdminStore, ClientRepository
 
     public function listKeys(): array
     {
-        $out = array_values($this->keys);
+        $out = [];
+        foreach ($this->keys as $row) {
+            $row['retired_at'] = $row['retired_at'] ?? null; // rows persisted before retired_at existed
+            $out[] = $row;
+        }
         usort($out, static function (array $a, array $b): int {
             return (int) $b['created_at'] <=> (int) $a['created_at'];
         });
@@ -203,6 +207,7 @@ final class ArrayAdminStore implements AdminStore, ClientRepository
             'public_jwk' => $publicJwkJson,
             'status' => $status,
             'created_at' => $this->clock->now(),
+            'retired_at' => $status === 'retired' ? $this->clock->now() : null,
         ];
     }
 
@@ -210,6 +215,7 @@ final class ArrayAdminStore implements AdminStore, ClientRepository
     {
         if (isset($this->keys[$kid])) {
             $this->keys[$kid]['status'] = $status;
+            $this->keys[$kid]['retired_at'] = $status === 'retired' ? $this->clock->now() : null;
         }
     }
 

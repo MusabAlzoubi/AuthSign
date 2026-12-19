@@ -79,3 +79,10 @@ Changes that consumers must act on. Details: `docs/auth-architecture/17-CHANGELO
   write to a read. If the header is present and differs, the write scope is required.
 - `ClientTokenFilter` turns unexpected guard exceptions into `503` in enforce mode, and passes the
   request in report mode, instead of answering `500`.
+- **Key lifecycle (run `migrations/003_key_retired_at.sql`).** The JWKS publishes `active`, `next` and
+  keys retired within `AUTH_MAX_TTL + 60 s`. The issuer **refuses to sign** if its env key
+  (`AUTH_SIGNING_KID`) is retired or deleted in the store, instead of re-publishing it. Rotation order:
+  generate, deploy the new key to the issuer env, activate. Set `AUTH_SIGNING_KID` for the admin panel too:
+  it then refuses to activate any other key, and refuses to retire or delete the signing key.
+  New optional constructor arguments: `PdoKeyStore`/`StoreKeyStore(…, int $retiredGrace = 3660, ?Clock)`,
+  `AdminService(…, ?string $signingKid = null)`, `AdminService::deleteKey(…, bool $compromised = false)`.

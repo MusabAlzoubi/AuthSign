@@ -27,16 +27,26 @@ final class AdminService
     private AdminStore $store;
     private Clock $clock;
     private int $maxTokenTtl;
+    private ?string $signingKid;
 
     /**
-     * @param int $maxTokenTtl the issuer's AUTH_MAX_TTL: no token lives longer than this
+     * @param int         $maxTokenTtl the issuer's AUTH_MAX_TTL: no token lives longer than this
      *        (used to decide when every token of a client / signed by a key has expired)
+     * @param string|null $signingKid  the issuer's AUTH_SIGNING_KID, when known: key actions that
+     *        would withdraw it are refused, and only it can be activated
      */
-    public function __construct(AdminStore $store, ?Clock $clock = null, int $maxTokenTtl = 3600)
+    public function __construct(AdminStore $store, ?Clock $clock = null, int $maxTokenTtl = 3600, ?string $signingKid = null)
     {
         $this->store = $store;
         $this->clock = $clock ?? new SystemClock();
         $this->maxTokenTtl = max(60, $maxTokenTtl);
+        $this->signingKid = ($signingKid === null || $signingKid === '') ? null : $signingKid;
+    }
+
+    /** How long a retired key stays published so the tokens it signed still verify. */
+    public function retiredKeyGrace(): int
+    {
+        return $this->maxTokenTtl + self::LEEWAY;
     }
 
     // ---- clients -----------------------------------------------------------
@@ -193,34 +203,88 @@ final class AdminService
         return ['kid' => $kid, 'private_pem' => $pair->privatePem()];
     }
 
-    /** Promote a key to active (demoting the current active to retired). */
+    /**
+     * Promote a key to active (demoting the current active to retired; it stays
+     * published for the grace window). When the issuer's signing kid is known, only
+     * that key can be activated: activation records the switch, it cannot cause it.
+     */
     public function activateKey(string $kid, string $actor): void
     {
-        $found = false;
+        $this->mustFindKey($kid);
+        if ($this->signingKid !== null && $kid !== $this->signingKid) {
+            throw new AdminException(sprintf(
+                "Key '%s' is not the issuer's signing key (AUTH_SIGNING_KID=%s). Deploy it to the issuer first, then activate it.",
+                $kid,
+                $this->signingKid
+            ));
+        }
         foreach ($this->store->listKeys() as $key) {
-            if ($key['kid'] === $kid) {
-                $found = true;
-            } elseif ($key['status'] === 'active') {
+            if ($key['kid'] !== $kid && $key['status'] === 'active') {
                 $this->store->setKeyStatus((string) $key['kid'], 'retired');
             }
-        }
-        if (!$found) {
-            throw new AdminException("Unknown key '{$kid}'.");
         }
         $this->store->setKeyStatus($kid, 'active');
         $this->store->audit('key_activated', $actor, null, $kid);
     }
 
+    /** Retire a key: it stays published for the grace window, then drops out of the JWKS. */
     public function retireKey(string $kid, string $actor): void
     {
+        $key = $this->mustFindKey($kid);
+        $this->refuseIfSigning($kid, 'retire');
+        if ($key['status'] === 'active') {
+            throw new AdminException("Key '{$kid}' is active. Activate its replacement instead; that retires this one.");
+        }
         $this->store->setKeyStatus($kid, 'retired');
         $this->store->audit('key_retired', $actor, null, $kid);
     }
 
-    public function deleteKey(string $kid, string $actor): void
+    /**
+     * Remove a key from the store (and so from the JWKS, immediately). Refused for the
+     * signing key, the active key and a retired key still inside its grace window,
+     * unless $compromised: then tokens it signed must stop verifying now.
+     */
+    public function deleteKey(string $kid, string $actor, bool $compromised = false): void
     {
+        $key = $this->mustFindKey($kid);
+        $this->refuseIfSigning($kid, 'delete');
+        if (!$compromised) {
+            if ($key['status'] === 'active') {
+                throw new AdminException("Key '{$kid}' is active. Activate its replacement first.");
+            }
+            $retiredAt = $key['retired_at'] ?? null;
+            if ($key['status'] === 'retired' && $retiredAt !== null
+                && (int) $retiredAt + $this->retiredKeyGrace() > $this->clock->now()) {
+                throw new AdminException(sprintf(
+                    "Tokens signed by '%s' may still be valid; it can be deleted after %s UTC (or delete it as compromised).",
+                    $kid,
+                    gmdate('Y-m-d H:i:s', (int) $retiredAt + $this->retiredKeyGrace())
+                ));
+            }
+        }
         $this->store->deleteKey($kid);
-        $this->store->audit('key_deleted', $actor, null, $kid);
+        $this->store->audit('key_deleted', $actor, null, $compromised ? $kid . ' (compromised)' : $kid);
+    }
+
+    /** @return array<string,mixed> */
+    private function mustFindKey(string $kid): array
+    {
+        foreach ($this->store->listKeys() as $key) {
+            if ($key['kid'] === $kid) {
+                return $key;
+            }
+        }
+
+        throw new AdminException("Unknown key '{$kid}'.");
+    }
+
+    private function refuseIfSigning(string $kid, string $action): void
+    {
+        if ($this->signingKid !== null && $kid === $this->signingKid) {
+            throw new AdminException(
+                "Key '{$kid}' is the issuer's current signing key (AUTH_SIGNING_KID); cannot {$action} it. Deploy and activate a new key first."
+            );
+        }
     }
 
     // ---- audit -------------------------------------------------------------

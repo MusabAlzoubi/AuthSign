@@ -208,7 +208,7 @@ final class PdoAdminStore implements AdminStore, ClientRepository
 
     public function listKeys(): array
     {
-        $rows = $this->run('SELECT kid, public_jwk, status, created_at FROM signing_keys ORDER BY created_at DESC')
+        $rows = $this->run('SELECT kid, public_jwk, status, created_at, retired_at FROM signing_keys ORDER BY created_at DESC')
             ->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
         $out = [];
@@ -218,6 +218,7 @@ final class PdoAdminStore implements AdminStore, ClientRepository
                 'public_jwk' => (string) $row['public_jwk'],
                 'status' => (string) $row['status'],
                 'created_at' => strtotime((string) $row['created_at']) ?: 0,
+                'retired_at' => $row['retired_at'] !== null ? (int) $row['retired_at'] : null,
             ];
         }
 
@@ -235,7 +236,10 @@ final class PdoAdminStore implements AdminStore, ClientRepository
 
     public function setKeyStatus(string $kid, string $status): void
     {
-        $this->run('UPDATE signing_keys SET status = :s WHERE kid = :kid', [':s' => $status, ':kid' => $kid]);
+        $this->run(
+            'UPDATE signing_keys SET status = :s, retired_at = :r WHERE kid = :kid',
+            [':s' => $status, ':r' => $status === 'retired' ? $this->clock->now() : null, ':kid' => $kid]
+        );
     }
 
     public function deleteKey(string $kid): void

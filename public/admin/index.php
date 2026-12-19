@@ -67,7 +67,12 @@ try {
     exit;
 }
 
-$service = new AdminService($store, null, (int) (getenv('AUTH_MAX_TTL') ?: 3600));
+$service = new AdminService(
+    $store,
+    null,
+    (int) (getenv('AUTH_MAX_TTL') ?: 3600),
+    getenv('AUTH_SIGNING_KID') ?: null // set it here too, so key actions can protect the signing key
+);
 
 $base = rtrim((string) (getenv('AUTH_ADMIN_BASE') ?: ''), '/');
 $view = new View(dirname(__DIR__, 2) . '/src/Admin/views', $base);
@@ -298,7 +303,7 @@ try {
         try {
             if ($km[2] === 'activate') { $service->activateKey($kid, $me); $flash('ok', "Key {$kid} is now active."); }
             elseif ($km[2] === 'retire') { $service->retireKey($kid, $me); $flash('ok', "Key {$kid} retired."); }
-            else { $service->deleteKey($kid, $me); $flash('ok', "Key {$kid} removed."); }
+            else { $service->deleteKey($kid, $me, ($_POST['compromised'] ?? '') === '1'); $flash('ok', "Key {$kid} removed."); }
         } catch (AdminException $e) {
             $flash('err', $e->getMessage());
         }
