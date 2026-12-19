@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AuthSign\Yii;
 
+use AuthSign\Guard\GuardResult;
 use AuthSign\Guard\JwksProvider;
 use AuthSign\Guard\ResourceGuard;
 use AuthSign\Guard\RevocationList;
@@ -102,8 +103,17 @@ class ClientTokenFilter extends ActionFilter
         }
 
         $route = $action->getUniqueId();
-        $method = Yii::$app->request->getMethod();
-        $result = $this->guard()->check($route, $method, $this->readHeader());
+        try {
+            $result = $this->guard()->check($route, $this->scopeMethod(), $this->readHeader());
+        } catch (\Throwable $e) {
+            // Never let a guard/cache failure take the API down in report mode;
+            // in enforce mode fail closed with a 503 (not a 500 with a stack trace).
+            Yii::error('AuthSign guard error on ' . $route . ': ' . get_class($e), 'authsign');
+            if ($this->mode === 'report') {
+                return true;
+            }
+            $result = GuardResult::deny(503, 'temporarily_unavailable', 'Token verification is unavailable.');
+        }
 
         if ($result->allowed()) {
             // Expose the verified client to the app (e.g. for logging/audit).
@@ -140,6 +150,28 @@ class ClientTokenFilter extends ActionFilter
         ]);
 
         return false;
+    }
+
+    /**
+     * The HTTP method used to pick the required scope (read vs write).
+     *
+     * Yii's Request::getMethod() honours X-Http-Method-Override, so a POST that says
+     * "GET" would only need a read scope while the action still reads the POST body
+     * (SEC-06). Use the real transport method instead, and if an override header is
+     * present and differs, require the stricter (write) scope.
+     */
+    private function scopeMethod(): string
+    {
+        $real = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? Yii::$app->request->getMethod()));
+        $override = Yii::$app->request->headers->get('X-Http-Method-Override');
+        if (is_string($override) && $override !== '' && strtoupper(trim($override)) !== $real) {
+            $read = ['GET', 'HEAD', 'OPTIONS'];
+            if (!in_array($real, $read, true) || !in_array(strtoupper(trim($override)), $read, true)) {
+                return 'POST';
+            }
+        }
+
+        return $real;
     }
 
     private function readHeader(): ?string

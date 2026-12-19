@@ -44,3 +44,65 @@ test('filter: report mode without revocationsUrl starts but logs a warning', fun
     assertSame(1, count(Yii::$logs));
     assertTrue(strpos(Yii::$logs[0][1], 'revocationsUrl') !== false);
 });
+
+/** A Yii app double with request/response/params, and a filter wired to a test guard. */
+function ctf_run(string $realMethod, array $headers, string $route, ?\AuthSign\Guard\ResourceGuard $guard, string $mode = 'enforce'): array
+{
+    $request = new \yii\web\Request();
+    foreach ($headers as $name => $value) {
+        $request->headers->set($name, $value);
+    }
+    // What Yii would report: the override wins (that is the SEC-06 problem).
+    $request->method = isset($headers['X-Http-Method-Override']) ? strtoupper($headers['X-Http-Method-Override']) : $realMethod;
+    Yii::$app = (object) ['request' => $request, 'response' => new \yii\web\Response(), 'params' => []];
+    $_SERVER['REQUEST_METHOD'] = $realMethod;
+
+    $filter = new ClientTokenFilter(ctf_config(['mode' => $mode]));
+    $prop = new ReflectionProperty(ClientTokenFilter::class, 'guard');
+    $prop->setAccessible(true);
+    $prop->setValue($filter, $guard);
+
+    $action = new class ($route) {
+        private string $route;
+
+        public function __construct(string $route)
+        {
+            $this->route = $route;
+        }
+
+        public function getUniqueId(): string
+        {
+            return $this->route;
+        }
+    };
+    $allowed = $filter->beforeAction($action);
+    unset($_SERVER['REQUEST_METHOD']);
+
+    return [$allowed, Yii::$app->response->statusCode];
+}
+
+test('filter: X-Http-Method-Override cannot downgrade a write to a read scope (SEC-06)', function (): void {
+    [$guard, $builder] = guard_setup();
+    $jwt = $builder->issue(G_ISS, G_AUD, 'reporting', 'pharmacy:read', 600);
+
+    [$ok] = ctf_run('GET', ['X-Client-Token' => 'Bearer ' . $jwt], 'pharmacy/list', $guard);
+    assertTrue($ok, 'a plain GET with a read scope passes');
+
+    [$ok, $status] = ctf_run('POST', ['X-Client-Token' => 'Bearer ' . $jwt, 'X-Http-Method-Override' => 'GET'], 'pharmacy/update', $guard);
+    assertFalse($ok);
+    assertSame(403, $status);
+
+    [$ok, $status] = ctf_run('GET', ['X-Client-Token' => 'Bearer ' . $jwt, 'X-Http-Method-Override' => 'DELETE'], 'pharmacy/update', $guard);
+    assertFalse($ok, 'an override to a write verb needs the write scope too');
+    assertSame(403, $status);
+});
+
+test('filter: a guard exception is a 503 in enforce mode and passes in report mode (AS-12)', function (): void {
+    $broken = (new ReflectionClass(\AuthSign\Guard\ResourceGuard::class))->newInstanceWithoutConstructor(); // check() will throw (uninitialised)
+    [$ok, $status] = ctf_run('GET', ['X-Client-Token' => 'Bearer x.y.z'], 'pharmacy/list', $broken, 'enforce');
+    assertFalse($ok);
+    assertSame(503, $status);
+
+    [$ok] = ctf_run('GET', ['X-Client-Token' => 'Bearer x.y.z'], 'pharmacy/list', $broken, 'report');
+    assertTrue($ok);
+});

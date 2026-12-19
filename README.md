@@ -75,3 +75,7 @@ Changes that consumers must act on. Details: `docs/auth-architecture/17-CHANGELO
   allowed once it is disabled and `AUTH_MAX_TTL` + 60 s have passed since the revocation.
   `AdminService::__construct(AdminStore, ?Clock, int $maxTokenTtl = 3600)`.
 - Introspection treats `iat == revoked_before` as revoked, the same as the guard.
+- **Scope is chosen by the real HTTP method.** `X-Http-Method-Override` no longer downgrades a
+  write to a read. If the header is present and differs, the write scope is required.
+- `ClientTokenFilter` turns unexpected guard exceptions into `503` in enforce mode, and passes the
+  request in report mode, instead of answering `500`.
