@@ -17,4 +17,24 @@ interface ScopeCatalogStore
     public function replace(array $modules, string $source, int $importedAt): void;
 
     public function load(): ScopeCatalog;
+
+    // ---- URL rule → guard route map (migrations/006) -------------------------
+
+    /** @param array<int,array{version:string,verb:string,pattern:string,route:string}> $rows replaces the map */
+    public function replaceRouteMap(array $rows): void;
+
+    /** @return array<int,array{version:string,verb:string,pattern:string,route:string}> */
+    public function routeMap(): array;
+
+    // ---- per-route scope overrides (migrations/006) ---------------------------
+
+    /**
+     * @return array<string,array{route:string,scope:?string,reason:string,created_by:string,created_at:int}>
+     *   route => row; scope null = reviewed, the verb rule stays (no override)
+     */
+    public function overrides(): array;
+
+    public function putOverride(string $route, ?string $scope, string $reason, string $actor, int $at): void;
+
+    public function deleteOverride(string $route): void;
 }

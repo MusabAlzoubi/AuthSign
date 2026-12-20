@@ -6,6 +6,8 @@ namespace AuthSign\Scope\Catalog;
 
 use AuthSign\Admin\AdminStore;
 use AuthSign\Scope\Scope;
+use AuthSign\Scope\ScopeMapper;
+use AuthSign\Scope\ScopeOverrides;
 use AuthSign\Support\Clock;
 use AuthSign\Support\SystemClock;
 
@@ -29,9 +31,197 @@ final class ScopeCatalogService
         $this->clock = $clock ?? new SystemClock();
     }
 
+    /**
+     * The catalog as the guard sees it: each endpoint is linked to its Yii route (URL
+     * rule map, when imported) and its scope is computed with the real ScopeMapper and
+     * the current overrides. Extra endpoint fields: route (?string), base_scope (verb
+     * rule only), override (?string), reviewed (bool), suspect (GET whose name looks
+     * like a write and that has no override and was not reviewed).
+     */
     public function catalog(): ScopeCatalog
     {
-        return $this->store->load();
+        $raw = $this->store->load();
+        $index = UrlRuleRouteMap::index($this->store->routeMap());
+        $overrides = $this->store->overrides();
+        $applied = [];
+        foreach ($overrides as $route => $o) {
+            if ($o['scope'] !== null) {
+                $applied[$route] = $o['scope'];
+            }
+        }
+        $plain = new ScopeMapper();
+        $mapper = new ScopeMapper($applied);
+        $modules = [];
+        foreach ($raw->modules() as $m) {
+            foreach ($m['endpoints'] as $i => $e) {
+                $split = OpenApiCatalogParser::splitPath((string) $e['path']);
+                $route = null;
+                $key = '';
+                $action = '';
+                if (is_array($split)) {
+                    $route = UrlRuleRouteMap::resolve($index, (string) $e['version'], (string) $e['method'], $split[2]);
+                    $key = $route ?? $split[2];
+                    $parts = explode('/', $split[2]);
+                    $action = $split[3] ? (string) end($parts) : '';
+                }
+                $o = $route !== null ? ($overrides[strtolower($route)] ?? null) : null;
+                $base = $key !== '' ? $plain->required($key, (string) $e['method']) : (string) $e['scope'];
+                $e['route'] = $route;
+                $e['base_scope'] = $base;
+                $e['scope'] = $key !== '' ? $mapper->required($key, (string) $e['method']) : (string) $e['scope'];
+                $e['override'] = ($o !== null && $o['scope'] !== null) ? $o['scope'] : null;
+                $e['reviewed'] = $o !== null && $o['scope'] === null;
+                $e['suspect'] = $e['override'] === null && !$e['reviewed']
+                    && in_array($e['method'], ['GET', 'HEAD', 'OPTIONS'], true)
+                    && substr($base, -5) === ':read'
+                    && WriteVerbs::suspect($action);
+                $m['endpoints'][$i] = $e;
+            }
+            $modules[] = $m;
+        }
+
+        return new ScopeCatalog($modules, $raw->source(), $raw->importedAt());
+    }
+
+    /**
+     * Suspected GET-writes, one per guard route (or per path while the route is unknown).
+     *
+     * @return array<int,array{route:?string,module:string,method:string,paths:string[],base_scope:string,suggested:string}>
+     */
+    public function suggestions(?ScopeCatalog $catalog = null): array
+    {
+        $out = [];
+        foreach (($catalog ?? $this->catalog())->modules() as $m) {
+            foreach ($m['endpoints'] as $e) {
+                if (empty($e['suspect'])) {
+                    continue;
+                }
+                $k = $e['route'] ?? ('path:' . $e['path']);
+                if (!isset($out[$k])) {
+                    $out[$k] = [
+                        'route' => $e['route'],
+                        'module' => (string) $m['module'],
+                        'method' => (string) $e['method'],
+                        'paths' => [],
+                        'base_scope' => (string) $e['base_scope'],
+                        'suggested' => substr((string) $e['base_scope'], 0, -5) . ':write',
+                    ];
+                }
+                $out[$k]['paths'][] = (string) $e['path'];
+            }
+        }
+        ksort($out, SORT_STRING);
+
+        return array_values($out);
+    }
+
+    /** @return array<string,array<string,mixed>> */
+    public function overrides(): array
+    {
+        return $this->store->overrides();
+    }
+
+    /** @return array<string,string> route => scope, for ClientTokenFilter scopeOverrides (reviewed rows excluded) */
+    public function exportOverrides(): array
+    {
+        $map = [];
+        foreach ($this->store->overrides() as $route => $o) {
+            if ($o['scope'] !== null) {
+                $map[$route] = $o['scope'];
+            }
+        }
+
+        return ScopeOverrides::validate($map);
+    }
+
+    /**
+     * Set an override (scope) or mark a route as reviewed (scope null: keep the verb rule).
+     *
+     * @throws \InvalidArgumentException
+     */
+    public function setOverride(string $route, ?string $scope, string $reason, string $actor): void
+    {
+        $route = ScopeOverrides::route($route);
+        $scope = ($scope === null || trim($scope) === '') ? null : ScopeOverrides::scope($scope);
+        $reason = OpenApiCatalogParser::clean($reason, 190);
+        $this->store->putOverride($route, $scope, $reason, $actor, $this->clock->now());
+        $this->audit->audit(
+            $scope === null ? 'scope_override_reviewed' : 'scope_override_set',
+            $actor,
+            null,
+            mb_substr($route . ($scope === null ? ' (verb rule kept)' : ' => ' . $scope), 0, 190)
+        );
+    }
+
+    public function removeOverride(string $route, string $actor): void
+    {
+        $route = ScopeOverrides::route($route);
+        if (!isset($this->store->overrides()[$route])) {
+            throw new \InvalidArgumentException('No override for this route.');
+        }
+        $this->store->deleteOverride($route);
+        $this->audit->audit('scope_override_removed', $actor, null, mb_substr($route, 0, 190));
+    }
+
+    /**
+     * Accept suggestions: only routes that are CURRENTLY suggested, with the scope the
+     * server computes (module:write) or as reviewed. Nothing is applied automatically.
+     *
+     * @param string[] $routes
+     * @return int how many were applied
+     */
+    public function acceptSuggestions(array $routes, bool $write, string $actor): int
+    {
+        $suggested = [];
+        foreach ($this->suggestions() as $s) {
+            if ($s['route'] !== null) {
+                $suggested[$s['route']] = $s['suggested'];
+            }
+        }
+        $n = 0;
+        foreach (array_unique(array_map('strval', $routes)) as $route) {
+            try {
+                $route = ScopeOverrides::route($route);
+            } catch (\InvalidArgumentException $e) {
+                continue;
+            }
+            if (!isset($suggested[$route])) {
+                continue;
+            }
+            $this->setOverride($route, $write ? $suggested[$route] : null, $write ? 'suggested: GET looks like a write' : 'reviewed: read-only', $actor);
+            $n++;
+        }
+
+        return $n;
+    }
+
+    /**
+     * Replace the URL rule → route map.
+     *
+     * @param array<int,array<string,string>> $rows
+     * @return array{rules:int, endpoints:int, linked:int}
+     */
+    public function importRouteMap(array $rows, string $source, string $actor): array
+    {
+        $this->store->replaceRouteMap($rows);
+        $linked = 0;
+        $total = 0;
+        foreach ($this->catalog()->modules() as $m) {
+            foreach ($m['endpoints'] as $e) {
+                $total++;
+                $linked += $e['route'] !== null ? 1 : 0;
+            }
+        }
+        $report = ['rules' => count($rows), 'endpoints' => $total, 'linked' => $linked];
+        $this->audit->audit('scope_routes_imported', $actor, null, mb_substr(sprintf(
+            '%s rules=%d linked=%d/%d',
+            self::source($source),
+            $report['rules'],
+            $linked,
+            $total
+        ), 0, 190));
+
+        return $report;
     }
 
     public function maxBytes(): int
@@ -57,7 +247,8 @@ final class ScopeCatalogService
         }
 
         $this->store->replace($result->modules(), $source, $this->clock->now());
-        $catalog = $this->store->load();
+        $catalog = $this->catalog();
+        $suggestions = $this->suggestions($catalog);
 
         $after = [];
         foreach ($result->modules() as $m) {
@@ -83,6 +274,8 @@ final class ScopeCatalogService
             'added' => array_keys(array_diff_key($after, $before)),
             'removed' => array_keys(array_diff_key($before, $after)),
             'clients_outside' => $outside,
+            'suggestion_count' => count($suggestions),
+            'suggestions' => array_slice($suggestions, 0, 50),
         ];
         $this->audit->audit('scope_catalog_imported', $actor, null, mb_substr(sprintf(
             '%s modules=%d endpoints=%d skipped=%d',

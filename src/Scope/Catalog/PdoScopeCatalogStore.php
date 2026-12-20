@@ -72,4 +72,64 @@ final class PdoScopeCatalogStore implements ScopeCatalogStore
 
         return new ScopeCatalog($modules, $source, $at);
     }
+
+    public function replaceRouteMap(array $rows): void
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $this->pdo->exec('DELETE FROM scope_route_map');
+            $insert = $this->pdo->prepare('INSERT INTO scope_route_map (version, verb, pattern, route) VALUES (:v, :verb, :p, :r)');
+            $seen = [];
+            foreach ($rows as $r) {
+                $key = strtolower($r['version'] . ' ' . $r['verb'] . ' ' . $r['pattern']);
+                if (isset($seen[$key])) {
+                    continue; // first rule wins (unique key)
+                }
+                $seen[$key] = true;
+                $insert->execute([':v' => $r['version'], ':verb' => $r['verb'], ':p' => $r['pattern'], ':r' => $r['route']]);
+            }
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    public function routeMap(): array
+    {
+        $rows = $this->pdo->query('SELECT version, verb, pattern, route FROM scope_route_map ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+        return array_map(static function (array $r): array {
+            return ['version' => (string) $r['version'], 'verb' => (string) $r['verb'], 'pattern' => (string) $r['pattern'], 'route' => (string) $r['route']];
+        }, $rows);
+    }
+
+    public function overrides(): array
+    {
+        $out = [];
+        foreach ($this->pdo->query('SELECT route, scope, reason, created_by, created_at FROM scope_overrides ORDER BY route')->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) {
+            $out[(string) $r['route']] = [
+                'route' => (string) $r['route'],
+                'scope' => $r['scope'] === null ? null : (string) $r['scope'],
+                'reason' => (string) $r['reason'],
+                'created_by' => (string) $r['created_by'],
+                'created_at' => (int) $r['created_at'],
+            ];
+        }
+
+        return $out;
+    }
+
+    public function putOverride(string $route, ?string $scope, string $reason, string $actor, int $at): void
+    {
+        $this->pdo->prepare('DELETE FROM scope_overrides WHERE route = :r')->execute([':r' => $route]);
+        $this->pdo->prepare(
+            'INSERT INTO scope_overrides (route, scope, reason, created_by, created_at) VALUES (:r, :s, :reason, :by, :at)'
+        )->execute([':r' => $route, ':s' => $scope, ':reason' => mb_substr($reason, 0, 190), ':by' => mb_substr($actor, 0, 100), ':at' => $at]);
+    }
+
+    public function deleteOverride(string $route): void
+    {
+        $this->pdo->prepare('DELETE FROM scope_overrides WHERE route = :r')->execute([':r' => $route]);
+    }
 }

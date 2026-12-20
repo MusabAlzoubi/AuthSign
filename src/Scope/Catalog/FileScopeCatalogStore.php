@@ -24,8 +24,44 @@ final class FileScopeCatalogStore implements ScopeCatalogStore
 
     public function replace(array $modules, string $source, int $importedAt): void
     {
-        $inner = new ArrayScopeCatalogStore();
+        $inner = $this->inner();
         $inner->replace($modules, $source, $importedAt);
+        $this->write($inner);
+    }
+
+    public function replaceRouteMap(array $rows): void
+    {
+        $inner = $this->inner();
+        $inner->replaceRouteMap($rows);
+        $this->write($inner);
+    }
+
+    public function routeMap(): array
+    {
+        return $this->inner()->routeMap();
+    }
+
+    public function overrides(): array
+    {
+        return $this->inner()->overrides();
+    }
+
+    public function putOverride(string $route, ?string $scope, string $reason, string $actor, int $at): void
+    {
+        $inner = $this->inner();
+        $inner->putOverride($route, $scope, $reason, $actor, $at);
+        $this->write($inner);
+    }
+
+    public function deleteOverride(string $route): void
+    {
+        $inner = $this->inner();
+        $inner->deleteOverride($route);
+        $this->write($inner);
+    }
+
+    private function write(ArrayScopeCatalogStore $inner): void
+    {
         $json = json_encode($inner->export(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if ($json === false) {
             throw new \RuntimeException('Scope catalog: could not encode the catalog.');
@@ -44,6 +80,11 @@ final class FileScopeCatalogStore implements ScopeCatalogStore
 
     public function load(): ScopeCatalog
     {
+        return $this->inner()->load();
+    }
+
+    private function inner(): ArrayScopeCatalogStore
+    {
         $inner = new ArrayScopeCatalogStore();
         $raw = @file_get_contents($this->path);
         if ($raw !== false && $raw !== '') {
@@ -53,6 +94,6 @@ final class FileScopeCatalogStore implements ScopeCatalogStore
             }
         }
 
-        return $inner->load();
+        return $inner;
     }
 }

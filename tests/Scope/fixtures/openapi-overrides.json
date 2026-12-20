@@ -1,0 +1,15 @@
+{
+  "openapi": "3.0.0",
+  "info": {"title": "AuthSign override fixture (hand-written)", "version": "1"},
+  "paths": {
+    "/v1/index.php/ADT/getPendingOrders": {"get": {"summary": "read", "tags": ["ADT"]}},
+    "/v1/index.php/orders/removeItem": {"get": {"summary": "a GET that deletes", "tags": ["ADT"]}},
+    "/v1_0_1/index.php/orders/removeItem": {"get": {"summary": "same action, newer version", "tags": ["ADT"]}},
+    "/v1/index.php/ADT/cancelOrder": {"get": {"summary": "a GET that cancels", "tags": ["ADT"]}},
+    "/v1/index.php/ADT/getSettings": {"get": {"summary": "not a write (getSettings)", "tags": ["ADT"]}},
+    "/v1/index.php/ADT/dischargeTransferFacility": {"get": {"summary": "verb later", "tags": ["ADT"]}},
+    "/v1/index.php/ADT/saveMovment": {"post": {"summary": "a POST", "tags": ["ADT"]}},
+    "/v1/index.php/ADT/removeUnmapped": {"get": {"summary": "no URL rule", "tags": ["ADT"]}},
+    "/v1/index.php/patients/deletePatientLink": {"get": {"summary": "URL module differs from the route module", "tags": ["Patients"]}}
+  }
+}

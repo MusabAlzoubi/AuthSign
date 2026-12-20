@@ -129,7 +129,7 @@ final class OpenApiCatalogParser
                 $result->skip($where, '', 'path item is not an object');
                 continue;
             }
-            $route = $this->route($path);
+            $route = self::splitPath($path);
             if (is_string($route)) {
                 $result->skip($where, '', $route);
                 continue;
@@ -228,9 +228,9 @@ final class OpenApiCatalogParser
 
     /**
      * @return array{0:string,1:string,2:string,3:bool}|string [version, module segment,
-     *         route for the ScopeMapper, has an action] or the reason to skip
+     *         URL route (after index.php/ or the version), has an action] or the reason to skip
      */
-    private function route(string $path)
+    public static function splitPath(string $path)
     {
         if ($path === '' || $path[0] !== '/') {
             return 'path does not start with "/"';
