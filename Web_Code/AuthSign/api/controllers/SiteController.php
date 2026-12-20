@@ -30,7 +30,7 @@ final class SiteController extends Controller
                 return $response;
             }
 
-            return JsonResponse::send($response, 404, ['error' => 'not_found', 'error_description' => 'Unknown endpoint.']);
+            return JsonResponse::notFound($response);
         }
         if ($exception !== null) {
             error_log('AuthSign issuer: ' . get_class($exception));

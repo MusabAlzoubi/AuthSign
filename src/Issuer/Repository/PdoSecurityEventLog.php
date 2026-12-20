@@ -77,6 +77,27 @@ final class PdoSecurityEventLog
         }
     }
 
+    /**
+     * Delete the rows this class writes (issuer failures; never dashboard or console
+     * actions) dated before $before (unix time), in batches. Returns the number removed.
+     */
+    public function purge(int $before, int $batch = 5000): int
+    {
+        $batch = max(1, min(50000, $batch));
+        $in = implode(', ', array_map(static function (string $e): string {
+            return "'{$e}'";
+        }, self::EVENTS));
+        $total = 0;
+        do {
+            $stmt = $this->pdo->prepare("DELETE FROM audit_log WHERE event IN ({$in}) AND at < :b ORDER BY at LIMIT {$batch}");
+            $stmt->execute([':b' => gmdate('Y-m-d H:i:s', $before)]);
+            $n = $stmt->rowCount();
+            $total += $n;
+        } while ($n === $batch);
+
+        return $total;
+    }
+
     private function knownClient(?string $id): ?string
     {
         if ($id === null || $id === '') {

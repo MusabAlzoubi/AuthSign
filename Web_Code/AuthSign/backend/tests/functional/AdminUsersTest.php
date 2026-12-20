@@ -41,6 +41,13 @@ final class AdminUsersTest extends DashboardTestCase
         return TestEnv::pdo()->query('SELECT actor, reason FROM audit_log WHERE event = ' . TestEnv::pdo()->quote($event) . ' ORDER BY id')->fetchAll(\PDO::FETCH_ASSOC);
     }
 
+    public function testAnUnknownStoredRoleReadsAsViewer(): void
+    {
+        TestEnv::pdo()->exec("UPDATE admin_users SET role = 'superuser' WHERE username = 'root'");
+        $this->assertSame('viewer', self::store()->roleOf('root'));
+        $this->assertSame('viewer', self::store()->roleOf('watcher'));
+    }
+
     public function testViewersGetNothing(): void
     {
         $node = self::node();
@@ -133,8 +140,11 @@ final class AdminUsersTest extends DashboardTestCase
         $page = $http->get('/admins');
         $this->assertStringContainsString('(you)', $page->body);
         foreach (['/admins/role' => ['role' => 'viewer'], '/admins/disable' => [], '/admins/reset-password' => []] as $p => $extra) {
-            $this->submit($http, $http->get('/admins'), $p, ['username' => 'root'] + $extra);
-            $this->assertStringContainsString('cannot change your own account', self::flashText($http->get('/admins')), $p);
+            // The store matches names case-insensitively: a case variant is still "you".
+            foreach (['root', 'ROOT'] as $name) {
+                $this->submit($http, $http->get('/admins'), $p, ['username' => $name] + $extra);
+                $this->assertStringContainsString('cannot change your own account', self::flashText($http->get('/admins')), $p . ' ' . $name);
+            }
         }
         $this->assertSame('admin', self::store()->roleOf('root'));
         $this->assertTrue(self::store()->findAdmin('root')->isEnabled());

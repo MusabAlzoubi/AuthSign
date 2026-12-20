@@ -104,7 +104,10 @@ final class DashboardSecurityTest extends DashboardTestCase
         }
         $this->assertSeeOther($this->login($http, 'root', self::ADMIN_PW), '/login');
         $this->assertStringContainsString('Too many attempts', self::flashText($http->get('/login')));
-        $this->assertSame(1, (int) TestEnv::pdo()->query("SELECT COUNT(*) FROM audit_log WHERE event = 'admin_login_rate_limited'")->fetchColumn());
+        for ($i = 0; $i < 3; $i++) {
+            $this->login($http, 'root', 'flood-' . $i);
+        }
+        $this->assertSame(1, (int) TestEnv::pdo()->query("SELECT COUNT(*) FROM audit_log WHERE event = 'admin_login_rate_limited'")->fetchColumn(), 'one row per IP per window, not one per request');
         $this->assertSame(0, (int) TestEnv::pdo()->query("SELECT COUNT(*) FROM audit_log WHERE event = 'admin_login'")->fetchColumn(), 'even the right password is refused while limited');
     }
 

@@ -11,6 +11,11 @@ namespace AuthSign\Support;
  * then the chain is walked right to left and the first address that is NOT a
  * trusted proxy is the client (anything left of it is caller-controlled). With no
  * trusted proxies (the default) REMOTE_ADDR is used as is, so XFF cannot be spoofed.
+ *
+ * Addresses are compared and returned in canonical form: IPv6 is compressed and
+ * lowercased, and an IPv4-mapped IPv6 address (::ffff:a.b.c.d, as reported by a
+ * dual-stack listener) is treated as the IPv4 address it carries, so it matches an
+ * IPv4 proxy entry and shares one rate-limit bucket with its plain form.
  */
 final class ClientIp
 {
@@ -20,8 +25,8 @@ final class ClientIp
      */
     public static function resolve(array $server, array $trustedProxies = []): string
     {
-        $remote = trim((string) ($server['REMOTE_ADDR'] ?? ''));
-        if ($remote === '' || filter_var($remote, FILTER_VALIDATE_IP) === false) {
+        $remote = self::canonical(trim((string) ($server['REMOTE_ADDR'] ?? '')));
+        if ($remote === null) {
             return 'unknown';
         }
         if ($trustedProxies === [] || !self::inAny($remote, $trustedProxies)) {
@@ -30,8 +35,8 @@ final class ClientIp
 
         $chain = array_map('trim', explode(',', (string) ($server['HTTP_X_FORWARDED_FOR'] ?? '')));
         for ($i = count($chain) - 1; $i >= 0; $i--) {
-            $hop = $chain[$i];
-            if (filter_var($hop, FILTER_VALIDATE_IP) === false) {
+            $hop = self::canonical($chain[$i]);
+            if ($hop === null) {
                 break; // garbage: stop trusting the rest of the chain
             }
             if (!self::inAny($hop, $trustedProxies)) {
@@ -40,6 +45,37 @@ final class ClientIp
         }
 
         return $remote;
+    }
+
+    /**
+     * Is $ip inside any of $ranges (IPs or CIDR ranges)? Both sides are canonicalised
+     * first, so ::ffff:10.0.0.5 matches 10.0.0.0/8.
+     *
+     * @param string[] $ranges
+     */
+    public static function inRanges(string $ip, array $ranges): bool
+    {
+        $ip = self::canonical(trim($ip));
+
+        return $ip !== null && self::inAny($ip, $ranges);
+    }
+
+    /** The canonical text form of an IP address, or null when it is not one. */
+    private static function canonical(string $ip): ?string
+    {
+        if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP) === false) {
+            return null;
+        }
+        $bin = @inet_pton($ip);
+        if ($bin === false) {
+            return null;
+        }
+        if (strlen($bin) === 16 && strncmp($bin, str_repeat("\x00", 10) . "\xff\xff", 12) === 0) {
+            $bin = substr($bin, 12); // IPv4-mapped IPv6
+        }
+        $text = @inet_ntop($bin);
+
+        return $text === false ? null : $text;
     }
 
     /** Parse a comma-separated list (e.g. from AUTH_TRUSTED_PROXIES). @return string[] */
@@ -66,12 +102,15 @@ final class ClientIp
     {
         [$net, $bits] = strpos($range, '/') !== false ? explode('/', $range, 2) : [$range, null];
         $ipBin = @inet_pton($ip);
-        $netBin = @inet_pton($net);
+        $netBin = @inet_pton(trim($net));
         if ($ipBin === false || $netBin === false || strlen($ipBin) !== strlen($netBin)) {
             return false;
         }
         $max = strlen($ipBin) * 8;
-        $bits = $bits === null ? $max : (int) $bits;
+        if ($bits !== null && !ctype_digit(trim($bits))) {
+            return false; // "10.0.0.0/" or "/x" is a typo, never "trust everything"
+        }
+        $bits = $bits === null ? $max : (int) trim($bits);
         if ($bits < 0 || $bits > $max) {
             return false;
         }

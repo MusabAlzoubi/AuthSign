@@ -38,7 +38,8 @@ final class AuthController extends BaseController
 
         // Brute-force guard: sign-in attempts per client IP, on the shared counters.
         if (!$this->authsign()->loginLimiter()->hit($ip)) {
-            $store->audit('admin_login_rate_limited', '(not checked)', null, 'ip=' . $ip);            $this->flash('err', Ui::t('Too many attempts. Wait a few minutes and try again.'));
+            $this->auditLimited($store, 'ip=' . $ip);
+            $this->flash('err', Ui::t('Too many attempts. Wait a few minutes and try again.'));
 
             return $this->seeOther('/login');
         }
@@ -48,7 +49,7 @@ final class AuthController extends BaseController
         $userLimiter = $this->authsign()->loginUserLimiter();
         $userKey = AuthSign::loginUserKey($username);
         if ($userLimiter->exceeded($userKey)) {
-            $store->audit('admin_login_rate_limited', '(not checked)', null, 'ip=' . $ip . ' per-username');
+            $this->auditLimited($store, 'ip=' . $ip . ' per-username');
             $this->flash('err', Ui::t('Too many attempts. Wait a few minutes and try again.'));
 
             return $this->seeOther('/login');
@@ -81,6 +82,17 @@ final class AuthController extends BaseController
         $this->flash('err', Ui::t('Invalid username or password.'));
 
         return $this->seeOther('/login');
+    }
+
+    /**
+     * One admin_login_rate_limited row per IP and kind per window: a blocked flood
+     * must not turn into one audit row per request.
+     */
+    private function auditLimited(\AuthSign\Admin\AdminStore $store, string $reason): void
+    {
+        if ($this->authsign()->loginAuditLimiter()->hit($reason)) {
+            $store->audit('admin_login_rate_limited', '(not checked)', null, $reason);
+        }
     }
 
     public function actionLogout(): Response

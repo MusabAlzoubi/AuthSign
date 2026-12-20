@@ -75,6 +75,7 @@ final class AdminUsers
     public function setRole(string $username, string $role, string $actor): void
     {
         $account = $this->mustFind($username);
+        $username = $account->username();
         $this->checkRole($role);
         $this->notSelf($username, $actor);
         $current = $this->store->roleOf($username);
@@ -91,6 +92,7 @@ final class AdminUsers
     public function setEnabled(string $username, bool $enabled, string $actor): void
     {
         $account = $this->mustFind($username);
+        $username = $account->username();
         $this->notSelf($username, $actor);
         if ($account->isEnabled() === $enabled) {
             return;
@@ -106,6 +108,7 @@ final class AdminUsers
     public function resetPassword(string $username, string $actor, ?string $password = null): string
     {
         $account = $this->mustFind($username);
+        $username = $account->username();
         $this->notSelf($username, $actor);
         $password = $this->password($password);
         $this->store->upsertAdmin($username, password_hash($password, PASSWORD_DEFAULT), $account->isEnabled());
@@ -117,7 +120,7 @@ final class AdminUsers
     /** Record an unlock (the counter itself lives in the dashboard's rate-limit store). */
     public function auditUnlock(string $username, string $actor): void
     {
-        $this->mustFind($username);
+        $username = $this->mustFind($username)->username();
         $this->store->audit('admin_unlocked', $actor, null, $username);
     }
 
@@ -151,6 +154,11 @@ final class AdminUsers
         return $n;
     }
 
+    /**
+     * The account by name. Callers continue with its stored spelling: a store may match
+     * names case-insensitively (MySQL collation), and the self-change rule compares the
+     * stored name with the signed-in one.
+     */
     private function mustFind(string $username): AdminAccount
     {
         $account = $this->store->findAdmin($username);

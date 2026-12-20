@@ -313,12 +313,15 @@ final class PdoAdminStore implements AdminStore, AdminRoles, AdminDirectory, Cli
         );
     }
 
-    /** The `role` column of admin_users. */
+    /**
+     * The `role` column of admin_users (NOT NULL, default admin). A value that is not a
+     * known role (edited by hand, a typo) reads as the least privilege, viewer.
+     */
     public function roleOf(string $username): string
     {
         $role = $this->run('SELECT role FROM admin_users WHERE username = :u', [':u' => $username])->fetchColumn();
 
-        return is_string($role) && in_array($role, AdminRoles::ALL, true) ? $role : AdminRoles::ADMIN;
+        return is_string($role) && in_array($role, AdminRoles::ALL, true) ? $role : AdminRoles::VIEWER;
     }
 
     public function setRole(string $username, string $role): void

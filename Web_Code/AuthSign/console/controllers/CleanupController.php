@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace console\controllers;
 
 use AuthSign\Client\Cache\FileCache;
+use AuthSign\Issuer\Repository\PdoSecurityEventLog;
 use common\components\Env;
 use yii\console\Controller;
 use yii\console\ExitCode;
@@ -25,7 +26,10 @@ use yii\console\ExitCode;
  *       daily from cron on ONE node. Revoked tokens are never needed after they expire
  *       (the guards drop them by themselves); the audit log keeps who revoked what.
  *       Also deletes guard denials (migration 008) older than
- *       AUTH_GUARD_EVENTS_RETENTION_DAYS (default 90; at least 1).
+ *       AUTH_GUARD_EVENTS_RETENTION_DAYS (default 90; at least 1), and the issuer-failure
+ *       rows of audit_log (refused token/introspection/guard-event requests, rate limits;
+ *       written by unauthenticated callers) older than AUTH_AUDIT_FAILURE_RETENTION_DAYS
+ *       (default 90; at least 1). Dashboard and console actions in audit_log are kept.
  */
 final class CleanupController extends Controller
 {
@@ -56,6 +60,11 @@ final class CleanupController extends Controller
         $guardBefore = time() - $guardDays * 86400;
         $removed = \Yii::$app->get('authsign')->guardEvents()->purge($guardBefore);
         $this->stdout("{$removed} guard denial row(s) older than " . gmdate('Y-m-d H:i', $guardBefore) . " UTC removed (retention {$guardDays} days).\n");
+
+        $auditDays = max(1, Env::int('AUTH_AUDIT_FAILURE_RETENTION_DAYS', 90));
+        $auditBefore = time() - $auditDays * 86400;
+        $removed = (new PdoSecurityEventLog(\Yii::$app->get('authsign')->pdo()))->purge($auditBefore);
+        $this->stdout("{$removed} issuer-failure audit row(s) older than " . gmdate('Y-m-d H:i', $auditBefore) . " UTC removed (retention {$auditDays} days).\n");
 
         return ExitCode::OK;
     }

@@ -8,15 +8,23 @@ use AuthSign\Client\Exception\TokenRequestException;
 
 /**
  * curl-based HTTP client. Requires HTTPS unless explicitly allowed (dev only),
- * so client secrets never travel in clear text by accident.
+ * so client secrets never travel in clear text by accident. Only http(s) is ever
+ * spoken, redirects are not followed, and a response body larger than
+ * $maxResponseBytes (default 4 MiB: a JWKS, a token response or a revocation list
+ * of {@see \AuthSign\Guard\RevocationList::MAX_JTIS} entries fits easily) is
+ * refused instead of being buffered.
  */
 final class CurlHttpClient implements HttpClient
 {
-    private bool $allowInsecure;
+    public const DEFAULT_MAX_RESPONSE_BYTES = 4194304;
 
-    public function __construct(bool $allowInsecure = false)
+    private bool $allowInsecure;
+    private int $maxResponseBytes;
+
+    public function __construct(bool $allowInsecure = false, int $maxResponseBytes = self::DEFAULT_MAX_RESPONSE_BYTES)
     {
         $this->allowInsecure = $allowInsecure;
+        $this->maxResponseBytes = max(1024, $maxResponseBytes);
     }
 
     public function get(string $url, array $headers, int $timeoutSeconds): HttpResponse
@@ -46,9 +54,24 @@ final class CurlHttpClient implements HttpClient
             throw new TokenRequestException('Could not initialise the HTTP request.');
         }
 
+        $responseBody = '';
+        $tooLarge = false;
+        $max = $this->maxResponseBytes;
         $options = [
             CURLOPT_HTTPHEADER => $headerLines,
-            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+            CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+            CURLOPT_NOSIGNAL => true,
+            CURLOPT_WRITEFUNCTION => static function ($ch, string $chunk) use (&$responseBody, &$tooLarge, $max): int {
+                if (strlen($responseBody) + strlen($chunk) > $max) {
+                    $tooLarge = true;
+
+                    return 0; // abort the transfer
+                }
+                $responseBody .= $chunk;
+
+                return strlen($chunk);
+            },
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_CONNECTTIMEOUT => $timeoutSeconds,
             CURLOPT_TIMEOUT => $timeoutSeconds,
@@ -61,8 +84,12 @@ final class CurlHttpClient implements HttpClient
         }
         curl_setopt_array($handle, $options);
 
-        $responseBody = curl_exec($handle);
-        if ($responseBody === false) {
+        $ok = curl_exec($handle);
+        if ($tooLarge) {
+            curl_close($handle);
+            throw new TokenRequestException('HTTP response is larger than ' . $max . ' bytes.');
+        }
+        if ($ok === false) {
             $error = curl_error($handle);
             curl_close($handle);
             throw new TokenRequestException('HTTP request failed: ' . $error);
@@ -71,6 +98,6 @@ final class CurlHttpClient implements HttpClient
         $status = (int) curl_getinfo($handle, CURLINFO_HTTP_CODE);
         curl_close($handle);
 
-        return new HttpResponse($status, (string) $responseBody);
+        return new HttpResponse($status, $responseBody);
     }
 }

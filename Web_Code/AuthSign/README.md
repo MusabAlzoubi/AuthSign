@@ -77,7 +77,9 @@ variables introduced by `Web_Code/AuthSign/`.
 | `AUTH_ISSUER_URL`, `AUTH_AUDIENCE` | — | api | |
 | `AUTH_DEFAULT_TTL`, `AUTH_MAX_TTL` | 600, 3600 | api, backend | |
 | `AUTH_RL_WINDOW`, `AUTH_RL_IP`, `AUTH_RL_CLIENT`, `AUTH_RL_CLIENT_FAIL` | 60, 120, 60, 20 | api | |
-| `AUTH_TRUSTED_PROXIES` | — | api, backend | IPs/CIDRs of the LB; otherwise `X-Forwarded-*` is ignored |
+| `AUTH_TRUSTED_PROXIES` | — | api, backend | IPs/CIDRs of the LB; otherwise `X-Forwarded-*` is ignored. Only the LB's own addresses: a range that also holds callers lets them choose their IP |
+| `AUTH_INTERNAL_CIDRS` **New** | — | api | When set, `GET /oauth/revocations` and `POST /guard/events` answer 404 to callers outside these IPs/CIDRs (caller IP as resolved with `AUTH_TRUSTED_PROXIES`) |
+| `AUTH_AUDIT_FAILURE_RETENTION_DAYS` **New** | 90 | console | `./yii cleanup/tokens` also deletes issuer-failure rows of `audit_log` (refused token/introspection/guard-event requests, rate limits) older than this; dashboard actions are kept |
 | `AUTH_CACHE_DIR` | app runtime | api, backend, console | File fallback for counters/JWKS cache |
 | `AUTH_SECRET_ROTATION_GRACE` | 86400 | backend | |
 | `AUTH_ADMIN_BASE` | `` | backend | URL prefix if the dashboard is mounted under a path |
@@ -180,8 +182,13 @@ setup, not a production deployment (the `X-AuthSign-Node` header exists for the 
 
 1. **Two pools.** Public LB → api nodes only (web root `api/web`). Dashboard → backend nodes on an
    internal network/VPN only.
-2. **`/oauth/revocations` internal only** (allow only the Hakeem API hosts), as before.
-3. Set `AUTH_TRUSTED_PROXIES` to the LB addresses on every node.
+2. **`/oauth/revocations` and `/guard/events` internal only** (allow only the API hosts). The issuer
+   keeps the legacy path rules (`/oauth/revocations/`, `/x/index.php/oauth/revocations` route there
+   too), so at the LB **allow-list the exact public paths** (`/oauth/token`, `/oauth/introspect`,
+   `/.well-known/jwks.json`, `/.well-known/oauth-authorization-server`) and deny the rest, rather
+   than deny-listing a prefix. Also set `AUTH_INTERNAL_CIDRS` to the API hosts' ranges.
+3. Set `AUTH_TRUSTED_PROXIES` to the LB addresses on every node (only those addresses). Have the LB
+   replace, not append to, a client-sent `X-Forwarded-For` and set `X-Forwarded-Proto`.
 4. **Same signing key and kid on every api node**, and the same `AUTH_SERVER_COOKIE_KEY` on every
    backend node. Point all nodes at the same MySQL and Redis.
 5. Run `./yii migrate` **once, before** rolling out new code.
@@ -577,8 +584,11 @@ Codeception 5 يتطلب PHP 8، و Codeception 4 منتهي الدعم ويُظ
 ## النشر خلف موازن حمل
 
 1. مجموعتان: الموازن العام → عُقد api فقط؛ اللوحة على شبكة داخلية فقط.
-2. `/oauth/revocations` داخلي فقط (لخوادم Hakeem API).
-3. `AUTH_TRUSTED_PROXIES` = عناوين الموازن.
+2. `/oauth/revocations` و `/guard/events` داخليان فقط (لخوادم الـ API). المُصدِر يقبل صيغاً أخرى للمسار
+   (`/oauth/revocations/` و `/x/index.php/oauth/revocations`)، لذا اسمح في الموازن بالمسارات العامة
+   **بالمطابقة التامة** فقط (`/oauth/token`، `/oauth/introspect`، `/.well-known/jwks.json`،
+   `/.well-known/oauth-authorization-server`) وارفض ما عداها، واضبط `AUTH_INTERNAL_CIDRS`.
+3. `AUTH_TRUSTED_PROXIES` = عناوين الموازن فقط، وليجعل الموازن `X-Forwarded-For` قيمة واحدة يضعها هو.
 4. نفس مفتاح التوقيع على كل عُقد api، ونفس `AUTH_SERVER_COOKIE_KEY` على كل عُقد backend.
 5. `./yii migrate` مرة واحدة **قبل** نشر الكود.
 6. `AUTH_ADMIN_SECURE_COOKIE=1` و `./init --env=Production`.

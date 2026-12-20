@@ -23,7 +23,8 @@ use yii\web\Response;
  *   POST /oauth/introspect                     RFC 7662 (caller authenticates as a client)
  *   GET  /.well-known/jwks.json
  *   GET  /.well-known/oauth-authorization-server
- *   GET  /oauth/revocations                    internal network only (restrict at the LB)
+ *   GET  /oauth/revocations                    internal network only (restrict at the LB,
+ *                                              and/or AUTH_INTERNAL_CIDRS: 404 to anyone else)
  */
 final class OauthController extends Controller
 {
@@ -68,6 +69,10 @@ final class OauthController extends Controller
 
     public function actionRevocations(): Response
     {
+        if (!$this->authsign()->isInternalCaller()) {
+            return JsonResponse::notFound(Yii::$app->getResponse());
+        }
+
         return $this->handle(function (): array {
             return $this->authsign()->issuer()->revocations();
         });

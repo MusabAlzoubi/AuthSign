@@ -245,6 +245,19 @@ final class AuthSign extends Component
     }
 
     /**
+     * May the caller reach the internal-only issuer endpoints (GET /oauth/revocations,
+     * POST /guard/events)? With AUTH_INTERNAL_CIDRS unset: yes (restrict them at the load
+     * balancer). With it set: only when the caller's IP ({@see clientIp()}) is inside one
+     * of those ranges, whatever URL spelling reached the issuer.
+     */
+    public function isInternalCaller(): bool
+    {
+        $ranges = Env::csv('AUTH_INTERNAL_CIDRS');
+
+        return $ranges === [] || ClientIp::inRanges($this->clientIp(), $ranges);
+    }
+
+    /**
      * The dashboard's store: the issuer database (AUTH_ADMIN_STORE=pdo, the default
      * when AUTH_DB_DSN is set) or a JSON file for a single-node local setup.
      *
@@ -329,6 +342,12 @@ final class AuthSign extends Component
             null,
             'authsign.admin.login.'
         );
+    }
+
+    /** Rate-limited sign-ins are audited at most once per IP (and kind) per login window. */
+    public function loginAuditLimiter(): RateLimiter
+    {
+        return new RateLimiter($this->counters(), 1, Env::int('AUTH_ADMIN_LOGIN_WINDOW', 300), null, 'authsign.admin.login.logged.');
     }
 
     /**

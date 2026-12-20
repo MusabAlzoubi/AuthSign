@@ -18,7 +18,8 @@ use yii\web\Response;
  *
  * Authenticated by a Bearer token from this issuer with the scope
  * authsign/guard/report; validation and limits live in the core
- * ({@see GuardEventIntake}). Internal network only, like /oauth/revocations.
+ * ({@see GuardEventIntake}). Internal network only, like /oauth/revocations
+ * (AUTH_INTERNAL_CIDRS, when set, answers 404 to anyone else).
  * Not part of the legacy issuer contract (api/tests/contract/_data).
  */
 final class GuardController extends Controller
@@ -35,6 +36,9 @@ final class GuardController extends Controller
         $response = Yii::$app->getResponse();
         /** @var \common\components\AuthSign $authsign */
         $authsign = Yii::$app->get('authsign');
+        if (!$authsign->isInternalCaller()) {
+            return JsonResponse::notFound($response);
+        }
         try {
             $length = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
             if ($length > GuardEventIntake::MAX_BODY) {

@@ -94,6 +94,23 @@ test('client ip: XFF only believed from trusted proxies; rightmost untrusted hop
     assertSame(['10.0.0.1', '10.2.0.0/16'], ClientIp::parseList(' 10.0.0.1, ,10.2.0.0/16 '));
 });
 
+test('client ip: IPv4-mapped and non-canonical forms are normalised; a malformed prefix trusts nobody', function (): void {
+    // A dual-stack listener reports an IPv4 proxy as ::ffff:a.b.c.d: it is still the proxy.
+    $mapped = ['REMOTE_ADDR' => '::ffff:10.0.0.5', 'HTTP_X_FORWARDED_FOR' => '198.51.100.7'];
+    assertSame('198.51.100.7', ClientIp::resolve($mapped, ['10.0.0.5']));
+    assertSame('10.0.0.5', ClientIp::resolve(['REMOTE_ADDR' => '::FFFF:10.0.0.5']), 'one bucket per address');
+    assertSame('198.51.100.7', ClientIp::resolve(['REMOTE_ADDR' => '10.0.0.5', 'HTTP_X_FORWARDED_FOR' => '::ffff:198.51.100.7'], ['10.0.0.5']));
+    assertSame('2001:db8::1', ClientIp::resolve(['REMOTE_ADDR' => '10.0.0.5', 'HTTP_X_FORWARDED_FOR' => '2001:0DB8:0000::1'], ['10.0.0.5']));
+    // "10.0.0.0/" or "10.0.0.0/x" must not become /0 (trust every address).
+    $spoof = ['REMOTE_ADDR' => '203.0.113.9', 'HTTP_X_FORWARDED_FOR' => '1.2.3.4'];
+    foreach (['10.0.0.0/', '10.0.0.0/x', '0.0.0.0/ 0x'] as $typo) {
+        assertSame('203.0.113.9', ClientIp::resolve($spoof, [$typo]), $typo);
+    }
+    assertTrue(ClientIp::inRanges('::ffff:10.1.2.3', ['10.0.0.0/8']));
+    assertFalse(ClientIp::inRanges('junk', ['0.0.0.0/0']));
+    assertFalse(ClientIp::inRanges('11.1.2.3', ['10.0.0.0/8']));
+});
+
 test('file cache: increment is atomic across processes', function (): void {
     if (!function_exists('proc_open')) {
         return;

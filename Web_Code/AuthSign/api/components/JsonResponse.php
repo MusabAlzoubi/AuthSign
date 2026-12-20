@@ -34,6 +34,12 @@ final class JsonResponse
         return $response;
     }
 
+    /** The unknown-endpoint body (also for an internal endpoint asked from outside AUTH_INTERNAL_CIDRS). */
+    public static function notFound(Response $response): Response
+    {
+        return self::send($response, 404, ['error' => 'not_found', 'error_description' => 'Unknown endpoint.']);
+    }
+
     /** The generic 500 body: no internal detail, nothing secret. */
     public static function serverError(Response $response): Response
     {

@@ -280,6 +280,27 @@ final class ConsoleCommandsTest extends TestCase
         $this->assertSame(['recent/x'], $pdo->query('SELECT route FROM guard_denials')->fetchAll(\PDO::FETCH_COLUMN));
     }
 
+    public function testCleanupTokensPurgesOldIssuerFailuresButKeepsDashboardActions(): void
+    {
+        TestEnv::wipe();
+        $pdo = TestEnv::pdo();
+        $old = gmdate('Y-m-d H:i:s', time() - 100 * 86400);
+        $recent = gmdate('Y-m-d H:i:s', time() - 10 * 86400);
+        $rows = [
+            ['token_denied', $old], ['rate_limited', $old], ['introspect_denied', $old], ['guard_events_denied', $old],
+            ['token_denied', $recent], ['client_created', $old], ['admin_login_failed', $old],
+        ];
+        $insert = $pdo->prepare('INSERT INTO audit_log (event, actor, reason, at) VALUES (:e, NULL, :r, :at)');
+        foreach ($rows as [$event, $at]) {
+            $insert->execute([':e' => $event, ':r' => $at === $old ? 'old' : 'recent', ':at' => $at]);
+        }
+        [$code, $out] = Console::run(['cleanup/tokens'], ['AUTH_AUDIT_FAILURE_RETENTION_DAYS' => '90']);
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('4 issuer-failure audit row(s)', $out);
+        $left = $pdo->query('SELECT CONCAT(event, ":", reason) FROM audit_log ORDER BY event')->fetchAll(\PDO::FETCH_COLUMN);
+        $this->assertSame(['admin_login_failed:old', 'client_created:old', 'token_denied:recent'], $left);
+    }
+
     public function testAdminUnlockClearsThePerUsernameLock(): void
     {
         TestEnv::wipe();

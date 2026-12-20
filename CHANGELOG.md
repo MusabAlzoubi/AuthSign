@@ -65,6 +65,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Security
 - Database and configuration errors never expose the DSN, user or password.
 - Yii 2.0.56; `composer audit` reports no advisories.
+- Client IPs are canonicalised (IPv4-mapped IPv6 is read as IPv4), so a proxy behind a dual-stack listener is
+  recognised; a malformed CIDR in `AUTH_TRUSTED_PROXIES` (e.g. `10.0.0.0/`) now matches nothing instead of
+  every address.
+- Optional `AUTH_INTERNAL_CIDRS`: `GET /oauth/revocations` and `POST /guard/events` answer 404 to other callers,
+  whatever the URL spelling.
+- `./yii cleanup/tokens` also purges issuer-failure rows of `audit_log` (`AUTH_AUDIT_FAILURE_RETENTION_DAYS`,
+  90); rate-limited dashboard sign-ins are audited once per IP and window.
+- `CurlHttpClient` speaks only http(s) and refuses response bodies over 4 MiB (configurable).
+- An unknown stored dashboard role reads as viewer; account actions use the stored username spelling.
 
 ## [0.1.0]
 
