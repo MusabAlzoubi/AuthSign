@@ -110,7 +110,7 @@ final class ScopeOverridesTest extends DashboardTestCase
         $catalog = $admin->get('/scopes');
         $this->assertSame(1, substr_count($catalog->body, 'class="bdg sus"'), 'only removeUnmapped is left');
         $this->assertSame(4, substr_count($catalog->body, 'class="bdg ovr"'), 'removeItem ×2, closeOrder, deleteCustomerLink');
-        $this->assertMatchesRegularExpression('#data-scope="orders:write"[^>]*><span class="mb">GET</span><code class="p" title="Guard route: orders/item/remove-item"#', $catalog->body);
+        $this->assertMatchesRegularExpression('#data-scope="orders:write"[^>]*>\s*<span class="mb">GET</span><span class="op-txt"><span class="op-l1"><code class="p" title="Guard route: orders/item/remove-item"#', $catalog->body);
 
         $events = TestEnv::pdo()->query("SELECT event, actor, reason FROM audit_log WHERE event LIKE 'scope_override%' ORDER BY id")->fetchAll();
         $this->assertSame(['scope_override_set', 'scope_override_set', 'scope_override_set', 'scope_override_reviewed'], array_column($events, 'event'));
@@ -146,5 +146,38 @@ final class ScopeOverridesTest extends DashboardTestCase
         $this->assertSeeOther($this->submit($admin, $page, '/scopes/overrides/delete', ['route' => 'claim/orders/sign-order']), '/scopes/overrides');
         $this->assertArrayNotHasKey('claim/orders/sign-order', self::overrides());
         $this->assertSame('1', (string) TestEnv::pdo()->query("SELECT COUNT(*) FROM audit_log WHERE event = 'scope_override_removed'")->fetchColumn());
+    }
+
+    public function testEndpointScopesInPickerReachAndSave(): void
+    {
+        TestEnv::seedClient('one-endpoint', ['orders/item/remove-item']);
+        $admin = $this->as('root', self::ADMIN_PW);
+        $page = $admin->get('/clients/one-endpoint');
+        $this->assertSame(200, $page->status);
+        $this->assertStringContainsString('covered by the saved scopes (2 endpoints in 1 modules)', $page->body, 'v1 and v1_0_1 share the route');
+        $this->assertStringNotContainsString('<code class="chip warn">orders/item/remove-item</code>', $page->body, 'its route is in the catalog');
+        $this->assertStringContainsString('<span class="bdg ep">endpoint scope</span>', $page->body);
+        $this->assertSame(2, substr_count($page->body, '<input type="checkbox" class="sc-epi" data-ep="orders/item/remove-item" checked aria-label='), 'picker: one checkbox per catalog row, checked');
+        $this->assertStringContainsString('<input type="checkbox" class="sc-epi" data-ep="orders/order/close-order" aria-label="Only this endpoint: GET /v1/index.php/Orders/closeOrder"', $page->body);
+        $this->assertMatchesRegularExpression('#<label class="sc-epc off" title="No linked guard route: grant it with its module scope"><input type="checkbox" disabled#', $page->body, 'removeUnmapped has no URL rule');
+        $this->assertStringContainsString('data-max-len="4096"', $page->body);
+
+        // Save from the form (what the picker writes into the textarea).
+        $r = $this->submit($admin, $page, '/clients/one-endpoint', ['name' => 'One', 'owner' => '', 'token_ttl' => '600', 'scopes' => "stock:read Orders/Order/Close-Order\norders/item/view-item"]);
+        $this->assertSeeOther($r, '/clients/one-endpoint');
+        $this->assertSame('orders/item/view-item orders/order/close-order stock:read', (string) TestEnv::pdo()->query("SELECT allowed_scopes FROM clients WHERE id = 'one-endpoint'")->fetchColumn());
+        $page = $admin->get('/clients/one-endpoint');
+        $this->assertMatchesRegularExpression('#<code class="chip warn">orders/item/view-item</code>#', $page->body, 'valid, but its route is not in the catalog');
+
+        foreach (['orders/item/' => "Invalid scope 'orders/item/'", 'orders//x' => "Invalid scope 'orders//x'", 'orders/x:read' => "Invalid scope 'orders/x:read'"] as $value => $message) {
+            $page = $admin->get('/clients/one-endpoint');
+            $this->submit($admin, $page, '/clients/one-endpoint', ['name' => 'One', 'owner' => '', 'token_ttl' => '600', 'scopes' => $value]);
+            $this->assertStringContainsString($message, self::flashText($admin->get('/clients/one-endpoint')), $value);
+        }
+
+        // A module scope that covers the endpoint: shown checked + disabled, "covered by".
+        TestEnv::seedClient('module-writer', ['orders:write']);
+        $page = $admin->get('/clients/module-writer');
+        $this->assertMatchesRegularExpression('#<label class="sc-epc" title="Covered by orders:write"><input type="checkbox" class="sc-epi" data-ep="orders/order/close-order" checked disabled#', $page->body);
     }
 }

@@ -169,7 +169,11 @@ final class ScopeCatalogTest extends DashboardTestCase
         $js = (string) file_get_contents(TestEnv::root() . '/backend/web/js/scope-picker.js');
         $this->assertDoesNotMatchRegularExpression('/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(/', $js, 'the picker never parses HTML');
         $this->assertDoesNotMatchRegularExpression('/(sel|known)\s*=\s*\{\}/', $js, 'lookup maps have no prototype (QA-SP-05)');
-        $this->assertSame(3, substr_count($js, 'Object.create(null)'));
+        $this->assertSame(1, substr_count($js, 'Object.create(null)'), 'one prototype-free map factory, dict()');
+        $this->assertDoesNotMatchRegularExpression('/=\s*\{\s*\}/', $js, 'no plain-object maps');
+        foreach (['sel', 'known', 'epRows', 'mods'] as $map) {
+            $this->assertStringContainsString('this.' . $map . ' = dict();', $js, $map);
+        }
     }
 
     public function testViewerBrowsesReadOnly(): void
@@ -212,8 +216,8 @@ final class ScopeCatalogTest extends DashboardTestCase
         $this->assertMatchesRegularExpression('#<code class="chip warn">legacy:read</code>#', $page->body);
         $this->assertMatchesRegularExpression('#<input type="checkbox" data-scope="orders:read" checked disabled>#', $page->body, 'read shown as implied by write');
         $this->assertMatchesRegularExpression('#<input type="checkbox" data-scope="orders:write" checked>#', $page->body);
-        $this->assertMatchesRegularExpression('#<li class="op m-get on" dir="ltr" data-scope="stock:read"#', $page->body);
-        $this->assertMatchesRegularExpression('#<li class="op m-delete" dir="ltr" data-scope="stock:write"#', $page->body, 'not covered');
+        $this->assertMatchesRegularExpression('#<li class="op m-get on nolink" dir="ltr" data-scope="stock:read"#', $page->body);
+        $this->assertMatchesRegularExpression('#<li class="op m-delete nolink" dir="ltr" data-scope="stock:write"#', $page->body, 'not covered');
 
         // The server stays authoritative.
         foreach ([
