@@ -17,9 +17,14 @@ final class HttpServer
     /**
      * @param string[]             $args after `php -S host:port`, e.g. ['-t', 'api/web', 'router.php']
      * @param array<string,string> $env
+     * @param array<string,string> $ini  extra php.ini settings (override the defaults below)
      */
-    public function __construct(array $args, array $env, string $cwd)
+    public function __construct(array $args, array $env, string $cwd, array $ini = [])
     {
+        $flags = [];
+        foreach ($ini + ['display_errors' => '0', 'log_errors' => '1', 'error_reporting' => '-1'] as $k => $v) {
+            array_push($flags, '-d', "{$k}={$v}");
+        }
         $this->env = $env;
         // The free port can be taken by a parallel run between freePort() and
         // php -S binding it; then our server exits and fsockopen would reach the
@@ -29,7 +34,7 @@ final class HttpServer
             $port = self::freePort();
             $this->base = "http://127.0.0.1:{$port}";
             $this->log = TestEnv::tmp() . "/server-{$port}.log";
-            $cmd = array_merge([PHP_BINARY, '-d', 'display_errors=0', '-d', 'log_errors=1', '-d', 'error_reporting=-1', '-S', "127.0.0.1:{$port}"], $args);
+            $cmd = array_merge([PHP_BINARY], $flags, ['-S', "127.0.0.1:{$port}"], $args);
             $this->proc = proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['file', $this->log, 'a'], 2 => ['file', $this->log, 'a']], $pipes, $cwd, $env);
             for ($i = 0; $i < 100; $i++) {
                 if (!proc_get_status($this->proc)['running']) {
@@ -51,12 +56,16 @@ final class HttpServer
         throw new \RuntimeException('php -S did not start: ' . @file_get_contents($this->log));
     }
 
-    /** The api app (or another web root) under php -S with the dev router. */
-    public static function app(string $app, array $env): self
+    /**
+     * The api app (or another web root) under php -S with the dev router.
+     *
+     * @param array<string,string> $ini extra php.ini settings
+     */
+    public static function app(string $app, array $env, array $ini = []): self
     {
         $root = TestEnv::root();
 
-        return new self(['-t', $root . "/{$app}/web", $root . '/router.php'], $env, $root);
+        return new self(['-t', $root . "/{$app}/web", $root . '/router.php'], $env, $root, $ini);
     }
 
     /** The legacy public/index.php (the contract reference). */
