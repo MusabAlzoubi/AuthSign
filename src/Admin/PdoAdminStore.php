@@ -15,7 +15,7 @@ use PDO;
  * 002_admin.sql). Also implements {@see ClientRepository} so a single connection
  * can serve both sides when desired. Run the admin panel on an internal-only vhost.
  */
-final class PdoAdminStore implements AdminStore, AdminRoles, ClientRepository
+final class PdoAdminStore implements AdminStore, AdminRoles, AdminDirectory, ClientRepository
 {
     private PDO $pdo;
     private Clock $clock;
@@ -330,6 +330,30 @@ final class PdoAdminStore implements AdminStore, AdminRoles, ClientRepository
             throw new \InvalidArgumentException("Unknown admin '{$username}'.");
         }
         $this->run('UPDATE admin_users SET role = :r WHERE username = :u', [':r' => $role, ':u' => $username]);
+    }
+
+    /** Needs migrations/007 (the `last_login_at` column). */
+    public function listAdmins(): array
+    {
+        $rows = $this->run('SELECT username, status, role, created_at, last_login_at FROM admin_users ORDER BY username')
+            ->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $out = [];
+        foreach ($rows as $row) {
+            $out[] = [
+                'username' => (string) $row['username'],
+                'enabled' => (string) $row['status'] === 'active',
+                'role' => in_array($row['role'], AdminRoles::ALL, true) ? (string) $row['role'] : AdminRoles::ADMIN,
+                'created_at' => $row['created_at'] !== null ? (strtotime((string) $row['created_at'] . ' UTC') ?: null) : null,
+                'last_login_at' => $row['last_login_at'] !== null ? (int) $row['last_login_at'] : null,
+            ];
+        }
+
+        return $out;
+    }
+
+    public function recordLogin(string $username, int $at): void
+    {
+        $this->run('UPDATE admin_users SET last_login_at = :t WHERE username = :u', [':t' => $at, ':u' => $username]);
     }
 
     /** @return string[] */

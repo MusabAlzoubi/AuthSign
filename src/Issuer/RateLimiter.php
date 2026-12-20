@@ -89,6 +89,22 @@ final class RateLimiter
         }
     }
 
+    /**
+     * Forget $id's count in the current window (an operator unlocking an account).
+     * Never throws; returns false when the counter store refused.
+     */
+    public function reset(string $id): bool
+    {
+        $bucket = intdiv($this->clock->now(), $this->window);
+        try {
+            $this->cache->delete($this->prefix . $bucket . '.' . sha1($id));
+
+            return true;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
     /** Seconds until the current window rolls over (for a Retry-After header). */
     public function retryAfter(): int
     {

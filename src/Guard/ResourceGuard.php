@@ -21,7 +21,8 @@ use AuthSign\Support\SystemClock;
  *   2. Bearer token present?    -> else 401 invalid_request
  *   3. signature + claims valid -> verified locally against the cached JWKS
  *        (on an unknown kid, refresh the JWKS once and retry)
- *   4. not revoked?             -> else 401 invalid_token (503 if revocation status is unknown)
+ *   4. not revoked (client kill switch or this token's jti)?
+ *                               -> else 401 invalid_token (503 if revocation status is unknown)
  *   5. scope covers the route?  -> else 403 insufficient_scope
  *
  * Deny by default: any verification error is a rejection, never a pass-through.
@@ -91,7 +92,7 @@ final class ResourceGuard
         }
 
         try {
-            $revoked = $this->revocations->isRevoked((string) $claims->clientId(), $claims->issuedAt());
+            $revoked = $this->revocations->isRevoked((string) $claims->clientId(), $claims->issuedAt(), $claims->jwtId());
         } catch (RevocationUnavailableException $e) {
             // Fail closed: we cannot tell whether this token was revoked.
             return GuardResult::deny(503, 'temporarily_unavailable', 'Token revocation status is unavailable.');

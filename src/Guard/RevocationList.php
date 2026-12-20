@@ -24,9 +24,20 @@ use AuthSign\Support\SystemClock;
  *   is thrown and the guard denies (503). "Unknown" is never treated as "not revoked".
  *
  * Revocation can only be switched off explicitly, with {@see RevocationList::disabled()}.
+ *
+ * Per-token revocation: the document may also carry `revoked_jtis` ({jti: exp}), the
+ * individually revoked tokens that have not expired yet. It is optional (an issuer
+ * without it revokes per client only). When present it must be well-formed and hold at
+ * most {@see MAX_JTIS} entries, or the whole document is treated as a failed fetch
+ * (last-known-good copy, else fail closed) — never as "nothing is revoked".
  */
 final class RevocationList
 {
+    /** Same bound as the issuer's IssuedTokenStore::MAX_PUBLISHED. */
+    public const MAX_JTIS = 10000;
+    /** Marks the cached format that carries both maps (a client id can never start with '#'). */
+    private const V2 = '#v2';
+
     private HttpClient $http;
     private Cache $cache;
     private Clock $clock;
@@ -95,19 +106,37 @@ final class RevocationList
      */
     public function revokedBefore(string $clientId): ?int
     {
-        $map = $this->load();
+        $map = $this->load()['clients'];
 
         return isset($map[$clientId]) ? (int) $map[$clientId] : null;
     }
 
     /**
-     * Is a token revoked, given its client and issued-at? Unknown client or missing
-     * iat is treated as not revoked (the signature + expiry already bound it).
+     * Was this token revoked individually (by its jti)?
      *
      * @throws RevocationUnavailableException when the list cannot be fetched and no last-known-good copy exists.
      */
-    public function isRevoked(string $clientId, ?int $issuedAt): bool
+    public function isJtiRevoked(?string $jti): bool
     {
+        if ($jti === null || $jti === '') {
+            return false;
+        }
+
+        return isset($this->load()['jtis'][$jti]);
+    }
+
+    /**
+     * Is a token revoked, given its client and issued-at (and, optionally, its jti)?
+     * Unknown client or missing iat is treated as not revoked by the client rule (the
+     * signature + expiry already bound it).
+     *
+     * @throws RevocationUnavailableException when the list cannot be fetched and no last-known-good copy exists.
+     */
+    public function isRevoked(string $clientId, ?int $issuedAt, ?string $jti = null): bool
+    {
+        if ($this->isJtiRevoked($jti)) {
+            return true;
+        }
         $revokedBefore = $this->revokedBefore($clientId);
         if ($revokedBefore === null || $issuedAt === null) {
             return false;
@@ -116,16 +145,16 @@ final class RevocationList
         return $issuedAt <= $revokedBefore;
     }
 
-    /** @return array<string,int> */
+    /** @return array{clients:array<string,int>,jtis:array<string,int>} */
     private function load(): array
     {
         if ($this->disabled) {
-            return [];
+            return ['clients' => [], 'jtis' => []];
         }
 
         $cached = $this->cache->get($this->cacheKey);
         if (is_array($cached)) {
-            return $cached;
+            return self::unpack($cached);
         }
 
         // A recent failure with no last-known-good copy: deny without re-trying yet.
@@ -133,12 +162,13 @@ final class RevocationList
             throw new RevocationUnavailableException('Revocation list unavailable (recent fetch failed, no cached copy).');
         }
 
-        $map = $this->fetch();
-        if ($map !== null) {
-            $this->cache->set($this->cacheKey, $map, $this->ttl);
-            $this->cache->set($this->cacheKey . '.stale', $map, $this->staleTtl);
+        $doc = $this->fetch();
+        if ($doc !== null) {
+            $packed = [self::V2 => 1, 'c' => $doc['clients'], 'j' => $doc['jtis']];
+            $this->cache->set($this->cacheKey, $packed, $this->ttl);
+            $this->cache->set($this->cacheKey . '.stale', $packed, $this->staleTtl);
 
-            return $map;
+            return $doc;
         }
 
         $stale = $this->cache->get($this->cacheKey . '.stale');
@@ -146,7 +176,7 @@ final class RevocationList
             // Serve the last-known-good copy, and do not retry for a short while.
             $this->cache->set($this->cacheKey, $stale, $this->retryAfter);
 
-            return $stale;
+            return self::unpack($stale);
         }
 
         $this->cache->set($this->cacheKey . '.fail', 1, $this->retryAfter);
@@ -154,7 +184,23 @@ final class RevocationList
         throw new RevocationUnavailableException('Revocation list unavailable (fetch failed, no cached copy).');
     }
 
-    /** @return array<string,int>|null null when the fetch failed or the body is not a revocation document */
+    /**
+     * A cached copy: the current format, or a plain client map written by an older
+     * version of this class (still honoured after an upgrade, with no jtis).
+     *
+     * @param array<mixed> $cached
+     * @return array{clients:array<string,int>,jtis:array<string,int>}
+     */
+    private static function unpack(array $cached): array
+    {
+        if (isset($cached[self::V2])) {
+            return ['clients' => (array) ($cached['c'] ?? []), 'jtis' => (array) ($cached['j'] ?? [])];
+        }
+
+        return ['clients' => $cached, 'jtis' => []];
+    }
+
+    /** @return array{clients:array<string,int>,jtis:array<string,int>}|null null when the fetch failed or the body is not a revocation document */
     private function fetch(): ?array
     {
         try {
@@ -186,6 +232,21 @@ final class RevocationList
             $map[$client] = (int) $ts;
         }
 
-        return $map;
+        $jtis = [];
+        if (array_key_exists('revoked_jtis', $data)) {
+            $list = $data['revoked_jtis'];
+            if (!is_array($list) || count($list) > self::MAX_JTIS) {
+                return null; // malformed or over the bound: don't trust it
+            }
+            foreach ($list as $jti => $exp) {
+                $jti = (string) $jti; // an all-digit jti arrives as an int key
+                if ($jti === '' || strlen($jti) > 64 || !is_numeric($exp)) {
+                    return null;
+                }
+                $jtis[$jti] = (int) $exp;
+            }
+        }
+
+        return ['clients' => $map, 'jtis' => $jtis];
     }
 }

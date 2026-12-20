@@ -22,6 +22,7 @@ final class Issuer
     private ClientRepository $clients;
     private KeyStore $keys;
     private Clock $clock;
+    private ?IssuedTokenStore $tokens;
 
     private string $issuerUrl;
     private string $audience;
@@ -35,7 +36,8 @@ final class Issuer
         string $audience,
         int $defaultTtl = 600,
         int $maxTtl = 3600,
-        ?Clock $clock = null
+        ?Clock $clock = null,
+        ?IssuedTokenStore $tokens = null
     ) {
         $this->clients = $clients;
         $this->keys = $keys;
@@ -44,6 +46,7 @@ final class Issuer
         $this->defaultTtl = $defaultTtl;
         $this->maxTtl = $maxTtl;
         $this->clock = $clock ?? new SystemClock();
+        $this->tokens = $tokens;
     }
 
     /**
@@ -127,6 +130,18 @@ final class Issuer
             return ['active' => false];
         }
 
+        // And the per-token revocations (issued_tokens.revoked_at). A store error is
+        // treated as "revoked": fail closed, never throw.
+        if ($this->tokens !== null) {
+            try {
+                if ($this->tokens->isRevoked((string) $claims->jwtId())) {
+                    return ['active' => false];
+                }
+            } catch (Throwable $e) {
+                return ['active' => false];
+            }
+        }
+
         return [
             'active' => true,
             'token_type' => 'Bearer',
@@ -166,10 +181,24 @@ final class Issuer
         return $this->keys->jwks()->toArray();
     }
 
-    /** The revocation document to serve at /oauth/revocations. */
+    /**
+     * The revocation document to serve at /oauth/revocations:
+     *
+     *   {"revocations": {client_id: revoked_before, …}, "revoked_jtis": {jti: exp, …}}
+     *
+     * `revocations` is unchanged. `revoked_jtis` (only with an issued-token store) lists
+     * the individually revoked tokens that have not expired yet; guards that predate it
+     * ignore it. It is bounded: revokes are refused beyond AUTH_REVOKED_JTI_MAX, and at
+     * most {@see IssuedTokenStore::MAX_PUBLISHED} entries are ever served.
+     */
     public function revocations(): array
     {
-        return ['revocations' => $this->clients->revocations()];
+        $doc = ['revocations' => $this->clients->revocations()];
+        if ($this->tokens !== null) {
+            $doc['revoked_jtis'] = $this->tokens->revokedJtis($this->clock->now(), IssuedTokenStore::MAX_PUBLISHED);
+        }
+
+        return $doc;
     }
 
     /** OAuth2 authorization-server metadata (RFC 8414). */

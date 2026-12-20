@@ -23,6 +23,14 @@ use AuthSign\Issuer\Exception\OAuthException;
  * `function (string $event, array $context): void` — token_issued, token_denied,
  * rate_limited, introspect_denied. The context holds only client_id, jti, scope,
  * ip, error/limit: never a secret or a token.
+ *
+ * Issued-token register (optional {@see IssuedTokenStore}): every token is recorded
+ * (jti, client, scope, iat, exp, ip) AFTER the limits pass and BEFORE it is returned.
+ * Fail closed: when the record cannot be written the exception propagates and the
+ * caller answers 500 server_error, so no token exists that the dashboard cannot list
+ * or revoke individually. The issuer already depends on the same database for the
+ * client lookup, so this adds no new point of failure; the cost is one INSERT by
+ * primary key.
  */
 final class TokenEndpoint
 {
@@ -32,19 +40,22 @@ final class TokenEndpoint
     private RateLimiter $failedLimiter;
     /** @var callable|null */
     private $log;
+    private ?IssuedTokenStore $tokens;
 
     public function __construct(
         Issuer $issuer,
         RateLimiter $ipLimiter,
         RateLimiter $issuedLimiter,
         RateLimiter $failedLimiter,
-        ?callable $securityLog = null
+        ?callable $securityLog = null,
+        ?IssuedTokenStore $tokens = null
     ) {
         $this->issuer = $issuer;
         $this->ipLimiter = $ipLimiter;
         $this->issuedLimiter = $issuedLimiter;
         $this->failedLimiter = $failedLimiter;
         $this->log = $securityLog;
+        $this->tokens = $tokens;
     }
 
     /**
@@ -65,9 +76,21 @@ final class TokenEndpoint
             throw $e;
         }
         $this->limit($this->issuedLimiter, self::key($clientId), 'client_issued', $ip, $clientId);
+        $claims = self::claims((string) $response['access_token']);
+        if ($this->tokens !== null) {
+            // Fail closed: no record, no token (the exception becomes a 500).
+            $this->tokens->record(
+                (string) ($claims['jti'] ?? ''),
+                (string) ($claims['client_id'] ?? self::key($clientId)),
+                (string) $response['scope'],
+                (int) ($claims['iat'] ?? 0),
+                (int) ($claims['exp'] ?? 0),
+                $ip === '' ? null : $ip
+            );
+        }
         $this->event('token_issued', [
             'client_id' => self::label($clientId),
-            'jti' => self::jti((string) $response['access_token']),
+            'jti' => isset($claims['jti']) ? (string) $claims['jti'] : null,
             'scope' => (string) $response['scope'],
             'ip' => $ip,
         ]);
@@ -131,12 +154,12 @@ final class TokenEndpoint
         return substr((string) preg_replace('/[^\x21-\x7e]/', '?', $clientId), 0, 100);
     }
 
-    /** The jti of a token we just minted (our own payload; never log the token itself). */
-    private static function jti(string $token): ?string
+    /** The claims of a token we just minted (our own payload; never log the token itself). @return array<string,mixed> */
+    private static function claims(string $token): array
     {
         $parts = explode('.', $token);
         $payload = json_decode((string) base64_decode(strtr($parts[1] ?? '', '-_', '+/')), true);
 
-        return is_array($payload) && isset($payload['jti']) ? (string) $payload['jti'] : null;
+        return is_array($payload) ? $payload : [];
     }
 }

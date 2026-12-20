@@ -14,7 +14,7 @@ use AuthSign\Support\SystemClock;
  * {@see ClientRepository} — so one instance backs both the admin panel and the
  * issuer in tests, demos and the pilot (a single process, no database).
  */
-final class ArrayAdminStore implements AdminStore, AdminRoles, ClientRepository
+final class ArrayAdminStore implements AdminStore, AdminRoles, AdminDirectory, ClientRepository
 {
     /** @var array<string,array<string,mixed>> */
     private array $clients = [];
@@ -28,6 +28,8 @@ final class ArrayAdminStore implements AdminStore, AdminRoles, ClientRepository
     private array $admins = [];
     /** @var array<string,string> username => role (absent = admin) */
     private array $roles = [];
+    /** @var array<string,array{created_at:?int,last_login_at:?int}> */
+    private array $adminMeta = [];
 
     private Clock $clock;
     private int $seq = 0;
@@ -262,7 +264,37 @@ final class ArrayAdminStore implements AdminStore, AdminRoles, ClientRepository
 
     public function upsertAdmin(string $username, string $passwordHash, bool $enabled): void
     {
+        if (!isset($this->admins[$username])) {
+            $this->adminMeta[$username] = ['created_at' => $this->clock->now(), 'last_login_at' => null];
+        }
         $this->admins[$username] = new AdminAccount($username, $passwordHash, $enabled);
+    }
+
+    public function listAdmins(): array
+    {
+        $names = array_keys($this->admins);
+        sort($names, SORT_STRING);
+        $out = [];
+        foreach ($names as $username) {
+            $username = (string) $username;
+            $out[] = [
+                'username' => $username,
+                'enabled' => $this->admins[$username]->isEnabled(),
+                'role' => $this->roleOf($username),
+                'created_at' => $this->adminMeta[$username]['created_at'] ?? null,
+                'last_login_at' => $this->adminMeta[$username]['last_login_at'] ?? null,
+            ];
+        }
+
+        return $out;
+    }
+
+    public function recordLogin(string $username, int $at): void
+    {
+        if (isset($this->admins[$username])) {
+            $this->adminMeta[$username]['created_at'] = $this->adminMeta[$username]['created_at'] ?? null;
+            $this->adminMeta[$username]['last_login_at'] = $at;
+        }
     }
 
     public function roleOf(string $username): string
@@ -293,6 +325,8 @@ final class ArrayAdminStore implements AdminStore, AdminRoles, ClientRepository
                 'hash' => $account->passwordHash(),
                 'enabled' => $account->isEnabled(),
                 'role' => $this->roleOf($username),
+                'created_at' => $this->adminMeta[$username]['created_at'] ?? null,
+                'last_login_at' => $this->adminMeta[$username]['last_login_at'] ?? null,
             ];
         }
 
@@ -316,8 +350,13 @@ final class ArrayAdminStore implements AdminStore, AdminRoles, ClientRepository
         $this->seq = (int) ($data['seq'] ?? 0);
         $this->admins = [];
         $this->roles = [];
+        $this->adminMeta = [];
         foreach ($data['admins'] ?? [] as $username => $a) {
             $this->admins[(string) $username] = new AdminAccount((string) $a['username'], (string) $a['hash'], (bool) $a['enabled']);
+            $this->adminMeta[(string) $username] = [
+                'created_at' => isset($a['created_at']) ? (int) $a['created_at'] : null,
+                'last_login_at' => isset($a['last_login_at']) ? (int) $a['last_login_at'] : null,
+            ];
             if (isset($a['role']) && in_array($a['role'], AdminRoles::ALL, true)) {
                 $this->roles[(string) $username] = (string) $a['role'];
             }
