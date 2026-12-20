@@ -43,7 +43,7 @@ use yii\web\Response;
  *       // from the AuthSign dashboard (Scope catalog → Overrides) or
  *       // ./yii scope-catalog/overrides --format=json > overrides.json:
  *       'scopeOverridesFile' => '/etc/authsign/scope-overrides.json',
- *       // 'scopeOverrides' => ['orders/item/remove-item' => 'adt:write'], // inline, wins over the file
+ *       // 'scopeOverrides' => ['orders/item/remove-item' => 'orders:write'], // inline, wins over the file
  *   ],
  */
 class ClientTokenFilter extends ActionFilter

@@ -10,7 +10,7 @@ namespace AuthSign\Scope;
  *
  * The route key is what the guard sees: Yii's `$action->getUniqueId()`, i.e.
  * "module/controller/action" with Yii ids (e.g. "orders/item/remove-item"
- * for the URL rule 'GET orders/removeItem' => 'orders/item/remove-item'),
+ * for the URL rule 'GET Orders/removeItem' => 'orders/item/remove-item'),
  * lowercased. It is NOT the URL path. The dashboard edits this map; it is exported
  * as PHP or JSON for the API's filter config (or read from a JSON file via
  * ClientTokenFilter::$scopeOverridesFile), so the guard and the catalog agree.

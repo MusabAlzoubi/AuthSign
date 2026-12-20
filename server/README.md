@@ -121,7 +121,7 @@ ADMIN_PASSWORD='…' ./yii admin/add alice     # or type the password on stdin; 
 ./yii cleanup/rate-limits           # purge expired file counters (cron, e.g. hourly)
 ./yii cleanup/tokens [--days=30]    # purge issued-token rows expired > AUTH_TOKEN_RETENTION_DAYS ago (cron, daily, one node)
 ./yii scope-catalog/import swagger.json   # scope catalog for the dashboard's scope picker (see below)
-./yii scope-catalog/routes /path/to/HakeemAPIs   # link catalog URLs to guard routes (route overrides)
+./yii scope-catalog/routes /path/to/api   # link catalog URLs to guard routes (route overrides)
 ./yii scope-catalog/overrides --format=json      # route overrides for ClientTokenFilter
 ```
 
@@ -184,15 +184,14 @@ setup, not a production deployment (the `X-AuthSign-Node` header exists for the 
 
 ## Scope catalog and picker
 
-The client form no longer needs scopes typed by hand. An admin imports the Hakeem API's OpenAPI
+The client form no longer needs scopes typed by hand. An admin imports the protected API's OpenAPI
 document once (and again when the API changes); the form then shows every module as a card, like
 Swagger UI, with **Read** / **Write** toggles and its endpoints (method, path, summary, and the scope
 each one needs).
 
 **Import** (replaces the whole catalog; clients' scopes are never changed by an import):
 
-- Dashboard: *Scope catalog → Import* (admin role, CSRF), upload `swagger.json`
-  (e.g. `Swagger/output/swagger.json` from the Swagger project). Limits: `AUTH_SCOPE_CATALOG_MAX_BYTES`
+- Dashboard: *Scope catalog → Import* (admin role, CSRF), upload the API's `swagger.json`. Limits: `AUTH_SCOPE_CATALOG_MAX_BYTES`
   (3 MiB) and PHP's `upload_max_filesize`/`post_max_size` (raise them if your file is bigger than 2 MB),
   JSON depth 64, 100 000 objects/arrays and 200 000 values (checked before decoding, so a hostile file is
   refused well under `memory_limit=128M`), 20 000 paths, 5000 operations, 500 modules. If you raise the
@@ -200,7 +199,7 @@ each one needs).
 - Console: `./yii scope-catalog/import /path/to/swagger.json`, or `./yii scope-catalog/import` with
   `AUTH_SCOPE_CATALOG_URL` set by ops (http/https, `AUTH_SCOPE_CATALOG_TIMEOUT`, no redirects, same size
   limit). The timeout is a total deadline. `./yii scope-catalog/show` lists the modules.
-- **The dashboard never fetches a URL.** (The old auth server fetched an admin-typed URL: SSRF.)
+- **The dashboard never fetches a URL** (no SSRF from the UI).
 
 Each import shows a report (modules, endpoints per version, skipped or odd paths and why, new and
 removed modules, clients whose scopes are outside the new catalog) and is written to the audit log
@@ -211,17 +210,38 @@ never stored or logged.
 **How paths become scopes.** Module = the path segment after `index.php/` (or, without `index.php`,
 the first segment after an optional version prefix such as `v1`, `v1_0_1`, `v2`), lowercased: the same
 module the API's `ClientTokenFilter`/`ScopeMapper` sees. GET/HEAD/OPTIONS need `module:read`, other
-methods `module:write`; `module:write` also grants `module:read`. So `/v1/index.php/ADT/getPendingOrders`
-(GET) needs `adt:read`. Scopes stay `module:read`/`module:write`, not URLs.
+methods `module:write`; `module:write` also grants `module:read`. So `/v1/index.php/Orders/getPendingItems`
+(GET) needs `orders:read`. Scopes are never URLs (see endpoint scopes below for a single endpoint).
 
-**The picker** (client create/edit): search (module, path, summary), version filter, module cards with
-per-method counts and Read/Write toggles (Write also selects Read and shows it as implied), endpoint rows
-highlighted when the selection covers them, a sticky bar with removable scope chips and "covers N
-endpoints in M modules", *Select all read* (shown modules), *Clear*, and an *Advanced: custom scope*
-field for modules not in the catalog (same pattern as the server). Scopes outside the catalog are kept
-and shown as warning chips. Without JavaScript the plain scopes field works as before. **The server
-stays authoritative**: pattern `^[a-z0-9][a-z0-9_-]*:(read|write)$`, lowercased, de-duplicated, at most
-200 per client.
+**Endpoint scopes (one endpoint, not the whole module).** Besides `module:read` / `module:write` a client
+may hold an **endpoint scope**: the guard's route key itself, e.g. `orders/item/remove-item` (Yii
+`module/controller/action`, lowercased, as in route overrides). Grammar: `^[a-z0-9_-]+(/[a-z0-9_-]+)+$`, at
+most 190 characters; it contains `/` and never `:`, so it cannot collide with a module scope. **Guard rule**
+(`Scope::grantsRoute`, used by `ResourceGuard`): a request is allowed if the token grants the scope the route
+requires (verb rule, overrides, write implies read — unchanged) **or** the token holds the endpoint scope equal
+to the request's route key. Exact match only: `orders/item` does not grant `orders/item/view`, an endpoint
+scope never grants other routes of its module, there is no wildcard. It grants that action for **every HTTP
+method** that reaches it (the guard keys on the action, not on the verb). Signature, expiry and revocation are
+checked first, as before (fail closed). At issue time a `scope=` request parameter is clamped by exact
+intersection, as for module scopes. Limits per client: 200 scopes and **4096 characters** for the
+space-joined list, so the token (about 6 KB at that size) fits the usual 8 KB request-header limit.
+Endpoints whose catalog URL has no linked guard route (no route map, or no matching urlManager rule) cannot
+be picked alone (they are greyed out): grant their module scope, or type the route by hand under *Advanced*.
+
+**The picker** (client create/edit) is a permission list, not a Swagger copy: one search box (module, path,
+summary, route key or method; `/` focuses it, Esc clears it; matches highlighted, result count, modules with
+hits open), filter chips *All / Selected only / Read (GET) / Write (non-GET) / Not linked* plus method and
+version selects. Each module row: a tri-state checkbox (none / some / all endpoints granted; ticking it
+grants `module:write`, unticking removes the module's module and endpoint scopes), "x of y endpoints
+granted", per-method counts and the Read/Write toggles (Write also selects Read). Each endpoint row: a
+checkbox for its endpoint scope, method badge, path, one-line summary, the route key and the scope it needs;
+an endpoint already covered by a selected module scope is shown checked and disabled ("Covered by
+module:x"), and selecting a module scope drops endpoint scopes it now covers (announced in the status line).
+The sticky bar groups chips as Modules / Endpoints (method badge + route), shows "covers N endpoints in M
+modules", warns when the selection allows writes, and has *Review selection*, *Select all read* and *Clear*.
+*Advanced: custom scope* accepts either kind (same rule as the server). Scopes outside the catalog are kept
+and shown as warning chips. Without JavaScript the plain scopes field works as before. **The server stays
+authoritative**: either grammar above, lowercased, de-duplicated, at most 200 scopes and 4096 characters.
 
 *Scope catalog* (viewers and admins) browses the catalog read-only; each client page shows *What this
 client can reach*. Catalog text is untrusted input: it is cleaned on import, escaped in every view, and
@@ -232,25 +252,24 @@ JSON) or, with the file store, `AUTH_SCOPE_CATALOG_FILE`. The issuer and the gua
 
 ### Route overrides (GET operations that change data)
 
-Hakeem API has state-changing actions on **GET** (e.g. `GET orders/removeItem`). By the verb rule they
-need only `module:read`, so a read-only client can call them. A **route override** makes the guard
+An API may have actions that change data but are reached with **GET** (invented example: `GET Orders/removeItem`).
+By the verb rule they need only `module:read`, so a read-only client could call them. A **route override** makes the guard
 require another scope (normally `module:write`) for one route.
 
 **Route keys are the guard's route, not the URL.** `ClientTokenFilter` passes `$action->getUniqueId()` to
-`ScopeMapper`, i.e. the Yii route `module/controller/action` with Yii ids, compared lowercased. Hakeem API
+`ScopeMapper`, i.e. the Yii route `module/controller/action` with Yii ids, compared lowercased. A Yii2 API
 maps URLs to routes with urlManager rules in `<version>/modules/<Module>/config/main.php`, e.g.
-`'GET orders/removeItem' => 'orders/item/remove-item'`. So the override key is
-`orders/item/remove-item`, never `orders/removeItem`. The OpenAPI file only has URLs, so the
+`'GET Orders/removeItem' => 'orders/item/remove-item'`. So the override key is
+`orders/item/remove-item`, never `Orders/removeItem`. The OpenAPI file only has URLs, so the
 dashboard needs the rules to link them:
 
 ```bash
 ./yii scope-catalog/routes /path/to/api   # reads the rules as TEXT (never includes the configs)
 ```
 
-On the real API this reads 1052 rules from 64 files and links 786 of 791 catalog endpoints (11 rules
-with `<params>` or invalid targets are skipped). Known differences between URL and route: the URL rule
-can spell the action differently (`ADT/saveMovment` → `adt/movement/save-movement`), the route module
-can differ from the URL module (a URL module can map to a differently named code module; the catalog then
+Rules with `<params>` or invalid targets are skipped (the import says how many). Known differences between URL and route: the URL rule
+can spell the action differently (`Orders/saveShipment` → `orders/shipment/save-shipment`), the route module
+can differ from the URL module (e.g. `GET Customers/deleteCustomerLink` → `integration/customer/delete-customer-link`; the catalog then
 shows the scope the guard really needs, e.g. `integration:read`), the same route serves several
 versions (`v1`, `v1_0_1` … share one key), and one action may answer both GET and POST (an override
 applies to every verb of that route). **Uncertainty:** rules defined outside these files (another
@@ -264,7 +283,7 @@ accepted as suggestions until the rule is found (add them by hand). The authorit
 - *Suggestions*: GET operations whose action name looks like a write (delete, update, insert, save, add,
   remove, change, set, create, cancel, reset, assign, sign, submit, send, edit, undo, mark, discharge …,
   as a word in camelCase/kebab/snake, and not starting with a read verb like get/list/find, so
-  `getSettings` is not flagged). On the real API: 35 suggestions. **Nothing is applied automatically**:
+  `getSettings` is not flagged). **Nothing is applied automatically**:
   accept one or many as *Require write* (the server computes `module:write`), or mark them *Reviewed*
   (the verb rule stays; the warning disappears; not exported).
 - *Overrides*: the list, remove, and *Add an override by hand* (route, scope, reason).
@@ -275,7 +294,7 @@ accepted as suggestions until the rule is found (add them by hand). The authorit
   and a JSON file for the new `ClientTokenFilter::$scopeOverridesFile`. Same output:
   `./yii scope-catalog/overrides --format=php|json`.
 
-**The dashboard does not change the API.** Deploy the map to every Hakeem API version app, e.g.:
+**The dashboard does not change the API.** Deploy the map to every app of the API that runs `ClientTokenFilter`, e.g.:
 
 ```php
 'clientAuth' => [
@@ -287,8 +306,8 @@ accepted as suggestions until the rule is found (add them by hand). The authorit
 
 A missing or invalid overrides file (or an invalid inline entry) is a config error at startup: the guard
 never silently falls back to the verb rule. Clients that already hold `module:read` lose access to an
-overridden route once the API reloads the map: check the report-mode deny log first. Long term, Hakeem
-API should move these actions to POST/DELETE.
+overridden route once the API reloads the map: check the report-mode deny log first. Long term, such actions
+belong on POST/DELETE.
 
 Storage: tables `scope_overrides` and `scope_route_map` (migration `006_scope_overrides.sql`), or the
 catalog file with the file store.
@@ -465,20 +484,19 @@ Codeception 5 يتطلب PHP 8، و Codeception 4 منتهي الدعم ويُظ
 
 ## دليل الصلاحيات ومنتقي الصلاحيات
 
-لم يعد نموذج التطبيق يتطلب كتابة الصلاحيات يدوياً. يستورد المسؤول مستند OpenAPI الخاص بـ Hakeem API مرة واحدة
+لم يعد نموذج التطبيق يتطلب كتابة الصلاحيات يدوياً. يستورد المسؤول مستند OpenAPI الخاص بالـ API المحمي مرة واحدة
 (ومرة أخرى عند تغيّر الـ API)، فيعرض النموذج كل وحدة كبطاقة بأسلوب Swagger UI مع مفتاحي **قراءة** و**كتابة**
 ونقاط الوصول فيها (الطريقة، المسار، الوصف، والصلاحية التي تحتاجها كل نقطة).
 
 **الاستيراد** (يستبدل الدليل كاملاً، ولا يغيّر صلاحيات أي تطبيق):
 
-- من اللوحة: *دليل الصلاحيات ← استيراد* (للمسؤول فقط، مع CSRF)، ارفع `swagger.json`
-  (مثل `Swagger/output/swagger.json` من مشروع Swagger). الحدود: `AUTH_SCOPE_CATALOG_MAX_BYTES` (3 ميجابايت)
+- من اللوحة: *دليل الصلاحيات ← استيراد* (للمسؤول فقط، مع CSRF)، ارفع ملف `swagger.json` الخاص بالـ API. الحدود: `AUTH_SCOPE_CATALOG_MAX_BYTES` (3 ميجابايت)
   و`upload_max_filesize`/`post_max_size` في PHP (ارفعهما إذا تجاوز الملف 2 ميجابايت)، عمق JSON حتى 64،
   و5000 عملية، و500 وحدة.
 - من سطر الأوامر: `./yii scope-catalog/import /path/to/swagger.json`، أو `./yii scope-catalog/import` مع
   `AUTH_SCOPE_CATALOG_URL` يضبطه فريق التشغيل (http/https، مهلة `AUTH_SCOPE_CATALOG_TIMEOUT`، دون تتبع
   التحويلات، وبنفس حد الحجم). الأمر `./yii scope-catalog/show` يعرض الوحدات.
-- **لوحة التحكم لا تجلب أي رابط أبداً** (خادم المصادقة القديم كان يجلب رابطاً يكتبه المسؤول: SSRF).
+- **لوحة التحكم لا تجلب أي رابط أبداً** (لا SSRF من الواجهة).
 
 كل استيراد يعرض تقريراً (الوحدات، نقاط الوصول لكل إصدار، المسارات المتخطّاة أو الغريبة وسببها، الوحدات
 الجديدة والمزالة، والتطبيقات التي لديها صلاحيات خارج الدليل الجديد) ويُسجَّل في سجل التدقيق
@@ -487,16 +505,33 @@ Codeception 5 يتطلب PHP 8، و Codeception 4 منتهي الدعم ويُظ
 **كيف يتحول المسار إلى صلاحية:** الوحدة هي المقطع بعد `index.php/` (أو، دون `index.php`، أول مقطع بعد بادئة
 إصدار اختيارية مثل `v1` و`v1_0_1` و`v2`) بأحرف صغيرة، وهي نفس الوحدة التي يراها `ScopeMapper` في الـ API.
 GET/HEAD/OPTIONS تحتاج `module:read` وبقية الطرق `module:write`، و`module:write` تمنح `module:read` أيضاً.
-مثال: `/v1/index.php/ADT/getPendingOrders` (GET) تحتاج `adt:read`. الصلاحيات تبقى `module:read`/`module:write`
+مثال: `/v1/index.php/Orders/getPendingItems` (GET) تحتاج `orders:read`. الصلاحيات تبقى `module:read`/`module:write`
 وليست روابط.
 
-**المنتقي** (إنشاء/تعديل تطبيق): بحث (الوحدة، المسار، الوصف)، تصفية حسب الإصدار، بطاقات الوحدات مع عدد
-العمليات لكل طريقة ومفتاحي قراءة/كتابة (الكتابة تختار القراءة تلقائياً وتظهرها كمشمولة)، تمييز نقاط الوصول
-التي يغطيها الاختيار، شريط ثابت فيه الصلاحيات المختارة كرقائق قابلة للإزالة و"تغطي N نقطة وصول في M وحدة"،
-*اختيار القراءة للكل* (للوحدات المعروضة)، *مسح الكل*، وحقل *متقدم: صلاحية مخصصة* للوحدات غير الموجودة في الدليل
-(بنفس قاعدة الخادم). الصلاحيات خارج الدليل تبقى وتظهر برقاقة تحذير. دون JavaScript يعمل حقل الصلاحيات النصي
-كما كان. **الخادم هو المرجع**: النمط `^[a-z0-9][a-z0-9_-]*:(read|write)$`، أحرف صغيرة، دون تكرار، و200 صلاحية
-كحد أقصى لكل تطبيق.
+**صلاحيات نقاط الوصول (نقطة واحدة وليس الوحدة كاملة).** إضافة إلى `module:read` / `module:write` يمكن أن يحمل
+التطبيق **صلاحية نقطة وصول**: وهي مفتاح مسار الحارس نفسه، مثل `orders/item/remove-item` (بصيغة Yii
+`module/controller/action` بأحرف صغيرة، كما في تجاوزات المسارات). الصيغة: `^[a-z0-9_-]+(/[a-z0-9_-]+)+$` و190 حرفاً
+كحد أقصى؛ فيها `/` ولا تحتوي `:` أبداً، فلا تتعارض مع صلاحيات الوحدات. **قاعدة الحارس** (`Scope::grantsRoute` في
+`ResourceGuard`): يُسمح بالطلب إذا منح الرمز الصلاحية التي يتطلبها المسار (قاعدة الطريقة والتجاوزات والكتابة تشمل
+القراءة — دون تغيير) **أو** احتوى الرمز صلاحية نقطة الوصول المساوية تماماً لمسار الطلب. مطابقة تامة فقط: `orders/item`
+لا تمنح `orders/item/view`، ولا تمنح صلاحية النقطة أي مسار آخر في وحدتها، ولا يوجد حرف شامل. وتمنح ذلك الإجراء
+**بكل طرق HTTP** التي تصل إليه (الحارس يعتمد على الإجراء لا على الطريقة). التوقيع والانتهاء والإلغاء تُفحص أولاً كما
+كانت (الرفض عند الشك). عند الإصدار يُقلَّص المعامل `scope=` بالتقاطع التام كما في صلاحيات الوحدات. الحدود لكل
+تطبيق: 200 صلاحية و**4096 حرفاً** للقائمة كاملة، حتى يتسع الرمز (نحو 6 كيلوبايت عند هذا الحد) في حد ترويسات
+الطلب المعتاد 8 كيلوبايت. نقاط الوصول التي ليس لرابطها مسار حارس مربوط (لم تُستورد خريطة المسارات أو لا توجد قاعدة
+مطابقة) لا يمكن اختيارها وحدها (تظهر باهتة): امنح صلاحية وحدتها، أو اكتب المسار يدوياً في *متقدم*.
+
+**المنتقي** (إنشاء/تعديل تطبيق) قائمة صلاحيات وليس نسخة من Swagger: مربع بحث واحد (الوحدة، المسار، الوصف، مفتاح
+المسار أو الطريقة؛ `/` ينقل إليه وEsc يمسحه؛ تمييز التطابقات، عدد النتائج، وفتح الوحدات التي فيها نتائج)، وأزرار تصفية
+*الكل / المختار فقط / قراءة (GET) / كتابة (غير GET) / غير مربوط* مع اختيار الطريقة والإصدار. كل وحدة: مربع اختيار
+ثلاثي الحالة (لا شيء / بعض / كل النقاط ممنوحة؛ تحديده يمنح `module:write` وإلغاؤه يزيل صلاحيات الوحدة ونقاطها)،
+و"x من y نقطة وصول ممنوحة"، وعدد العمليات لكل طريقة، ومفتاحا القراءة/الكتابة. كل نقطة وصول: مربع اختيار لصلاحيتها،
+شارة الطريقة، المسار، وصف بسطر واحد، مفتاح المسار والصلاحية المطلوبة؛ النقطة المشمولة بصلاحية وحدة مختارة تظهر محددة
+ومعطّلة ("مشمولة بـ module:x")، واختيار صلاحية وحدة يزيل صلاحيات النقاط التي أصبحت مشمولة (مع إعلان في سطر الحالة).
+الشريط الثابت يجمع الرقائق في الوحدات / نقاط الوصول، ويعرض "تغطي N نقطة وصول في M وحدة"، ويحذّر عند اختيار صلاحيات
+كتابة، وفيه *مراجعة الاختيار* و*اختيار القراءة للكل* و*مسح الكل*. حقل *متقدم: صلاحية مخصصة* يقبل النوعين (بنفس قاعدة
+الخادم). الصلاحيات خارج الدليل تبقى وتظهر برقاقة تحذير. دون JavaScript يعمل حقل الصلاحيات النصي كما كان. **الخادم هو
+المرجع**: إحدى الصيغتين أعلاه، أحرف صغيرة، دون تكرار، و200 صلاحية و4096 حرفاً كحد أقصى.
 
 صفحة *دليل الصلاحيات* (للمُطّلع والمسؤول) للتصفح فقط، وصفحة كل تطبيق تعرض *ما يستطيع هذا التطبيق الوصول
 إليه*. نصوص الدليل مدخلات غير موثوقة: تُنظَّف عند الاستيراد، وتُهرَّب في كل صفحة، ولا تُكتب في
@@ -507,23 +542,23 @@ GET/HEAD/OPTIONS تحتاج `module:read` وبقية الطرق `module:write`،
 
 ### تجاوزات المسارات (عمليات GET التي تغيّر البيانات)
 
-في Hakeem API إجراءات تغيّر البيانات عبر **GET** (مثل `GET orders/removeItem`). حسب قاعدة الطريقة تحتاج
-`module:read` فقط، فيستطيع تطبيق للقراءة فقط استدعاءها. **تجاوز المسار** يجعل الحارس يتطلب صلاحية أخرى (عادة
+قد يحتوي API على إجراءات تغيّر البيانات وتُستدعى عبر **GET** (مثال مُختلَق: `GET Orders/removeItem`). حسب قاعدة الطريقة تحتاج
+`module:read` فقط، فقد يستطيع تطبيق للقراءة فقط استدعاءها. **تجاوز المسار** يجعل الحارس يتطلب صلاحية أخرى (عادة
 `module:write`) لمسار واحد.
 
 **مفتاح التجاوز هو مسار الحارس وليس الرابط.** يمرّر `ClientTokenFilter` القيمة `$action->getUniqueId()` إلى
-`ScopeMapper`، أي مسار Yii بصيغة `module/controller/action` بأحرف صغيرة. يربط Hakeem API الروابط بالمسارات بقواعد
+`ScopeMapper`، أي مسار Yii بصيغة `module/controller/action` بأحرف صغيرة. يربط API مبني على Yii2 الروابط بالمسارات بقواعد
 urlManager في `<version>/modules/<Module>/config/main.php`، مثل
-`'GET orders/removeItem' => 'orders/item/remove-item'`، فالمفتاح هو `orders/item/remove-item`.
+`'GET Orders/removeItem' => 'orders/item/remove-item'`، فالمفتاح هو `orders/item/remove-item`.
 ملف OpenAPI فيه الروابط فقط، لذلك تحتاج اللوحة هذه القواعد:
 
 ```bash
 ./yii scope-catalog/routes /path/to/api   # يقرأ القواعد كنص فقط ولا ينفّذ ملفات الإعداد
 ```
 
-على الـ API الحقيقي: 1052 قاعدة من 64 ملفاً تربط 786 من 791 نقطة وصول. فروق معروفة: قد يختلف اسم الإجراء في
-الرابط عن المسار (`ADT/saveMovment` → `adt/movement/save-movement`)، وقد تختلف وحدة المسار عن وحدة الرابط
-(قد يرتبط موديول الرابط بموديول كود باسم مختلف، فيعرض الدليل الصلاحية التي يتطلبها الحارس فعلاً)، ونفس المسار
+القواعد التي فيها `<params>` أو أهداف غير صالحة تُتخطّى (ويذكر الأمر عددها). فروق معروفة: قد يختلف اسم الإجراء في
+الرابط عن المسار (`Orders/saveShipment` → `orders/shipment/save-shipment`)، وقد تختلف وحدة المسار عن وحدة الرابط
+(مثل `GET Customers/deleteCustomerLink` → `integration/customer/delete-customer-link`، فيعرض الدليل الصلاحية التي يتطلبها الحارس فعلاً)، ونفس المسار
 يخدم عدة إصدارات، وقد يجيب إجراء واحد على GET وPOST معاً (التجاوز يطبَّق على كل الطرق). **حدود اليقين:** القواعد
 المعرّفة خارج هذه الملفات (أو بأنماط `<params>`، أو وحدات داخل وحدات، أو معرّف وحدة مختلف) لا تُرى؛ نقاط الوصول دون
 مسار مربوط لا يمكن قبولها كاقتراح حتى تُعرف قاعدتها (أضفها يدوياً). المرجع النهائي هو الحقل `route` في سجل الرفض
@@ -532,7 +567,7 @@ urlManager في `<version>/modules/<Module>/config/main.php`، مثل
 **في اللوحة: دليل الصلاحيات ← تجاوزات المسارات** (المُطّلع للقراءة فقط؛ التغيير للمسؤول مع CSRF وسجل تدقيق):
 
 - *المقترحات*: عمليات GET يبدو اسمها كتابة (delete وupdate وsave وcancel وsend وsign …) ككلمة مستقلة، ولا تبدأ
-  بفعل قراءة مثل get/list/find (فلا يُعلَّم `getSettings`). على الـ API الحقيقي: 35 اقتراحاً. **لا يُطبَّق شيء
+  بفعل قراءة مثل get/list/find (فلا يُعلَّم `getSettings`). **لا يُطبَّق شيء
   تلقائياً**: اقبل واحداً أو عدة كـ *تتطلب الكتابة* (يحسب الخادم `module:write`)، أو علّمها *مُراجَع* (تبقى قاعدة
   الطريقة ويختفي التحذير ولا تُصدَّر).
 - *التجاوزات*: القائمة والإزالة و*إضافة تجاوز يدوياً*.
@@ -541,9 +576,9 @@ urlManager في `<version>/modules/<Module>/config/main.php`، مثل
 - *تصدير لحارس الـ API* مع زر **نسخ الإعدادات**: مصفوفة PHP لـ `scopeOverrides` وملف JSON للخاصية الجديدة
   `scopeOverridesFile`. نفس الناتج: `./yii scope-catalog/overrides --format=php|json`.
 
-**لوحة التحكم لا تغيّر الـ API.** انشر الخريطة في كل تطبيق إصدار من Hakeem API عبر `scopeOverridesFile`. الملف
+**لوحة التحكم لا تغيّر الـ API.** انشر الخريطة في كل تطبيق من الـ API يشغّل `ClientTokenFilter` عبر `scopeOverridesFile`. الملف
 المفقود أو غير الصالح خطأ إعداد عند التشغيل. التطبيقات التي لديها `module:read` تفقد الوصول للمسار المُتجاوَز بعد
-تحميل الخريطة: راجع سجل الرفض في وضع report أولاً. على المدى البعيد يجب نقل هذه الإجراءات إلى POST/DELETE.
+تحميل الخريطة: راجع سجل الرفض في وضع report أولاً. على المدى البعيد مكان هذه الإجراءات هو POST/DELETE.
 
 التخزين: الجدولان `scope_overrides` و`scope_route_map` (الترحيل `006_scope_overrides.sql`).
 

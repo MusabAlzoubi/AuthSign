@@ -9,8 +9,8 @@ use AuthSign\Scope\ScopeOverrides;
 /**
  * Links the catalog's URL paths to the routes the guard sees.
  *
- * Hakeem API maps URLs to Yii routes with urlManager rules in each version's
- * modules/<M>/config/main.php, e.g. 'GET orders/removeItem' => 'orders/item/remove-item'.
+ * A Yii2 API maps URLs to Yii routes with urlManager rules in each version's
+ * modules/<M>/config/main.php, e.g. 'GET Orders/removeItem' => 'orders/item/remove-item'.
  * The guard (ClientTokenFilter) gets $action->getUniqueId() — the right-hand side —
  * so overrides must be keyed by it, and the OpenAPI document only has the URL.
  *

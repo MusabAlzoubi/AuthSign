@@ -2,14 +2,14 @@
   "openapi": "3.0.0",
   "info": {"title": "AuthSign override fixture (hand-written)", "version": "1"},
   "paths": {
-    "/v1/index.php/ADT/getPendingOrders": {"get": {"summary": "read", "tags": ["ADT"]}},
-    "/v1/index.php/orders/removeItem": {"get": {"summary": "a GET that deletes", "tags": ["ADT"]}},
-    "/v1_0_1/index.php/orders/removeItem": {"get": {"summary": "same action, newer version", "tags": ["ADT"]}},
-    "/v1/index.php/ADT/cancelOrder": {"get": {"summary": "a GET that cancels", "tags": ["ADT"]}},
-    "/v1/index.php/ADT/getSettings": {"get": {"summary": "not a write (getSettings)", "tags": ["ADT"]}},
-    "/v1/index.php/ADT/dischargeTransferFacility": {"get": {"summary": "verb later", "tags": ["ADT"]}},
-    "/v1/index.php/ADT/saveMovment": {"post": {"summary": "a POST", "tags": ["ADT"]}},
-    "/v1/index.php/ADT/removeUnmapped": {"get": {"summary": "no URL rule", "tags": ["ADT"]}},
-    "/v1/index.php/patients/deletePatientLink": {"get": {"summary": "URL module differs from the route module", "tags": ["Patients"]}}
+    "/v1/index.php/Orders/getPendingItems": {"get": {"summary": "read", "tags": ["Orders"]}},
+    "/v1/index.php/Orders/removeItem": {"get": {"summary": "a GET that deletes", "tags": ["Orders"]}},
+    "/v1_0_1/index.php/Orders/removeItem": {"get": {"summary": "same action, newer version", "tags": ["Orders"]}},
+    "/v1/index.php/Orders/closeOrder": {"get": {"summary": "a GET that cancels", "tags": ["Orders"]}},
+    "/v1/index.php/Orders/getSettings": {"get": {"summary": "not a write (getSettings)", "tags": ["Orders"]}},
+    "/v1/index.php/Orders/stockTransferWarehouse": {"get": {"summary": "verb later", "tags": ["Orders"]}},
+    "/v1/index.php/Orders/saveShipment": {"post": {"summary": "a POST", "tags": ["Orders"]}},
+    "/v1/index.php/Orders/removeUnmapped": {"get": {"summary": "no URL rule", "tags": ["Orders"]}},
+    "/v1/index.php/customers/deleteCustomerLink": {"get": {"summary": "URL module differs from the route module", "tags": ["Customers"]}}
   }
 }

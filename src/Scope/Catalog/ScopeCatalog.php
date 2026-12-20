@@ -16,12 +16,20 @@ final class ScopeCatalog
     private array $modules = [];
     private ?string $source;
     private ?int $importedAt;
+    /** @var array<string,true> endpoint scopes (linked guard routes) present in the catalog */
+    private array $routes = [];
 
     /** @param array<int,array<string,mixed>> $modules */
     public function __construct(array $modules, ?string $source = null, ?int $importedAt = null)
     {
         foreach ($modules as $m) {
             $this->modules[(string) $m['module']] = $m;
+            foreach ($m['endpoints'] as $e) {
+                $ep = self::endpointScope($e);
+                if ($ep !== null) {
+                    $this->routes[$ep] = true;
+                }
+            }
         }
         ksort($this->modules, SORT_STRING);
         $this->source = $source;
@@ -102,9 +110,32 @@ final class ScopeCatalog
         return $c;
     }
 
-    /** Is the scope's module in the catalog? */
+    /**
+     * The endpoint scope that grants only this endpoint: its linked guard route, when it
+     * has one that is a valid endpoint scope; null otherwise (no route map yet, or the
+     * rule was not found).
+     *
+     * @param array<string,mixed> $endpoint
+     */
+    public static function endpointScope(array $endpoint): ?string
+    {
+        $route = $endpoint['route'] ?? null;
+
+        return is_string($route) && $route !== '' ? Scope::endpointFor($route) : null;
+    }
+
+    /** Does the scope set reach this endpoint (module scope, or its endpoint scope)? */
+    public static function reaches(Scope $granted, array $endpoint): bool
+    {
+        return $granted->grantsRoute((string) $endpoint['scope'], (string) (self::endpointScope($endpoint) ?? ''));
+    }
+
+    /** Is the scope's module in the catalog (module scope), or its route (endpoint scope)? */
     public function knows(string $scope): bool
     {
+        if (strpos($scope, '/') !== false) {
+            return isset($this->routes[$scope]);
+        }
         $pos = strrpos($scope, ':');
 
         return $pos !== false && isset($this->modules[substr($scope, 0, $pos)]);
@@ -114,7 +145,8 @@ final class ScopeCatalog
      * What a scope set can reach.
      *
      * @return array{endpoints:int, modules:array<string,array<int,array<string,mixed>>>, unknown:string[]}
-     *   modules: module key => covered endpoints; unknown: granted scopes whose module is not in the catalog
+     *   modules: module key => covered endpoints; unknown: granted scopes whose module (or,
+     *   for an endpoint scope, whose route) is not in the catalog
      */
     public function coverage(Scope $granted): array
     {
@@ -122,7 +154,7 @@ final class ScopeCatalog
         $n = 0;
         foreach ($this->modules as $key => $m) {
             foreach ($m['endpoints'] as $e) {
-                if ($granted->grants((string) $e['scope'])) {
+                if (self::reaches($granted, $e)) {
                     $covered[$key][] = $e;
                     $n++;
                 }

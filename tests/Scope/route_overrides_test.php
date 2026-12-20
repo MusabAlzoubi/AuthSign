@@ -36,26 +36,26 @@ function overrideEndpoints(ScopeCatalogService $svc): array
 }
 
 test('write verbs: GET names that look like writes, without false hits like getSettings', function (): void {
-    foreach (['removeItem', 'cancelOrder', 'multipleCancel', 'radiologyOrderStatusChange', 'undoCheckIn', 'markNoShow', 'dischargeTransferFacility', 'SaveNoteImage', 'SendSmsRad', 'SignAnesthesiaReport', 'remove-item', 'save_item'] as $w) {
+    foreach (['removeItem', 'closeOrder', 'multipleCancel', 'shipmentStatusChange', 'undoCheckout', 'markShipped', 'stockTransferWarehouse', 'SaveProfileImage', 'SendSmsReceipt', 'SignDeliveryReport', 'remove-item', 'save_item'] as $w) {
         assertTrue(WriteVerbs::suspect($w), $w);
     }
-    foreach (['getSettings', 'getAddress', 'getCancellationReason', 'getDischargeTypeList', 'IsTiuUserCoSign', 'providerList', 'getPendingOrders', 'menuCheck', ''] as $r) {
+    foreach (['getSettings', 'getAddress', 'getCancellationReason', 'getShippingTypeList', 'IsUserCoSign', 'supplierList', 'getPendingItems', 'menuCheck', ''] as $r) {
         assertFalse(WriteVerbs::suspect($r), $r);
     }
     assertSame(['get', 'sms', 'list'], WriteVerbs::words('getSMSList'));
 });
 
 test('route map: URL rules are read as text (never executed), params and bad routes skipped', function (): void {
-    $r = UrlRuleRouteMap::fromDirectory(__DIR__ . '/fixtures/hakeem-api');
+    $r = UrlRuleRouteMap::fromDirectory(__DIR__ . '/fixtures/sample-api');
     assertSame(3, $r['files'], 'only <vN…>/modules/*/config/main.php');
     assertSame(2, $r['skipped'], '<id> pattern and an invalid route');
     $index = UrlRuleRouteMap::index($r['rows']);
-    assertSame('orders/item/remove-item', UrlRuleRouteMap::resolve($index, 'v1', 'GET', 'orders/removeItem'));
-    assertSame('orders/item/remove-item', UrlRuleRouteMap::resolve($index, 'v1_0_1', 'GET', '/orders/removeItem'));
-    assertSame('adt/movement/save-movement', UrlRuleRouteMap::resolve($index, 'v1', 'POST', 'ADT/saveMovment'), 'URL spelling ≠ action id');
-    assertSame('adt/main/both', UrlRuleRouteMap::resolve($index, 'v1', 'POST', 'ADT/both'), 'GET,POST rules');
-    assertSame(null, UrlRuleRouteMap::resolve($index, 'v1', 'POST', 'orders/removeItem'), 'verb matters');
-    assertSame(null, UrlRuleRouteMap::resolve($index, 'v2', 'GET', 'orders/removeItem'), 'version matters');
+    assertSame('orders/item/remove-item', UrlRuleRouteMap::resolve($index, 'v1', 'GET', 'Orders/removeItem'));
+    assertSame('orders/item/remove-item', UrlRuleRouteMap::resolve($index, 'v1_0_1', 'GET', '/Orders/removeItem'));
+    assertSame('orders/shipment/save-shipment', UrlRuleRouteMap::resolve($index, 'v1', 'POST', 'Orders/saveShipment'), 'URL spelling ≠ action id');
+    assertSame('orders/main/both', UrlRuleRouteMap::resolve($index, 'v1', 'POST', 'Orders/both'), 'GET,POST rules');
+    assertSame(null, UrlRuleRouteMap::resolve($index, 'v1', 'POST', 'Orders/removeItem'), 'verb matters');
+    assertSame(null, UrlRuleRouteMap::resolve($index, 'v2', 'GET', 'Orders/removeItem'), 'version matters');
     foreach ($r['rows'] as $row) {
         assertFalse(strpos(implode(' ', $row), 'fixture-not-a-secret') !== false, 'only rule lines are kept');
     }
@@ -67,50 +67,50 @@ test('route map: URL rules are read as text (never executed), params and bad rou
 test('catalog + overrides: the catalog shows what the guard will require (QA-SP-01, OBS-SP-01)', function (): void {
     [$svc, $admin] = overrideService();
     $e = overrideEndpoints($svc);
-    assertTrue($e['GET /v1/index.php/orders/removeItem']['suspect'], 'suspect even before the route map');
-    assertSame(null, $e['GET /v1/index.php/orders/removeItem']['route']);
-    assertFalse($e['GET /v1/index.php/ADT/getSettings']['suspect']);
-    assertFalse($e['POST /v1/index.php/ADT/saveMovment']['suspect'], 'only GET/HEAD/OPTIONS');
+    assertTrue($e['GET /v1/index.php/Orders/removeItem']['suspect'], 'suspect even before the route map');
+    assertSame(null, $e['GET /v1/index.php/Orders/removeItem']['route']);
+    assertFalse($e['GET /v1/index.php/Orders/getSettings']['suspect']);
+    assertFalse($e['POST /v1/index.php/Orders/saveShipment']['suspect'], 'only GET/HEAD/OPTIONS');
 
-    $map = UrlRuleRouteMap::fromDirectory(__DIR__ . '/fixtures/hakeem-api');
-    $rep = $svc->importRouteMap($map['rows'], 'console:hakeem-api', 'ops');
+    $map = UrlRuleRouteMap::fromDirectory(__DIR__ . '/fixtures/sample-api');
+    $rep = $svc->importRouteMap($map['rows'], 'console:sample-api', 'ops');
     assertSame(['rules' => 10, 'endpoints' => 9, 'linked' => 8], $rep);
     $e = overrideEndpoints($svc);
-    assertSame('integration/patient/delete-patient-link', $e['GET /v1/index.php/patients/deletePatientLink']['route']);
-    assertSame('integration:read', $e['GET /v1/index.php/patients/deletePatientLink']['scope'], 'the guard uses the route module, not the URL module');
+    assertSame('integration/customer/delete-customer-link', $e['GET /v1/index.php/customers/deleteCustomerLink']['route']);
+    assertSame('integration:read', $e['GET /v1/index.php/customers/deleteCustomerLink']['scope'], 'the guard uses the route module, not the URL module');
 
     $sug = $svc->suggestions();
     $routes = array_column($sug, 'route');
-    assertSame([null, 'orders/item/remove-item', 'adt/discharge/discharge-transfer-facility', 'adt/order/cancel-order', 'integration/patient/delete-patient-link'], array_merge(array_filter($routes, 'is_null'), array_values(array_filter($routes))));
+    assertSame([null, 'integration/customer/delete-customer-link', 'orders/item/remove-item', 'orders/order/close-order', 'orders/stock/stock-transfer-warehouse'], array_merge(array_filter($routes, 'is_null'), array_values(array_filter($routes))));
     foreach ($sug as $s) {
         if ($s['route'] === 'orders/item/remove-item') {
-            assertSame(['/v1/index.php/orders/removeItem', '/v1_0_1/index.php/orders/removeItem'], $s['paths'], 'one suggestion per guard route');
-            assertSame('adt:write', $s['suggested']);
+            assertSame(['/v1/index.php/Orders/removeItem', '/v1_0_1/index.php/Orders/removeItem'], $s['paths'], 'one suggestion per guard route');
+            assertSame('orders:write', $s['suggested']);
         }
     }
 
     // Accept: only current suggestions, scope computed by the server; never automatic.
-    assertSame(1, $svc->acceptSuggestions(['orders/item/remove-item', 'adt/main/get-settings', 'bad route!'], true, 'alice'));
-    assertSame(1, $svc->acceptSuggestions(['adt/discharge/discharge-transfer-facility'], false, 'alice'));
+    assertSame(1, $svc->acceptSuggestions(['orders/item/remove-item', 'orders/main/get-settings', 'bad route!'], true, 'alice'));
+    assertSame(1, $svc->acceptSuggestions(['orders/stock/stock-transfer-warehouse'], false, 'alice'));
     $e = overrideEndpoints($svc);
-    foreach (['GET /v1/index.php/orders/removeItem', 'GET /v1_0_1/index.php/orders/removeItem'] as $k) {
-        assertSame('adt:write', $e[$k]['scope']);
-        assertSame('adt:write', $e[$k]['override']);
+    foreach (['GET /v1/index.php/Orders/removeItem', 'GET /v1_0_1/index.php/Orders/removeItem'] as $k) {
+        assertSame('orders:write', $e[$k]['scope']);
+        assertSame('orders:write', $e[$k]['override']);
         assertFalse($e[$k]['suspect']);
     }
-    assertTrue($e['GET /v1/index.php/ADT/dischargeTransferFacility']['reviewed']);
-    assertSame('adt:read', $e['GET /v1/index.php/ADT/dischargeTransferFacility']['scope'], 'reviewed keeps the verb rule');
-    assertSame(['orders/item/remove-item' => 'adt:write'], $svc->exportOverrides(), 'reviewed rows are not exported');
+    assertTrue($e['GET /v1/index.php/Orders/stockTransferWarehouse']['reviewed']);
+    assertSame('orders:read', $e['GET /v1/index.php/Orders/stockTransferWarehouse']['scope'], 'reviewed keeps the verb rule');
+    assertSame(['orders/item/remove-item' => 'orders:write'], $svc->exportOverrides(), 'reviewed rows are not exported');
 
-    $cov = $svc->catalog()->coverage(Scope::fromArray(['adt:read']));
-    assertSame(5, $cov['endpoints'], 'adt:read no longer covers the two removeItem GETs');
+    $cov = $svc->catalog()->coverage(Scope::fromArray(['orders:read']));
+    assertSame(5, $cov['endpoints'], 'orders:read no longer covers the two removeItem GETs');
 
     $svc->setOverride('/Claim/Order/Cancel-Order/', 'CLAIM:WRITE', "<b>manual</b>\u{202E}", 'bob');
     $o = $svc->overrides()['claim/order/cancel-order'];
     assertSame('claim:write', $o['scope']);
     assertSame('<b>manual</b>', $o['reason'], 'cleaned text (escaped by the views)');
     assertThrows(\InvalidArgumentException::class, static function () use ($svc): void {
-        $svc->setOverride('adt/x', 'adt:admin', '', 'bob');
+        $svc->setOverride('orders/x', 'orders:admin', '', 'bob');
     });
     $svc->removeOverride('claim/order/cancel-order', 'bob');
     assertThrows(\InvalidArgumentException::class, static function () use ($svc): void {
@@ -137,4 +137,27 @@ test('catalog stores keep the route map and overrides (array, file); a catalog i
     assertSame(['a/x/c'], array_keys((new FileScopeCatalogStore($dir . '/c.json'))->overrides()));
     @unlink($dir . '/c.json');
     @rmdir($dir);
+});
+
+test('catalog: endpoint scopes cover exactly the endpoints of their linked route (all versions)', function (): void {
+    [$svc] = overrideService();
+    $map = UrlRuleRouteMap::fromDirectory(__DIR__ . '/fixtures/sample-api');
+    $svc->importRouteMap($map['rows'], 'console:sample-api', 'ops');
+    $catalog = $svc->catalog();
+    $e = overrideEndpoints($svc);
+    assertSame('orders/item/remove-item', \AuthSign\Scope\Catalog\ScopeCatalog::endpointScope($e['GET /v1/index.php/Orders/removeItem']));
+    assertSame(null, \AuthSign\Scope\Catalog\ScopeCatalog::endpointScope($e['GET /v1/index.php/Orders/removeUnmapped']), 'no URL rule, no endpoint scope');
+
+    $cov = $catalog->coverage(Scope::fromArray(['orders/item/remove-item', 'ghost/x/y']));
+    assertSame(2, $cov['endpoints'], 'v1 + v1_0_1 share the route');
+    assertSame(['orders'], array_keys($cov['modules']));
+    assertSame(['ghost/x/y'], $cov['unknown'], 'a valid endpoint scope whose route is not in the catalog');
+    assertTrue($catalog->knows('orders/item/remove-item'));
+    assertFalse($catalog->knows('orders/item'));
+
+    // With an override the GET needs orders:write; orders:read + the endpoint scope still reaches it.
+    $svc->setOverride('orders/item/remove-item', 'orders:write', 'test', 'alice');
+    $cov = $svc->catalog()->coverage(Scope::fromArray(['orders:read', 'orders/item/remove-item']));
+    $read = $svc->catalog()->coverage(Scope::fromArray(['orders:read']));
+    assertSame($read['endpoints'] + 2, $cov['endpoints']);
 });

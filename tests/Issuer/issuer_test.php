@@ -141,3 +141,14 @@ test('generated secrets are unique and verify against their own hash', function 
     assertTrue(Secret::verify($a, [Secret::hash($a)]));
     assertFalse(Secret::verify($a, [Secret::hash($b)]));
 });
+
+test('endpoint scopes are issued as they are and clamped by exact intersection', function (): void {
+    [$issuer] = issuer_setup(['orders:read', 'orders/item/remove-item']);
+    $all = $issuer->issueToken('my-hakeem-web', I_SECRET, ['grant_type' => 'client_credentials']);
+    assertSame('orders:read orders/item/remove-item', $all['scope']);
+    $one = $issuer->issueToken('my-hakeem-web', I_SECRET, ['grant_type' => 'client_credentials', 'scope' => 'orders/item/remove-item orders/item/view']);
+    assertSame('orders/item/remove-item', $one['scope'], 'not granted: another route of the module');
+    assertThrows(OAuthException::class, static function () use ($issuer): void {
+        $issuer->issueToken('my-hakeem-web', I_SECRET, ['grant_type' => 'client_credentials', 'scope' => 'orders/item']);
+    }, 'no prefix match at issue time');
+});

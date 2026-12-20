@@ -137,6 +137,20 @@ final class OauthEndpointsTest extends TestCase
         $this->assertArrayHasKey('app-off', $rev->json()['revocations'], 'disabling revokes');
     }
 
+    public function testEndpointScopeIsIssuedAndIntrospected(): void
+    {
+        $secret = TestEnv::seedClient('app-endpoint', ['orders/item/remove-item', 'stock:read']);
+        $r = self::$http->post('/oauth/token', ['grant_type' => 'client_credentials', 'scope' => 'orders/item/remove-item orders/item'], self::basic('app-endpoint', $secret));
+        $this->assertSame(200, $r->status, $r->body);
+        $this->assertSame('orders/item/remove-item', $r->json()['scope'], 'exact intersection, no prefix');
+        $jwks = Jwks::fromJson(self::$http->get('/.well-known/jwks.json')->body);
+        $claims = (new TokenVerifier($jwks, 'https://auth.test.invalid', 'hakeem-api'))->verify($r->json()['access_token']);
+        $this->assertTrue($claims->scope()->grantsRoute('orders:write', 'orders/item/remove-item'));
+        $this->assertFalse($claims->scope()->grantsRoute('orders:read', 'orders/item/view'));
+        $i = self::$http->post('/oauth/introspect', ['token' => $r->json()['access_token']], self::basic('app-endpoint', $secret));
+        $this->assertSame('orders/item/remove-item', $i->json()['scope']);
+    }
+
     public function testIntrospection(): void
     {
         $token = self::$http->post('/oauth/token', ['grant_type' => 'client_credentials'], self::basic('app-one', self::$secret))->json()['access_token'];

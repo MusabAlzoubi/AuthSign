@@ -7,7 +7,7 @@ namespace AuthSign\Scope\Catalog;
 use AuthSign\Scope\ScopeMapper;
 
 /**
- * Turns an OpenAPI 3.x (or Swagger 2.0) document — e.g. the Hakeem API swagger.json —
+ * Turns an OpenAPI 3.x (or Swagger 2.0) document — e.g. the protected API's swagger.json —
  * into a scope catalog: one entry per module with its endpoints and the scope each
  * one needs.
  *

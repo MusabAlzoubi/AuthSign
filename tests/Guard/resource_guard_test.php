@@ -155,3 +155,38 @@ test('after key rotation the guard refetches JWKS and accepts the new key', func
     $r = $guard->check('pharmacy/get-list', 'GET', 'Bearer ' . $jwt);
     assertTrue($r->allowed(), 'guard refreshed JWKS on unknown kid and accepted the token');
 });
+
+test('an endpoint scope allows exactly its route, for any verb; other routes of the module are 403', function (): void {
+    [$guard, $builder] = guard_setup();
+    $jwt = 'Bearer ' . $builder->issue(G_ISS, G_AUD, 'c', 'orders/item/remove-item', 600);
+    assertTrue($guard->check('orders/item/remove-item', 'GET', $jwt)->allowed());
+    assertTrue($guard->check('orders/item/remove-item', 'POST', $jwt)->allowed(), 'any verb of that action');
+    assertSame(403, $guard->check('orders/item/view', 'GET', $jwt)->status());
+    assertSame(403, $guard->check('orders/item/remove-item-all', 'POST', $jwt)->status());
+    assertSame(403, $guard->check('orders', 'GET', $jwt)->status());
+});
+
+test('an endpoint scope works on an overridden route; signature and revocation checks still come first', function (): void {
+    $key = KeyPair::generate('key-1');
+    $clock = new FixedClock(1_800_000_000);
+    $http = new RouteHttp();
+    $http->routes['jwks'] = (new Jwks([$key]))->toJson();
+    $http->routes['revocations'] = json_encode(['revocations' => ['revoked-client' => 1_900_000_000]]);
+    $cache = new ArrayCache($clock);
+    $guard = new ResourceGuard(
+        new JwksProvider($http, $cache, 'https://auth/jwks.json', 600, 86400, 60, 3, $clock),
+        new RevocationList($http, $cache, 'https://auth/revocations', 60, 3, $clock),
+        new ScopeMapper(['orders/item/remove-item' => 'orders:write']),
+        G_ISS,
+        G_AUD,
+        [],
+        30,
+        $clock
+    );
+    $b = new TokenBuilder($key, $clock);
+    assertSame(403, $guard->check('orders/item/remove-item', 'GET', 'Bearer ' . $b->issue(G_ISS, G_AUD, 'c', 'orders:read', 600))->status());
+    assertTrue($guard->check('orders/item/remove-item', 'GET', 'Bearer ' . $b->issue(G_ISS, G_AUD, 'c', 'orders:read orders/item/remove-item', 600))->allowed());
+    assertSame(401, $guard->check('orders/item/remove-item', 'GET', 'Bearer ' . $b->issue(G_ISS, G_AUD, 'revoked-client', 'orders/item/remove-item', 600))->status());
+    $other = new TokenBuilder(KeyPair::generate('key-1'), $clock);
+    assertSame(401, $guard->check('orders/item/remove-item', 'GET', 'Bearer ' . $other->issue(G_ISS, G_AUD, 'c', 'orders/item/remove-item', 600))->status(), 'a forged signature');
+});

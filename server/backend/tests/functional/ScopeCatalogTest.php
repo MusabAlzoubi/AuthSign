@@ -123,7 +123,7 @@ final class ScopeCatalogTest extends DashboardTestCase
 
     public function testImportShowsAReportAndIsAudited(): void
     {
-        TestEnv::seedClient('outside-app', ['adt:read', 'ghost:write']);
+        TestEnv::seedClient('outside-app', ['orders:read', 'ghost:write']);
         $admin = $this->as('root', self::ADMIN_PW);
         $r = $this->import($admin, self::fixture(), '../../evil name<b>.json');
         $this->assertSeeOther($r, '/scopes/import');
@@ -131,7 +131,7 @@ final class ScopeCatalogTest extends DashboardTestCase
         $this->assertStringContainsString('Scope catalog imported: 7 modules, 13 endpoints.', self::flashText($page));
         $this->assertStringContainsString('Import report', $page->body);
         $this->assertStringContainsString('upload:evil_name_b_.json', $page->body, 'the file name is reduced to safe characters');
-        $this->assertStringContainsString('duplicate of GET /v1/index.php/ADT/getPendingOrders', $page->body);
+        $this->assertStringContainsString('duplicate of GET /v1/index.php/Orders/getPendingItems', $page->body);
         $this->assertStringContainsString('/v1/index.php/Base/&lt;script&gt;', $page->body, 'skipped paths are escaped');
         $this->assertStringContainsString('outside-app', $page->body, 'clients with scopes outside the catalog are listed');
         $this->assertStringContainsString('ghost:write', $page->body);
@@ -161,15 +161,19 @@ final class ScopeCatalogTest extends DashboardTestCase
             );
         }
         $page = $admin->get('/scopes');
-        $this->assertStringContainsString('&lt;img src=x onerror=alert(1)&gt; Add a leave', $page->body);
+        $this->assertStringContainsString('&lt;img src=x onerror=alert(1)&gt; Add a booking', $page->body);
         $this->assertStringContainsString('&lt;script&gt;alert(&#039;tag&#039;)&lt;/script&gt;', $page->body);
-        $this->assertStringContainsString('data-scope="sickleave:write"', $page->body);
+        $this->assertStringContainsString('data-scope="booking:write"', $page->body);
         $this->assertStringContainsString('<script src="/js/scope-picker.js" defer></script>', $page->body);
         $this->assertStringNotContainsString("\u{202E}", $page->body, 'bidi overrides removed');
         $js = (string) file_get_contents(TestEnv::root() . '/backend/web/js/scope-picker.js');
         $this->assertDoesNotMatchRegularExpression('/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(/', $js, 'the picker never parses HTML');
         $this->assertDoesNotMatchRegularExpression('/(sel|known)\s*=\s*\{\}/', $js, 'lookup maps have no prototype (QA-SP-05)');
-        $this->assertSame(3, substr_count($js, 'Object.create(null)'));
+        $this->assertSame(1, substr_count($js, 'Object.create(null)'), 'one prototype-free map factory, dict()');
+        $this->assertDoesNotMatchRegularExpression('/=\s*\{\s*\}/', $js, 'no plain-object maps');
+        foreach (['sel', 'known', 'epRows', 'mods'] as $map) {
+            $this->assertStringContainsString('this.' . $map . ' = dict();', $js, $map);
+        }
     }
 
     public function testViewerBrowsesReadOnly(): void
@@ -179,7 +183,7 @@ final class ScopeCatalogTest extends DashboardTestCase
         $viewer = $this->as('ro', self::VIEWER_PW);
         $page = $viewer->get('/scopes');
         $this->assertSame(200, $page->status);
-        $this->assertStringContainsString('/<wbr>v1/<wbr>index.php/<wbr>ADT/<wbr>getPendingOrders', $page->body);
+        $this->assertStringContainsString('/<wbr>v1/<wbr>index.php/<wbr>Orders/<wbr>getPendingItems', $page->body);
         $this->assertStringNotContainsString('type="checkbox"', $page->body, 'no toggles on the catalog page');
         $client = $viewer->get('/clients/outside-app');
         $this->assertSame(200, $client->status);
@@ -200,25 +204,25 @@ final class ScopeCatalogTest extends DashboardTestCase
         // What the picker writes into the textarea: catalog scopes, write+read, a custom scope.
         $r = $this->submit($admin, $form, '/clients', [
             'id' => 'picked-app', 'name' => 'Picked', 'owner' => '', 'token_ttl' => '600',
-            'scopes' => "adt:read adt:write lab:read legacy:read\nLAB:READ",
+            'scopes' => "orders:read orders:write stock:read legacy:read\nSTOCK:READ",
         ]);
         $this->assertSame(303, $r->status, $r->body);
         $scopes = (string) TestEnv::pdo()->query("SELECT allowed_scopes FROM clients WHERE id = 'picked-app'")->fetchColumn();
-        $this->assertSame('adt:read adt:write lab:read legacy:read', $scopes, 'normalised, de-duplicated, out-of-catalog kept');
+        $this->assertSame('legacy:read orders:read orders:write stock:read', $scopes, 'normalised, de-duplicated, out-of-catalog kept');
 
         $page = $admin->get('/clients/picked-app');
         $this->assertStringContainsString('covered by the saved scopes (4 endpoints in 2 modules)', $page->body);
         $this->assertStringContainsString('Scopes not in the catalog (kept as they are):', $page->body);
         $this->assertMatchesRegularExpression('#<code class="chip warn">legacy:read</code>#', $page->body);
-        $this->assertMatchesRegularExpression('#<input type="checkbox" data-scope="adt:read" checked disabled>#', $page->body, 'read shown as implied by write');
-        $this->assertMatchesRegularExpression('#<input type="checkbox" data-scope="adt:write" checked>#', $page->body);
-        $this->assertMatchesRegularExpression('#<li class="op m-get on" dir="ltr" data-scope="lab:read"#', $page->body);
-        $this->assertMatchesRegularExpression('#<li class="op m-delete" dir="ltr" data-scope="lab:write"#', $page->body, 'not covered');
+        $this->assertMatchesRegularExpression('#<input type="checkbox" data-scope="orders:read" checked disabled>#', $page->body, 'read shown as implied by write');
+        $this->assertMatchesRegularExpression('#<input type="checkbox" data-scope="orders:write" checked>#', $page->body);
+        $this->assertMatchesRegularExpression('#<li class="op m-get on nolink" dir="ltr" data-scope="stock:read"#', $page->body);
+        $this->assertMatchesRegularExpression('#<li class="op m-delete nolink" dir="ltr" data-scope="stock:write"#', $page->body, 'not covered');
 
         // The server stays authoritative.
         foreach ([
-            'adt:read bad' => "Invalid scope 'bad'.",
-            'adt:admin' => "Invalid scope 'adt:admin'.",
+            'orders:read bad' => "Invalid scope 'bad'.",
+            'orders:admin' => "Invalid scope 'orders:admin'.",
             '<script>:read' => "Invalid scope '<script>:read'.",
             implode(' ', array_map(static function (int $i): string { return "m{$i}:read"; }, range(1, 201))) => 'Too many scopes (201); the limit is 200.',
             '' => 'At least one scope',
@@ -230,6 +234,6 @@ final class ScopeCatalogTest extends DashboardTestCase
             $this->assertStringContainsString($message, self::flashText($after), (string) $value);
             $this->assertStringNotContainsString('<script>:read', $after->body);
         }
-        $this->assertSame('adt:read adt:write lab:read legacy:read', (string) TestEnv::pdo()->query("SELECT allowed_scopes FROM clients WHERE id = 'picked-app'")->fetchColumn(), 'unchanged');
+        $this->assertSame('legacy:read orders:read orders:write stock:read', (string) TestEnv::pdo()->query("SELECT allowed_scopes FROM clients WHERE id = 'picked-app'")->fetchColumn(), 'unchanged');
     }
 }

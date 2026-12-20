@@ -2,45 +2,45 @@
   "openapi": "3.0.0",
   "info": {"title": "AuthSign test fixture (hand-written, not a real API)", "version": "1.0.0"},
   "tags": [
-    {"name": "ADT", "description": "Admission, discharge, transfer"},
-    {"name": "SickLeave", "description": "<script>alert('tag')</script>"}
+    {"name": "Orders", "description": "Orders, carts and shipments"},
+    {"name": "Booking", "description": "<script>alert('tag')</script>"}
   ],
   "paths": {
-    "/v1/index.php/ADT/getPendingOrders": {
-      "module_name": "ADT",
-      "get": {"summary": "Pending admission orders", "tags": ["ADT"], "responses": {"200": {"description": "ok"}}}
+    "/v1/index.php/Orders/getPendingItems": {
+      "module_name": "Orders",
+      "get": {"summary": "Pending items", "tags": ["Orders"], "responses": {"200": {"description": "ok"}}}
     },
-    "/v1/index.php/orders/removeItem": {
-      "post": {"summary": "Delete an admission", "tags": ["ADT"], "deprecated": true}
+    "/v1/index.php/Orders/removeItem": {
+      "post": {"summary": "Remove an item", "tags": ["Orders"], "deprecated": true}
     },
-    "/v1/index.php/adt/getPendingOrders": {
-      "get": {"summary": "Same route, other case (alias)", "tags": ["ADT"]}
+    "/v1/index.php/orders/getPendingItems": {
+      "get": {"summary": "Same route, other case (alias)", "tags": ["Orders"]}
     },
-    "/v1_0_1/index.php/ADT/getPendingOrders": {
-      "get": {"summary": "Pending admission orders (v1.0.1)", "tags": ["ADT"]}
+    "/v1_0_1/index.php/Orders/getPendingItems": {
+      "get": {"summary": "Pending items (v1.0.1)", "tags": ["Orders"]}
     },
-    "/v2/index.php/SickLeave/addLeave": {
+    "/v2/index.php/Booking/addBooking": {
       "post": {
-        "summary": "<img src=x onerror=alert(1)> Add a leave",
+        "summary": "<img src=x onerror=alert(1)> Add a booking",
         "description": "\"><script>document.body.innerHTML='pwned'</script> Lorem ipsum dolor sit amet, consectetur adipiscing elit. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Lorem ipsum dolor sit amet, consectetur adipiscing elit. END",
-        "tags": ["SickLeave", "<b>bold</b>"]
+        "tags": ["Booking", "<b>bold</b>"]
       },
-      "put": {"summary": "Replace a leave", "tags": ["SickLeave"]}
+      "put": {"summary": "Replace a booking", "tags": ["Booking"]}
     },
-    "/v1/index.php/Registry": {
-      "get": {"summary": "Facility register (no action segment)", "tags": ["Integration"]}
+    "/v1/index.php/StoreRegister": {
+      "get": {"summary": "Store register (no action segment)", "tags": ["Integration"]}
     },
-    "/v1/index.php/Lab/getResults": {
-      "get": {"summary": "Lab\u0000 results \u202Egnp.exe\u202C   with   spaces"}
+    "/v1/index.php/Stock/getLevels": {
+      "get": {"summary": "Stock\u0000 levels \u202Egnp.exe\u202C   with   spaces"}
     },
-    "/v1/index.php/Lab/removeResult": {"delete": {"summary": "Remove a result", "tags": ["LAB"]}},
-    "/v1/index.php/Lab/patchResult": {"patch": {"summary": "Patch a result", "tags": ["LAB"]}},
+    "/v1/index.php/Stock/removeLevel": {"delete": {"summary": "Remove a level", "tags": ["STOCK"]}},
+    "/v1/index.php/Stock/patchLevel": {"patch": {"summary": "Patch a level", "tags": ["STOCK"]}},
     "/v1/index.php/Login/auth": {
       "head": {"summary": "Probe", "tags": ["Login"]},
       "options": {"summary": "CORS", "tags": ["Login"]}
     },
-    "/Pharmacy/list": {"get": {"summary": "No version, no index.php", "tags": ["Pharmacy"]}},
-    "/v3/Patient/get": {"get": {"summary": "Version but no index.php", "tags": ["Patient"]}},
+    "/Shop/list": {"get": {"summary": "No version, no index.php", "tags": ["Shop"]}},
+    "/v3/Customer/get": {"get": {"summary": "Version but no index.php", "tags": ["Customer"]}},
     "/v1/index.php/{module}/x": {"get": {"summary": "templated module"}},
     "/v1/index.php/Base/../etc": {"get": {"summary": "dot segment"}},
     "relative/path": {"get": {"summary": "not absolute"}},

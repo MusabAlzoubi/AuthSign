@@ -24,6 +24,7 @@ use AuthSign\Support\SystemClock;
  *   4. not revoked (client kill switch or this token's jti)?
  *                               -> else 401 invalid_token (503 if revocation status is unknown)
  *   5. scope covers the route?  -> else 403 insufficient_scope
+ *        (module scope for the route, or the endpoint scope equal to the route key)
  *
  * Deny by default: any verification error is a rejection, never a pass-through.
  */
@@ -102,7 +103,7 @@ final class ResourceGuard
         }
 
         $required = $this->scopeMapper->required($route, $method);
-        if (!$claims->scope()->grants($required)) {
+        if (!$claims->scope()->grantsRoute($required, $route)) {
             return GuardResult::deny(403, 'insufficient_scope', 'The client is not allowed to access this endpoint.');
         }
 

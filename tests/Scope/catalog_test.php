@@ -32,36 +32,36 @@ function catalogModules(array $modules): array
 test('catalog parser: modules follow the ScopeMapper rule and endpoints carry the required scope', function (): void {
     $r = (new OpenApiCatalogParser())->parseJson(catalogFixture());
     $m = catalogModules($r->modules());
-    assertSame(['adt', 'facilityregister', 'lab', 'login', 'patient', 'pharmacy', 'sickleave'], array_keys($m));
-    assertSame('ADT', $m['adt']['name']);
-    assertSame('Admission, discharge, transfer', $m['adt']['description']);
-    assertSame('SickLeave', $m['sickleave']['name'], 'a tag equal to the module wins');
-    assertSame('LAB', $m['lab']['name'], 'a tag equal to the module in another case');
-    assertSame('Registry', $m['facilityregister']['name'], 'no matching tag: the path spelling');
+    assertSame(['booking', 'customer', 'login', 'orders', 'shop', 'stock', 'storeregister'], array_keys($m));
+    assertSame('Orders', $m['orders']['name']);
+    assertSame('Orders, carts and shipments', $m['orders']['description']);
+    assertSame('Booking', $m['booking']['name'], 'a tag equal to the module wins');
+    assertSame('STOCK', $m['stock']['name'], 'a tag equal to the module in another case');
+    assertSame('StoreRegister', $m['storeregister']['name'], 'no matching tag: the path spelling');
 
-    $adt = $m['adt']['endpoints'];
-    assertSame(3, count($adt), 'v1 + v1_0_1 kept, the case alias skipped');
+    $orders = $m['orders']['endpoints'];
+    assertSame(3, count($orders), 'v1 + v1_0_1 kept, the case alias skipped');
     $byPath = [];
-    foreach ($adt as $e) {
+    foreach ($orders as $e) {
         $byPath[$e['method'] . ' ' . $e['path']] = $e;
     }
-    assertSame('adt:read', $byPath['GET /v1/index.php/ADT/getPendingOrders']['scope']);
-    assertSame('adt:write', $byPath['POST /v1/index.php/orders/removeItem']['scope']);
-    assertTrue($byPath['POST /v1/index.php/orders/removeItem']['deprecated']);
-    assertSame('v1_0_1', $byPath['GET /v1_0_1/index.php/ADT/getPendingOrders']['version']);
+    assertSame('orders:read', $byPath['GET /v1/index.php/Orders/getPendingItems']['scope']);
+    assertSame('orders:write', $byPath['POST /v1/index.php/Orders/removeItem']['scope']);
+    assertTrue($byPath['POST /v1/index.php/Orders/removeItem']['deprecated']);
+    assertSame('v1_0_1', $byPath['GET /v1_0_1/index.php/Orders/getPendingItems']['version']);
 
-    $lab = [];
-    foreach ($m['lab']['endpoints'] as $e) {
-        $lab[$e['method']] = $e['scope'];
+    $stock = [];
+    foreach ($m['stock']['endpoints'] as $e) {
+        $stock[$e['method']] = $e['scope'];
     }
-    ksort($lab);
-    assertSame(['DELETE' => 'lab:write', 'GET' => 'lab:read', 'PATCH' => 'lab:write'], $lab);
+    ksort($stock);
+    assertSame(['DELETE' => 'stock:write', 'GET' => 'stock:read', 'PATCH' => 'stock:write'], $stock);
     foreach ($m['login']['endpoints'] as $e) {
         assertSame('login:read', $e['scope'], 'HEAD/OPTIONS are read');
     }
-    assertSame('/Pharmacy/list', $m['pharmacy']['endpoints'][0]['path']);
-    assertSame('', $m['pharmacy']['endpoints'][0]['version']);
-    assertSame('v3', $m['patient']['endpoints'][0]['version']);
+    assertSame('/Shop/list', $m['shop']['endpoints'][0]['path']);
+    assertSame('', $m['shop']['endpoints'][0]['version']);
+    assertSame('v3', $m['customer']['endpoints'][0]['version']);
     assertSame(13, $r->endpointCount());
     assertSame(['' => 1, 'v1' => 8, 'v1_0_1' => 1, 'v2' => 2, 'v3' => 1], $r->versions());
 });
@@ -72,7 +72,7 @@ test('catalog parser: odd paths are skipped or flagged, never imported silently'
     foreach ($r->skipped() as $s) {
         $reasons[$s['path']] = $s['reason'];
     }
-    assertSame('duplicate of GET /v1/index.php/ADT/getPendingOrders', $reasons['/v1/index.php/adt/getPendingOrders']);
+    assertSame('duplicate of GET /v1/index.php/Orders/getPendingItems', $reasons['/v1/index.php/orders/getPendingItems']);
     assertSame('module segment is not a valid scope module', $reasons['/v1/index.php/{module}/x']);
     assertSame('path has a dot segment', $reasons['/v1/index.php/Base/../etc']);
     assertSame('path does not start with "/"', $reasons['relative/path']);
@@ -85,20 +85,20 @@ test('catalog parser: odd paths are skipped or flagged, never imported silently'
     foreach ($r->warnings() as $w) {
         $warn[] = $w['path'] . ' ' . $w['reason'];
     }
-    assertTrue(in_array('/v1/index.php/Registry no action after the module', $warn, true));
-    assertTrue(in_array('/v1/index.php/Lab/getResults no tags', $warn, true));
+    assertTrue(in_array('/v1/index.php/StoreRegister no action after the module', $warn, true));
+    assertTrue(in_array('/v1/index.php/Stock/getLevels no tags', $warn, true));
 });
 
 test('catalog parser: untrusted text is kept as short plain text (no control or bidi characters)', function (): void {
     $m = catalogModules((new OpenApiCatalogParser())->parseJson(catalogFixture())->modules());
-    $sick = $m['sickleave']['endpoints'][0];
-    assertSame('<img src=x onerror=alert(1)> Add a leave', $sick['summary'], 'stored as text; the views escape it');
+    $sick = $m['booking']['endpoints'][0];
+    assertSame('<img src=x onerror=alert(1)> Add a booking', $sick['summary'], 'stored as text; the views escape it');
     assertTrue(mb_strlen($sick['description']) <= 500);
     assertSame('…', mb_substr($sick['description'], -1), 'a long description is cut');
-    assertSame("<script>alert('tag')</script>", $m['sickleave']['description']);
-    foreach ($m['lab']['endpoints'] as $e) {
+    assertSame("<script>alert('tag')</script>", $m['booking']['description']);
+    foreach ($m['stock']['endpoints'] as $e) {
         if ($e['method'] === 'GET') {
-            assertSame('Lab results gnp.exe with spaces', $e['summary']);
+            assertSame('Stock levels gnp.exe with spaces', $e['summary']);
         }
     }
     $huge = str_repeat('<b>x</b>', 50000);
@@ -144,25 +144,25 @@ test('catalog parser: refuses what is not a usable OpenAPI document', function (
 });
 
 test('catalog parser: per-route ScopeMapper overrides are honoured', function (): void {
-    $p = new OpenApiCatalogParser(new ScopeMapper(['adt/getpendingorders' => 'adt:write']));
+    $p = new OpenApiCatalogParser(new ScopeMapper(['orders/getpendingitems' => 'orders:write']));
     $m = catalogModules($p->parseJson(catalogFixture())->modules());
-    foreach ($m['adt']['endpoints'] as $e) {
-        if ($e['path'] === '/v1/index.php/ADT/getPendingOrders') {
-            assertSame('adt:write', $e['scope']);
+    foreach ($m['orders']['endpoints'] as $e) {
+        if ($e['path'] === '/v1/index.php/Orders/getPendingItems') {
+            assertSame('orders:write', $e['scope']);
         }
     }
 });
 
 test('scope catalog: coverage follows Scope::grants (write implies read) and reports unknown modules', function (): void {
     $catalog = new ScopeCatalog((new OpenApiCatalogParser())->parseJson(catalogFixture())->modules());
-    $cov = $catalog->coverage(Scope::fromArray(['adt:write', 'lab:read', 'ghost:read']));
-    assertSame(['adt', 'lab'], array_keys($cov['modules']));
-    assertSame(3 + 1, $cov['endpoints'], 'all 3 ADT endpoints (write implies read) + the lab GET');
+    $cov = $catalog->coverage(Scope::fromArray(['orders:write', 'stock:read', 'ghost:read']));
+    assertSame(['orders', 'stock'], array_keys($cov['modules']));
+    assertSame(3 + 1, $cov['endpoints'], 'all 3 Orders endpoints (write implies read) + the stock GET');
     assertSame(['ghost:read'], $cov['unknown']);
-    assertTrue($catalog->knows('sickleave:write'));
+    assertTrue($catalog->knows('booking:write'));
     assertFalse($catalog->knows('nope:read'));
     assertSame(['v1', 'v1_0_1', 'v2', 'v3'], $catalog->versions());
-    assertSame(['GET' => 2, 'POST' => 1], ScopeCatalog::methodCounts($catalog->module('adt')));
+    assertSame(['GET' => 2, 'POST' => 1], ScopeCatalog::methodCounts($catalog->module('orders')));
 });
 
 test('scope catalog stores: array and file round-trip; a planted file is refused', function (): void {
@@ -198,7 +198,7 @@ test('scope catalog stores: array and file round-trip; a planted file is refused
 
 test('scope catalog service: import replaces the catalog, reports changes and is audited', function (): void {
     $admin = new ArrayAdminStore();
-    $admin->upsertClient('web', 'Web', null, ['adt:read', 'ghost:write'], 600, true);
+    $admin->upsertClient('web', 'Web', null, ['orders:read', 'ghost:write'], 600, true);
     $store = new ArrayScopeCatalogStore();
     $store->replace([['module' => 'old', 'name' => 'Old', 'endpoints' => []]], 'x', 1);
     $service = new ScopeCatalogService($store, $admin, null, new FixedClock(1700000500));

@@ -232,7 +232,7 @@ final class ConsoleCommandsTest extends TestCase
         $this->assertSame('console', $audit['actor']);
         [$code, $out] = Console::run(['scope-catalog/show']);
         $this->assertSame(0, $code);
-        $this->assertStringContainsString('adt', $out);
+        $this->assertStringContainsString('orders', $out);
 
         $bad = TestEnv::newDir('catalog') . '/bad.json';
         file_put_contents($bad, '{"openapi":"3.0.0","paths":{}}');
@@ -270,7 +270,7 @@ final class ConsoleCommandsTest extends TestCase
         TestEnv::wipe();
         $fixtures = TestEnv::repo() . '/tests/Scope/fixtures';
         $this->assertSame(0, Console::run(['scope-catalog/import', $fixtures . '/openapi-overrides.json'])[0]);
-        [$code, $out, $err] = Console::run(['scope-catalog/routes', $fixtures . '/hakeem-api']);
+        [$code, $out, $err] = Console::run(['scope-catalog/routes', $fixtures . '/sample-api']);
         $this->assertSame(0, $code, $out . $err);
         $this->assertStringContainsString('Route map: 10 rules from 3 files (2 skipped', $out);
         $this->assertStringContainsString('Catalog endpoints linked: 8 of 9.', $out);
@@ -278,16 +278,16 @@ final class ConsoleCommandsTest extends TestCase
         $this->assertStringNotContainsString('fixture config was executed', $out . $err, 'configs are read as text');
         $this->assertSame(65, Console::run(['scope-catalog/routes', $fixtures])[0], 'no config files');
 
-        (new \AuthSign\Scope\Catalog\PdoScopeCatalogStore(TestEnv::pdo()))->putOverride('orders/item/remove-item', 'adt:write', 'test', 't', 1);
-        (new \AuthSign\Scope\Catalog\PdoScopeCatalogStore(TestEnv::pdo()))->putOverride('adt/main/get-settings', null, 'reviewed', 't', 1);
+        (new \AuthSign\Scope\Catalog\PdoScopeCatalogStore(TestEnv::pdo()))->putOverride('orders/item/remove-item', 'orders:write', 'test', 't', 1);
+        (new \AuthSign\Scope\Catalog\PdoScopeCatalogStore(TestEnv::pdo()))->putOverride('orders/main/get-settings', null, 'reviewed', 't', 1);
         [$code, $php] = Console::run(['scope-catalog/overrides']);
         $this->assertSame(0, $code);
         $file = TestEnv::newDir('ovr') . '/o.php';
         file_put_contents($file, $php);
-        $this->assertSame(['orders/item/remove-item' => 'adt:write'], require $file, 'reviewed rows are not exported');
+        $this->assertSame(['orders/item/remove-item' => 'orders:write'], require $file, 'reviewed rows are not exported');
         [$code, $json] = Console::run(['scope-catalog/overrides', '--format=json']);
         $this->assertSame(0, $code);
-        $this->assertSame(['orders/item/remove-item' => 'adt:write'], \AuthSign\Scope\ScopeOverrides::fromJson($json), 'what ClientTokenFilter::$scopeOverridesFile reads');
+        $this->assertSame(['orders/item/remove-item' => 'orders:write'], \AuthSign\Scope\ScopeOverrides::fromJson($json), 'what ClientTokenFilter::$scopeOverridesFile reads');
         $this->assertSame(64, Console::run(['scope-catalog/overrides', '--format=xml'])[0]);
     }
 
