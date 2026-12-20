@@ -11,15 +11,20 @@ use common\tests\_support\TestEnv;
 use PHPUnit\Framework\TestCase;
 
 /**
- * THE GATE FOR SWITCHING from public/index.php to server/api/web/index.php.
+ * The issuer's HTTP contract, pinned by golden fixtures (api/tests/contract/_data/).
  *
- * The same scripted requests run against the legacy front controller and the Yii2
- * api app — both under `php -S`, same MySQL database, same signing key, same env,
- * each with a fresh counter directory — and every response must be identical:
- * status, every header (name case included; only Date, and the Host line
- * that php -S echoes, excluded), and the body.
- * Random parts are normalised before comparing: a token's jti and iat/exp
- * (compared as exp−iat), and Retry-After (both in-window, ±2 s).
+ * The fixtures were recorded from the legacy front controller public/index.php, the
+ * reference that api/ replaced. The same scripted requests run against the Yii2 api
+ * app under `php -S` (MySQL test database, throwaway signing key, fresh counter
+ * directory) and every response must match its fixture: status, every header (name
+ * case included; only Date, and the Host line that php -S echoes, excluded), and the
+ * body. Run-specific parts are normalised the same way on both sides: a token's jti
+ * and iat/exp (kept as exp−iat), the test key's kid and EC coordinates, revocation
+ * timestamps, the PHP version in X-Powered-By, and Retry-After (checked to be inside
+ * the window instead).
+ *
+ * An intended contract change = re-record (AUTH_CONTRACT_RECORD=1) and review the
+ * fixture diff in the same commit.
  */
 final class ContractTest extends TestCase
 {
@@ -219,53 +224,135 @@ final class ContractTest extends TestCase
         return $c;
     }
 
-    private function compare(array $legacy, array $yii): void
+    private const DATA = __DIR__ . '/_data';
+
+    private static function recording(): bool
     {
-        $this->assertCount(count($legacy), $yii);
-        foreach ($legacy as $i => $old) {
-            $new = $yii[$i];
-            $name = $old['name'];
-            $this->assertSame($old['status'], $new['status'], "[{$name}] status");
-            $oldRetry = preg_grep('/^Retry-After: /', $old['headers']);
-            $newRetry = preg_grep('/^Retry-After: /', $new['headers']);
-            $this->assertSame(count($oldRetry), count($newRetry), "[{$name}] Retry-After presence");
-            if ($oldRetry) {
-                $a = (int) substr((string) reset($oldRetry), 13);
-                $b = (int) substr((string) reset($newRetry), 13);
-                $this->assertLessThanOrEqual(2, abs($a - $b), "[{$name}] Retry-After");
-                $this->assertTrue($a >= 1 && $a <= 3600 && $b >= 1 && $b <= 3600, "[{$name}] Retry-After in window");
+        return getenv('AUTH_CONTRACT_RECORD') === '1';
+    }
+
+    /**
+     * The fixture form of recorded rows: run-specific values replaced by stable
+     * placeholders (same rules for the fixture and for the server under test).
+     *
+     * @param array<int,array<string,mixed>> $rows
+     * @return array<int,array<string,mixed>>
+     */
+    private static function canonical(array $rows): array
+    {
+        $kid = TestEnv::key()->kid();
+        $walk = static function ($v, ?string $key = null, bool $inJwk = false, bool $inRevocations = false) use (&$walk, $kid) {
+            if (is_array($v)) {
+                $jwk = isset($v['kty']);
+                $out = [];
+                foreach ($v as $k => $item) {
+                    $out[$k] = $walk($item, (string) $k, $jwk, $inRevocations || $k === 'revocations');
+                }
+
+                return $out;
             }
-            $strip = static function (array $h): array {
-                return array_values(preg_grep('/^Retry-After: /', $h, PREG_GREP_INVERT));
-            };
-            $this->assertSame($strip($old['headers']), $strip($new['headers']), "[{$name}] headers");
-            $this->assertSame($old['body'], $new['body'], "[{$name}] body");
+            if ($v === $kid) {
+                return '{test-kid}';
+            }
+            if ($inJwk && ($key === 'x' || $key === 'y') && is_string($v)) {
+                return '{ec-' . $key . ':' . strlen($v) . '}';
+            }
+            if ($inRevocations && is_int($v)) {
+                return '{timestamp}';
+            }
+
+            return $v;
+        };
+        foreach ($rows as $i => $row) {
+            $rows[$i]['headers'] = array_map(static function (string $line): string {
+                if (strncasecmp($line, 'Retry-After: ', 13) === 0) {
+                    return 'Retry-After: {1..window}';
+                }
+                if (strncasecmp($line, 'X-Powered-By: PHP/', 18) === 0) {
+                    return substr($line, 0, 18) . '{version}';
+                }
+
+                return $line;
+            }, $row['headers']);
+            $rows[$i]['body'] = $walk($row['body']);
+        }
+
+        return $rows;
+    }
+
+    /** @param array<int,array<string,mixed>> $rows */
+    private static function writeFixture(string $name, array $rows): void
+    {
+        if (!is_dir(self::DATA)) {
+            mkdir(self::DATA, 0775, true);
+        }
+        file_put_contents(self::DATA . "/{$name}.json", json_encode(self::canonical($rows), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
+    }
+
+    /** @return array<int,array<string,mixed>> */
+    private function fixture(string $name): array
+    {
+        $file = self::DATA . "/{$name}.json";
+        $this->assertFileExists($file, 'golden fixture missing: record it with AUTH_CONTRACT_RECORD=1');
+
+        return json_decode((string) file_get_contents($file), true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @param array<int,array<string,mixed>> $expected fixture rows
+     * @param array<int,array<string,mixed>> $actual   raw rows from the server under test
+     */
+    private function compare(array $expected, array $actual, string $who): void
+    {
+        $this->assertCount(count($expected), $actual, "{$who}: number of responses");
+        foreach ($actual as $row) {
+            foreach (preg_grep('/^Retry-After: /i', $row['headers']) as $line) {
+                $v = (int) substr((string) $line, 13);
+                $this->assertTrue($v >= 1 && $v <= 3600, "{$who} [" . ($row['name'] ?? '?') . "] Retry-After {$v} in window");
+            }
+        }
+        $actual = self::canonical($actual);
+        foreach ($expected as $i => $want) {
+            $got = $actual[$i];
+            $name = $want['name'] ?? (string) $i;
+            $this->assertSame($want['status'], $got['status'], "{$who} [{$name}] status");
+            $this->assertSame($want['headers'], $got['headers'], "{$who} [{$name}] headers");
+            $this->assertSame($want['body'], $got['body'], "{$who} [{$name}] body");
         }
     }
 
-    private function playBoth(array $env, ?array $script = null): array
+    private static function legacyServer(array $env): HttpServer
     {
-        $legacy = HttpServer::legacyIssuer($env + ['AUTH_CACHE_DIR' => TestEnv::newDir('legacy-cache')]);
-        $old = self::play($legacy);
-        $legacy->stop();
-        $yii = HttpServer::app('api', $env + ['AUTH_CACHE_DIR' => TestEnv::newDir('yii-cache'), 'AUTH_API_RUNTIME' => TestEnv::newDir('rt')]);
-        $new = self::play($yii);
-        $yii->stop();
-
-        return [$old, $new];
+        return HttpServer::legacyIssuer($env + ['AUTH_CACHE_DIR' => TestEnv::newDir('legacy-cache')]);
     }
 
-    public function testFullScriptIsIdentical(): void
+    private static function apiServer(array $env): HttpServer
     {
-        [$old, $new] = $this->playBoth(self::env());
-        $this->compare($old, $new);
+        return HttpServer::app('api', $env + ['AUTH_CACHE_DIR' => TestEnv::newDir('yii-cache'), 'AUTH_API_RUNTIME' => TestEnv::newDir('rt')]);
+    }
 
-        // The script really exercised the interesting outcomes (guards against a vacuous pass).
-        $statuses = array_count_values(array_column($old, 'status'));
+    /** @return array<int,array<string,mixed>> */
+    private static function playOn(HttpServer $server): array
+    {
+        $rows = self::play($server);
+        $server->stop();
+
+        return $rows;
+    }
+
+    public function testFullScriptMatchesTheGoldenFixture(): void
+    {
+        if (self::recording()) {
+            self::writeFixture('script', self::playOn(self::legacyServer(self::env())));
+        }
+        $expected = $this->fixture('script');
+
+        // The fixture really exercises the interesting outcomes (guards against a vacuous pass).
+        $statuses = array_count_values(array_column($expected, 'status'));
         foreach ([200, 400, 401, 404, 429] as $code) {
             $this->assertArrayHasKey($code, $statuses, "script produced a {$code}");
         }
-        $byName = array_column($old, null, 'name');
+        $byName = array_column($expected, null, 'name');
         $this->assertSame(429, $byName['victim failure 3']['status']);
         $this->assertSame(200, $byName['victim correct secret after failures']['status']);
         $this->assertTrue($byName['introspect valid']['body']['active']);
@@ -276,34 +363,37 @@ final class ContractTest extends TestCase
             $this->assertSame($code, $byName[$case]['status'], $case);
         }
         $this->assertFalse($byName['introspect token array']['body']['active']);
-        fwrite(STDERR, sprintf("\n  contract: %d requests compared, all identical (statuses: %s)\n", count($old), json_encode($statuses)));
+
+        // The legacy reference still matches its own recording (until it is removed).
+        $this->compare($expected, self::playOn(self::legacyServer(self::env())), 'legacy');
+        $this->compare($expected, self::playOn(self::apiServer(self::env())), 'api');
+        fwrite(STDERR, sprintf("\n  contract: %d requests compared with the golden fixture, all identical (statuses: %s)\n", count($expected), json_encode($statuses)));
     }
 
-    /** @return array<string,array{0:array<string,string>}> */
+    /** @return array<string,array{0:string,1:array<string,string>}> */
     public function brokenConfigs(): array
     {
         return [
-            'database password wrong' => [['AUTH_DB_PASSWORD' => 'definitely-wrong-password-123']],
-            'database unreachable' => [['AUTH_DB_DSN' => 'mysql:host=127.0.0.1;port=1;dbname=x']],
-            'issuer url missing' => [['AUTH_ISSUER_URL' => '']],
-            'signing key unusable' => [['AUTH_SIGNING_KEY' => "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n"]],
-            'signing kid retired in store' => [['AUTH_SIGNING_KID' => 'not-in-store']],
+            'database password wrong' => ['db-password-wrong', ['AUTH_DB_PASSWORD' => 'definitely-wrong-password-123']],
+            'database unreachable' => ['db-unreachable', ['AUTH_DB_DSN' => 'mysql:host=127.0.0.1;port=1;dbname=x']],
+            'issuer url missing' => ['issuer-url-missing', ['AUTH_ISSUER_URL' => '']],
+            'signing key unusable' => ['signing-key-unusable', ['AUTH_SIGNING_KEY' => "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n"]],
+            'signing kid retired in store' => ['signing-kid-not-in-store', ['AUTH_SIGNING_KID' => 'not-in-store']],
         ];
     }
 
     /** @dataProvider brokenConfigs */
-    public function testStartupFailuresAreIdenticalAndLeakNothing(array $override): void
+    public function testStartupFailuresMatchTheGoldenFixtureAndLeakNothing(string $fixture, array $override): void
     {
         $env = array_merge(self::env(), $override);
-        $legacy = HttpServer::legacyIssuer($env + ['AUTH_CACHE_DIR' => TestEnv::newDir('legacy-cache')]);
-        $yii = HttpServer::app('api', $env + ['AUTH_CACHE_DIR' => TestEnv::newDir('yii-cache'), 'AUTH_API_RUNTIME' => TestEnv::newDir('rt')]);
+        $servers = ['legacy' => self::legacyServer($env), 'api' => self::apiServer($env)];
         $results = [];
-        foreach (['legacy' => $legacy, 'yii' => $yii] as $which => $server) {
+        foreach ($servers as $which => $server) {
             $http = new HttpClient($server->base);
             $rows = [];
             foreach ([['GET', '/.well-known/jwks.json', null], ['POST', '/oauth/token', 'grant_type=client_credentials'], ['GET', '/nope', null]] as [$m, $p, $b]) {
                 $r = $http->request($m, $p, $b, self::FORM + self::basic('app-one', self::$secrets['app-one']), false);
-                $rows[] = ['status' => $r->status, 'headers' => self::headers($r), 'body' => self::normaliseBody($r->body)];
+                $rows[] = ['name' => "{$m} {$p}", 'status' => $r->status, 'headers' => self::headers($r), 'body' => self::normaliseBody($r->body)];
                 foreach ([(string) getenv('AUTH_TEST_DB_PASSWORD'), 'definitely-wrong-password-123', 'PRIVATE KEY', 'SQLSTATE', '#0 '] as $secret) {
                     $this->assertStringNotContainsString($secret, $r->body, "{$which} {$p} body leaks");
                 }
@@ -314,6 +404,13 @@ final class ContractTest extends TestCase
                 $this->assertStringNotContainsString($secret, $server->logContents(), "{$which} log leaks");
             }
         }
-        $this->assertSame($results['legacy'], $results['yii']);
+        $name = 'startup-' . $fixture;
+        if (self::recording()) {
+            self::writeFixture($name, $results['legacy']);
+        }
+        $expected = $this->fixture($name);
+        foreach ($results as $which => $rows) {
+            $this->compare($expected, $rows, $which);
+        }
     }
 }
