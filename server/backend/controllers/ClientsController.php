@@ -122,7 +122,7 @@ final class ClientsController extends BaseController
                     $service->deleteClient($id, $me);
                     $this->flash('ok', Ui::t("Client '{id}' deleted.", ['id' => $id]));
 
-                    return $this->seeOther('/');
+                    return $this->seeOther('/clients');
             }
         } catch (AdminException $e) {
             $this->flash('err', CoreMessages::translate($e->getMessage()));

@@ -47,6 +47,21 @@ final class CoreMessages
         '/^Too many paths \\(limit (\\d+)\\)\\.$/u' => 'عدد المسارات كبير جداً (الحد $1).',
         '/^Too many modules \\(limit (\\d+)\\)\\.$/u' => 'عدد الوحدات كبير جداً (الحد $1).',
         '/^No usable operations were found in the document\\.$/u' => 'لم يُعثر على أي عملية صالحة في المستند.',
+        // Per-token revocation (AuthSign\Admin\TokenAdmin).
+        '/^A reason \\(1–190 characters\\) is required to revoke a token\\.$/u' => 'السبب مطلوب لإلغاء الرمز (من 1 إلى 190 حرفاً).',
+        '/^Unknown token\\.$/u' => 'رمز غير معروف.',
+        '/^This token is already revoked\\.$/u' => 'هذا الرمز مُلغى مسبقاً.',
+        '/^This token has already expired; there is nothing to revoke\\.$/u' => 'انتهت صلاحية هذا الرمز مسبقاً؛ لا يوجد ما يُلغى.',
+        '/^Too many individually revoked tokens are still valid \\(limit (\\d+)\\)\\. Revoke all tokens of the client instead\\.$/u' => 'عدد الرموز المُلغاة فردياً والتي ما زالت صالحة كبير جداً (الحد $1). ألغِ جميع رموز التطبيق بدلاً من ذلك.',
+        // Dashboard accounts (AuthSign\Admin\AdminUsers).
+        '/^Username: 1–190 printable characters, no spaces\\.$/u' => 'اسم المستخدم: من 1 إلى 190 حرفاً قابلاً للطباعة، بلا مسافات.',
+        "/^An account named '(.+)' already exists\\.$/u" => 'يوجد حساب باسم «$1» مسبقاً.',
+        '/^Role must be admin or viewer\\.$/u' => 'الدور يجب أن يكون admin أو viewer.',
+        '/^Password must be at least (\\d+) characters\\.$/u' => 'كلمة المرور يجب ألا تقل عن $1 حرفاً.',
+        "/^Unknown account '(.+)'\\.$/u" => 'حساب غير معروف «$1».',
+        '/^This is the last enabled admin; it cannot be demoted\\.$/u' => 'هذا آخر مسؤول مفعّل؛ لا يمكن خفض دوره.',
+        '/^This is the last enabled admin; it cannot be disabled\\.$/u' => 'هذا آخر مسؤول مفعّل؛ لا يمكن تعطيله.',
+        '/^You cannot change your own account here\\. Ask another admin, or use the console \\(\\.\\/yii admin\\/…\\)\\.$/u' => 'لا يمكنك تغيير حسابك من هنا. اطلب ذلك من مسؤول آخر، أو استخدم سطر الأوامر (‎./yii admin/…‎).',
     ];
 
     public static function translate(string $message): string

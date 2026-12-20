@@ -22,7 +22,7 @@ $this->title = Ui::t('New client');
 <input id="ttl" type="number" name="token_ttl" value="<?= Ui::e($old['token_ttl'] ?? '600') ?>" min="60" required dir="ltr">
 <div class="actions row">
 <button class="btn" type="submit"><?= Ui::e(Ui::t('Create client')) ?></button>
-<a class="btn ghost" href="<?= Ui::e(Ui::url('/')) ?>"><?= Ui::e(Ui::t('Cancel')) ?></a>
+<a class="btn ghost" href="<?= Ui::e(Ui::url('/clients')) ?>"><?= Ui::e(Ui::t('Cancel')) ?></a>
 </div>
 </form>
 </div>

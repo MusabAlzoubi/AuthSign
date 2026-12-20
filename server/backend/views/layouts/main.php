@@ -20,7 +20,7 @@ if (strpos($back, '/reveal/') === 0) {
     $back = '/';
 }
 $nav = static function (string $key, string $label, string $href) use ($active): string {
-    return '<a' . ($active === $key ? ' class="on"' : '') . ' href="' . Ui::e(Ui::url($href)) . '">' . Ui::e($label) . '</a>';
+    return '<a' . ($active === $key ? ' class="on" aria-current="page"' : '') . ' href="' . Ui::e(Ui::url($href)) . '">' . Ui::e($label) . '</a>';
 };
 ?><!doctype html>
 <html lang="<?= $ar ? 'ar' : 'en' ?>" dir="<?= $ar ? 'rtl' : 'ltr' ?>">
@@ -38,10 +38,14 @@ $nav = static function (string $key, string $label, string $href) use ($active):
 <b>AuthSign</b>
 <?php if ($me !== null): ?>
 <nav>
-<?= $nav('clients', Ui::t('Clients'), '/') ?>
+<?= $nav('dashboard', Ui::t('Dashboard'), '/') ?>
+<?= $nav('clients', Ui::t('Clients'), '/clients') ?>
+<?= $nav('tokens', Ui::t('Tokens'), '/tokens') ?>
+<?= $nav('failures', Ui::t('Failures'), '/failures') ?>
 <?= $nav('scopes', Ui::t('Scope catalog'), '/scopes') ?>
 <?= $nav('keys', Ui::t('Signing keys'), '/keys') ?>
 <?= $nav('audit', Ui::t('Audit log'), '/audit') ?>
+<?php if ($role === 'admin'): ?><?= $nav('admins', Ui::t('Admin users'), '/admins') ?><?php endif; ?>
 </nav>
 <?php endif; ?>
 <span class="sp">
