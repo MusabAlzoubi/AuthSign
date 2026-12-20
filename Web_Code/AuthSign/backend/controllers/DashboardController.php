@@ -48,7 +48,7 @@ final class DashboardController extends BaseController
                     'actions' => $insights->recentEvents(Insights::ADMIN_EVENTS, $now, 8, 30),
                 ];
             } catch (\Throwable $e) {
-                // e.g. migrations m261220_000007/000008 not applied yet: show what the store can tell.
+                // e.g. migrations not applied yet: show what the store can tell.
                 Yii::warning('dashboard insights unavailable: ' . get_class($e), __METHOD__);
             }
         }

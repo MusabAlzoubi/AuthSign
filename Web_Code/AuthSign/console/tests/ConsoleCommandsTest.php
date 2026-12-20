@@ -26,24 +26,6 @@ final class ConsoleCommandsTest extends TestCase
         $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
     }
 
-    /**
-     * Run the DDL of the first $count migrations straight on the database, without
-     * the migration history: a database created before the history existed (or by
-     * hand from the same statements).
-     */
-    private static function applyWithoutHistory(int $count): void
-    {
-        $files = glob(TestEnv::root() . '/console/migrations/m*.php');
-        sort($files);
-        foreach (array_slice($files, 0, $count) as $file) {
-            require_once $file;
-            $class = basename($file, '.php');
-            foreach ($class::statements() as $sql) {
-                TestEnv::pdo()->exec($sql);
-            }
-        }
-    }
-
     /** @return array<string,string> table => SHOW CREATE TABLE (auto-increment counter removed) */
     private static function schema(): array
     {
@@ -82,7 +64,7 @@ final class ConsoleCommandsTest extends TestCase
         self::dropAll();
         [$code, $out, $err] = Console::run(['migrate']);
         $this->assertSame(0, $code, $out . $err);
-        $this->assertStringContainsString('8 migrations were applied', $out);
+        $this->assertStringContainsString('10 migrations were applied', $out);
         $dump = self::schemaDump();
         if (getenv('AUTH_SCHEMA_RECORD') === '1') {
             if (!is_dir(dirname(self::SNAPSHOT))) {
@@ -111,16 +93,12 @@ final class ConsoleCommandsTest extends TestCase
         $this->assertStringNotContainsString($a[1], (string) TestEnv::pdo()->query('SELECT GROUP_CONCAT(reason) FROM audit_log')->fetchColumn(), 'never in the audit log');
     }
 
-    public function testMigrateOnADatabaseWithoutHistoryKeepsDataAndSkipsWhatExists(): void
+    public function testMigrateAgainFindsNothingAndRollbackIsRefused(): void
     {
         self::dropAll();
-        self::applyWithoutHistory(3);
-        TestEnv::pdo()->exec("INSERT INTO clients (id, name, status, allowed_scopes, token_ttl, created_at, updated_at) VALUES ('kept', 'Kept', 'active', 'a:read', 600, NOW(), NOW())");
         [$code, $out, $err] = Console::run(['migrate']);
         $this->assertSame(0, $code, $out . $err);
-        $this->assertStringContainsString('column audit_log.actor already exists, skipped', $out);
-        $this->assertStringContainsString('column signing_keys.retired_at already exists, skipped', $out);
-        $this->assertSame('Kept', TestEnv::pdo()->query("SELECT name FROM clients WHERE id = 'kept'")->fetchColumn(), 'data untouched');
+        TestEnv::pdo()->exec("INSERT INTO clients (id, name, status, allowed_scopes, token_ttl, created_at, updated_at) VALUES ('kept', 'Kept', 'active', 'a:read', 600, NOW(), NOW())");
         [$code, $out] = Console::run(['migrate']);
         $this->assertSame(0, $code);
         $this->assertStringContainsString('No new migrations found', $out);
@@ -129,6 +107,7 @@ final class ConsoleCommandsTest extends TestCase
         $this->assertNotSame(0, $code, 'schema migrations refuse to roll back from the console');
         $this->assertStringContainsString('cannot be reverted: it would drop production data', $out);
         $this->assertSame((string) file_get_contents(self::SNAPSHOT), self::schemaDump(), 'nothing dropped');
+        $this->assertSame('Kept', TestEnv::pdo()->query("SELECT name FROM clients WHERE id = 'kept'")->fetchColumn(), 'data untouched');
     }
 
     public function testAdminCommands(): void
@@ -268,16 +247,6 @@ final class ConsoleCommandsTest extends TestCase
         $this->assertSame(0, $code, $out);
         $this->assertStringContainsString('1 expired file(s) removed', $out);
         $this->assertFileExists($dir . '/' . sha1('live') . '.cache');
-    }
-
-    public function testMigration007WithoutHistorySkipsTheExistingIndexAndColumn(): void
-    {
-        self::dropAll();
-        self::applyWithoutHistory(7);
-        [$code, $out, $err] = Console::run(['migrate']);
-        $this->assertSame(0, $code, $out . $err);
-        $this->assertStringContainsString('index audit_log.idx_audit_event_at already exists, skipped', $out);
-        $this->assertStringContainsString('column admin_users.last_login_at already exists, skipped', $out);
     }
 
     public function testCleanupTokensKeepsRowsInsideTheRetention(): void

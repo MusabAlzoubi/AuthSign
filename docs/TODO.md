@@ -49,7 +49,7 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] `/admin/*` admin panel: login (sessions, CSRF, CSP, login rate-limit), client CRUD,
       one-time secrets + rotation, enable/disable, revoke, signing-key lifecycle, audit log.
       Backends: Array (tests), File/JSON (local, no DB), PDO (prod); `./yii admin/add` (was
-      `bin/authsign-admin`, removed) to seed accounts; migration `m261220_000002`. Verified end-to-end over HTTP.
+      `bin/authsign-admin`, removed) to seed accounts; migration `m261220_000005_create_admin_users`. Verified end-to-end over HTTP.
 - [x] Tests: issue happy-path, bad secret, scope clamp, rotation, revocation list output
 
 ## Milestone 5 — Yii adapters

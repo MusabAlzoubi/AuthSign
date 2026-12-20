@@ -8,7 +8,7 @@ use AuthSign\Issuer\IssuedTokenStore;
 use PDO;
 
 /**
- * {@see IssuedTokenStore} on the issuer database (migration m261220_000007_authsign_tokens_dashboard).
+ * {@see IssuedTokenStore} on the issuer database (table issued_tokens).
  * One single-row INSERT by primary key per issued token; the revocation lookups use
  * the (revoked_at, expires_at) index and are bounded by the token lifetime.
  */

@@ -11,7 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Redis shares the rate-limit counters and sessions.
 - **Optional `.env`** (vlucas/phpdotenv). `.env.example` lists every variable. Real environment variables always
   win. Private keys and one-shot passwords are accepted from the real environment only.
-- **Self-contained Yii migrations** in `console/migrations` (one place for the schema) and a seeder,
+- **Yii migrations, one per table** in `console/migrations`, each in its final form (one place for the schema) and a seeder,
   `./yii seeder/admins`, which never uses default passwords.
 - **Dashboard home**: KPIs, issued vs denied charts (with a table view), range switch (24h / 7d / 30d), trends,
   top offending IPs and clients, recent failures and admin actions.

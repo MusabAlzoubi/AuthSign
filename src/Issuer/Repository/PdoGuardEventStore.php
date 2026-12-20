@@ -7,7 +7,7 @@ namespace AuthSign\Issuer\Repository;
 use AuthSign\Issuer\GuardEventStore;
 use PDO;
 
-/** {@see GuardEventStore} on the issuer database (migration m261220_000008_authsign_guard_denials). */
+/** {@see GuardEventStore} on the issuer database (table guard_denials). */
 final class PdoGuardEventStore implements GuardEventStore
 {
     private PDO $pdo;

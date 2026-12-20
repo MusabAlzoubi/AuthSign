@@ -7,7 +7,7 @@ namespace AuthSign\Admin;
 /**
  * Optional capability of an {@see AdminStore}: list the dashboard accounts and record
  * sign-ins, for the "Admin users" page. Kept out of {@see AdminStore} so custom store
- * implementations keep working. The PDO store needs migration m261220_000007_authsign_tokens_dashboard (last_login_at).
+ * implementations keep working. The PDO store needs migration m261220_000005_create_admin_users (last_login_at).
  */
 interface AdminDirectory
 {

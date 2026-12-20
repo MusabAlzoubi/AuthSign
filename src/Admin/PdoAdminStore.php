@@ -11,8 +11,8 @@ use AuthSign\Support\SystemClock;
 use PDO;
 
 /**
- * Production AdminStore backed by the issuer database (migration m261220_000001_authsign_init +
- * m261220_000002_authsign_admin). Also implements {@see ClientRepository} so a single connection
+ * Production AdminStore backed by the issuer database (migrations m261220_000001…000005:
+ * clients, client_secrets, signing_keys, audit_log, admin_users). Also implements {@see ClientRepository} so a single connection
  * can serve both sides when desired. Run the admin panel on an internal-only vhost.
  */
 final class PdoAdminStore implements AdminStore, AdminRoles, AdminDirectory, ClientRepository
@@ -313,7 +313,7 @@ final class PdoAdminStore implements AdminStore, AdminRoles, AdminDirectory, Cli
         );
     }
 
-    /** Needs migration m261220_000004_authsign_admin_role (the `role` column). */
+    /** The `role` column of admin_users. */
     public function roleOf(string $username): string
     {
         $role = $this->run('SELECT role FROM admin_users WHERE username = :u', [':u' => $username])->fetchColumn();
@@ -332,7 +332,7 @@ final class PdoAdminStore implements AdminStore, AdminRoles, AdminDirectory, Cli
         $this->run('UPDATE admin_users SET role = :r WHERE username = :u', [':r' => $role, ':u' => $username]);
     }
 
-    /** Needs migration m261220_000007_authsign_tokens_dashboard (the `last_login_at` column). */
+    /** The `last_login_at` column of admin_users. */
     public function listAdmins(): array
     {
         $rows = $this->run('SELECT username, status, role, created_at, last_login_at FROM admin_users ORDER BY username')

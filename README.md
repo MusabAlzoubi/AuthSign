@@ -236,24 +236,26 @@ $ ./yii migrate
 Yii Migration Tool (based on Yii v2.0.56)
 
 Creating migration history table "authsign_migration"...Done.
-Total 8 new migrations to be applied:
-	m261220_000001_authsign_init
-	m261220_000002_authsign_admin
-	m261220_000003_authsign_key_retired_at
-	m261220_000004_authsign_admin_role
-	m261220_000005_authsign_scope_catalog
-	m261220_000006_authsign_scope_overrides
-	m261220_000007_authsign_tokens_dashboard
-	m261220_000008_authsign_guard_denials
+Total 10 new migrations to be applied:
+	m261220_000001_create_clients
+	m261220_000002_create_client_secrets
+	m261220_000003_create_signing_keys
+	m261220_000004_create_audit_log
+	m261220_000005_create_admin_users
+	m261220_000006_create_scope_catalog
+	m261220_000007_create_scope_overrides
+	m261220_000008_create_scope_route_map
+	m261220_000009_create_issued_tokens
+	m261220_000010_create_guard_denials
 
 Apply the above migrations? (yes|no) [no]:yes
 ...
-8 migrations were applied.
+10 migrations were applied.
 
 Migrated up successfully.
 ```
 
-The schema is defined once, in `Web_Code/AuthSign/console/migrations` (`m261220_000001…000008`).
+The schema is defined once, in `Web_Code/AuthSign/console/migrations`: one migration per table (`m261220_000001…000010`), each in its final form.
 Rolling back is refused.
 
 **6. Seed the first accounts (first installation only)**

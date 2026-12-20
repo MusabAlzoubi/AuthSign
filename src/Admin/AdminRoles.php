@@ -13,7 +13,7 @@ namespace AuthSign\Admin;
  *   - viewer: may look at clients, keys and the audit log, but change nothing.
  *
  * An account with no stored role is an admin, so upgrading changes nobody's rights.
- * The PDO store needs migration m261220_000004_authsign_admin_role.
+ * The PDO store needs migration m261220_000005_create_admin_users.
  */
 interface AdminRoles
 {
