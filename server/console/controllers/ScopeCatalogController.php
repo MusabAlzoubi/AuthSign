@@ -168,51 +168,61 @@ final class ScopeCatalogController extends Controller
     }
 
     /**
-     * GET $url (http/https only, no redirects, timeout, size limit).
+     * GET $url with curl: http/https only (also for redirects, which are not followed),
+     * a TOTAL deadline of $timeout seconds for connect + headers + body (a server that
+     * trickles bytes cannot hold the command, QA-SP-02), and at most $max + 1 bytes kept.
      *
-     * @throws \RuntimeException with a message safe to print (no credentials)
+     * @throws \RuntimeException with a message safe to print (no URL, no credentials)
      */
     private static function fetch(string $url, int $max, int $timeout): string
     {
         $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
-        if (!in_array($scheme, ['http', 'https'], true)) {
+        if (!in_array($scheme, ['http', 'https'], true) || $url !== trim($url)) {
             throw new \RuntimeException('AUTH_SCOPE_CATALOG_URL must be an http or https URL.');
         }
-        $context = stream_context_create([
-            'http' => [
-                'method' => 'GET',
-                'timeout' => $timeout,
-                'follow_location' => 0,
-                'max_redirects' => 0,
-                'ignore_errors' => true,
-                'header' => "Accept: application/json\r\n",
-            ],
-            'ssl' => ['verify_peer' => true, 'verify_peer_name' => true],
+        $body = '';
+        $tooLarge = false;
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+            CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_TIMEOUT => $timeout,              // total, not per read
+            CURLOPT_CONNECTTIMEOUT => $timeout,
+            CURLOPT_HTTPHEADER => ['Accept: application/json'],
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_NOSIGNAL => true,
+            CURLOPT_WRITEFUNCTION => static function ($ch, string $chunk) use (&$body, &$tooLarge, $max): int {
+                $body .= $chunk;
+                if (strlen($body) > $max) {
+                    $body = substr($body, 0, $max + 1);
+                    $tooLarge = true;
+
+                    return 0; // abort the transfer
+                }
+
+                return strlen($chunk);
+            },
         ]);
-        $fh = @fopen($url, 'rb', false, $context);
-        if ($fh === false) {
-            throw new \RuntimeException('Could not fetch AUTH_SCOPE_CATALOG_URL.');
+        $ok = curl_exec($ch);
+        $errno = curl_errno($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        curl_close($ch);
+        if ($tooLarge) {
+            return $body; // the parser reports "too large"
         }
-        stream_set_timeout($fh, $timeout);
-        $meta = stream_get_meta_data($fh);
-        $status = 0;
-        foreach ((array) ($meta['wrapper_data'] ?? []) as $line) {
-            if (preg_match('#^HTTP/\S+\s+(\d{3})#', (string) $line, $m) === 1) {
-                $status = (int) $m[1];
-            }
+        if ($errno === CURLE_OPERATION_TIMEDOUT) {
+            throw new \RuntimeException("AUTH_SCOPE_CATALOG_URL timed out (limit {$timeout} s in total).");
+        }
+        if ($ok === false) {
+            throw new \RuntimeException('Could not fetch AUTH_SCOPE_CATALOG_URL (curl error ' . $errno . ').');
         }
         if ($status !== 200) {
-            fclose($fh);
             throw new \RuntimeException("AUTH_SCOPE_CATALOG_URL answered HTTP {$status} (expected 200; redirects are not followed).");
         }
-        $body = (string) stream_get_contents($fh, $max + 1);
-        $timedOut = (bool) (stream_get_meta_data($fh)['timed_out'] ?? false);
-        fclose($fh);
-        if ($timedOut) {
-            throw new \RuntimeException('AUTH_SCOPE_CATALOG_URL timed out.');
-        }
 
-        return $body; // the parser enforces the size limit (it gets max + 1 bytes at most)
+        return $body;
     }
 
     private function authsign(): AuthSign

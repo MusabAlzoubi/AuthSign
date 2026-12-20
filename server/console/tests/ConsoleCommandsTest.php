@@ -246,4 +246,31 @@ final class ConsoleCommandsTest extends TestCase
         $this->assertSame(['orders/item/remove-item' => 'adt:write'], \AuthSign\Scope\ScopeOverrides::fromJson($json), 'what ClientTokenFilter::$scopeOverridesFile reads');
         $this->assertSame(64, Console::run(['scope-catalog/overrides', '--format=xml'])[0]);
     }
+
+    /** QA-SP-02: AUTH_SCOPE_CATALOG_TIMEOUT is a total deadline, not a per-read idle timeout. */
+    public function testUrlFetchHasATotalDeadline(): void
+    {
+        $dir = TestEnv::newDir('drip');
+        file_put_contents($dir . '/drip.php', '<?php header("Content-Type: application/json"); for ($i = 0; $i < 30; $i++) { echo " "; @ob_flush(); flush(); sleep(1); } echo "{}";');
+        file_put_contents($dir . '/moved.php', '<?php header("Location: http://169.254.169.254/latest/meta-data/", true, 302);');
+        $web = new HttpServer(['-t', $dir], ['PATH' => (string) getenv('PATH')], $dir);
+        try {
+            $t = microtime(true);
+            [$code, , $err] = Console::run(['scope-catalog/import'], ['AUTH_SCOPE_CATALOG_URL' => $web->base . '/drip.php', 'AUTH_SCOPE_CATALOG_TIMEOUT' => '2']);
+            $elapsed = microtime(true) - $t;
+            $this->assertSame(69, $code);
+            $this->assertStringContainsString('timed out (limit 2 s in total)', $err);
+            $this->assertLessThan(8.0, $elapsed, 'a trickling server cannot hold the command');
+        } finally {
+            $web->stop();
+        }
+        $web = new HttpServer(['-t', $dir], ['PATH' => (string) getenv('PATH')], $dir);
+        try {
+            [$code, , $err] = Console::run(['scope-catalog/import'], ['AUTH_SCOPE_CATALOG_URL' => $web->base . '/moved.php']);
+            $this->assertSame(69, $code);
+            $this->assertStringContainsString('HTTP 302', $err, 'redirects are not followed');
+        } finally {
+            $web->stop();
+        }
+    }
 }
