@@ -159,7 +159,7 @@ final class AdminService
     /**
      * Rotate: add a fresh secret and give every older secret an expiry of now +
      * $graceSeconds (default 24 h), so callers have time to switch but a leaked old
-     * secret does not stay valid forever (AS-13). An earlier expiry is never extended.
+     * secret does not stay valid forever. An earlier expiry is never extended.
      * Returns the new plaintext once.
      */
     public function rotateSecret(string $id, string $actor, int $graceSeconds = 86400): string
@@ -397,7 +397,7 @@ final class AdminService
 
     private function cleanTtl(int $ttl): int
     {
-        // Same ceiling as the issuer (AUTH_MAX_TTL), which would otherwise clamp silently (AS-17).
+        // Same ceiling as the issuer (AUTH_MAX_TTL), which would otherwise clamp silently.
         if ($ttl < 60 || $ttl > $this->maxTokenTtl) {
             throw new AdminException("Token TTL must be between 60 and {$this->maxTokenTtl} seconds (the issuer's AUTH_MAX_TTL).");
         }

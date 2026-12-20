@@ -62,7 +62,7 @@ final class RateLimitTest extends TestCase
         for ($i = 0; $i < 3; $i++) {
             $this->assertSame(401, self::token($http, 'guess-' . $i)->status);
         }
-        // Case variants share the bucket (SEC-12).
+        // Case variants share the bucket.
         $r = $http->post('/oauth/token', ['grant_type' => 'client_credentials'], ['Authorization' => 'Basic ' . base64_encode('Victim-App :nope')]);
         $this->assertSame(429, $r->status);
         $this->assertSame(429, self::token($http, 'guess-x')->status);

@@ -38,13 +38,12 @@ final class AuthController extends BaseController
 
         // Brute-force guard: sign-in attempts per client IP, on the shared counters.
         if (!$this->authsign()->loginLimiter()->hit($ip)) {
-            $store->audit('admin_login_rate_limited', '(not checked)', null, 'ip=' . $ip); // SEC-13
-            $this->flash('err', Ui::t('Too many attempts. Wait a few minutes and try again.'));
+            $store->audit('admin_login_rate_limited', '(not checked)', null, 'ip=' . $ip);            $this->flash('err', Ui::t('Too many attempts. Wait a few minutes and try again.'));
 
             return $this->seeOther('/login');
         }
 
-        // And failed attempts per username, from any IP (QA-SV-06). Keyed on the typed
+        // And failed attempts per username, from any IP. Keyed on the typed
         // name whether or not the account exists, so it reveals nothing.
         $userLimiter = $this->authsign()->loginUserLimiter();
         $userKey = AuthSign::loginUserKey($username);
@@ -55,15 +54,14 @@ final class AuthController extends BaseController
             return $this->seeOther('/login');
         }
 
-        // One full-cost password operation on every path (QA-SV-01).
+        // One full-cost password operation on every path.
         $account = (new AdminLogin($store))->attempt($username, $password);
         if ($account !== null) {
             $session = Yii::$app->getSession();
             $session->regenerateID(true);            // new session id on login (fixation)
             $this->request->getCsrfToken(true);      // and a new CSRF token
             unset($_SESSION['_reveal']);
-            $this->authsign()->sessionPolicy()->start($_SESSION, $account->username(), time(), $account); // QA-SV-05
-            $_SESSION['_role'] = $store->roleOf($account->username()); // a role change ends the session
+            $this->authsign()->sessionPolicy()->start($_SESSION, $account->username(), time(), $account);            $_SESSION['_role'] = $store->roleOf($account->username()); // a role change ends the session
             $store->audit('admin_login', $account->username(), null, 'ip=' . $ip);
             if ($store instanceof \AuthSign\Admin\AdminDirectory) {
                 try {
@@ -77,7 +75,7 @@ final class AuthController extends BaseController
         }
         $userLimiter->hit($userKey); // failures only
         // Record the username only when it is a real account: people sometimes type
-        // their password into the username field (QA-AS-10).
+        // their password into the username field.
         $known = $username !== '' && $store->findAdmin($username) !== null;
         $store->audit('admin_login_failed', $known ? $label : '(unknown user)', null, 'ip=' . $ip);
         $this->flash('err', Ui::t('Invalid username or password.'));

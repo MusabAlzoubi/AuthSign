@@ -11,7 +11,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * A broken configuration answers a generic 500 and never shows a config value
- * (AS-22 P14) — also with the most careless php.ini (display_errors on, exception
+ * — also with the most careless php.ini (display_errors on, exception
  * arguments kept in traces). Ported from the legacy front controller's tests.
  */
 final class StartupErrorsTest extends TestCase

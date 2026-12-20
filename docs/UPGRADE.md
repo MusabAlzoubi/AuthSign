@@ -15,7 +15,7 @@ Changes that consumers must act on. Details: [CHANGELOG.md](../CHANGELOG.md).
   write to a read. If the header is present and differs, the write scope is required.
 - `ClientTokenFilter` turns unexpected guard exceptions into `503` in enforce mode, and passes the
   request in report mode, instead of answering `500`.
-- **Key lifecycle (run `migrations/003_key_retired_at.sql`).** The JWKS publishes `active`, `next` and
+- **Key lifecycle (run `./yii migrate`).** The JWKS publishes `active`, `next` and
   keys retired within `AUTH_MAX_TTL + 60 s`. The issuer **refuses to sign** if its env key
   (`AUTH_SIGNING_KID`) is retired or deleted in the store, instead of re-publishing it. Rotation order:
   generate, deploy the new key to the issuer env, activate. Set `AUTH_SIGNING_KID` for the admin panel too:
@@ -53,13 +53,13 @@ Changes that consumers must act on. Details: [CHANGELOG.md](../CHANGELOG.md).
 - **Yii2 server (`Web_Code/AuthSign/`).** New env vars (documented in `Web_Code/AuthSign/README.md`):
   `AUTH_SERVER_COOKIE_KEY` (required for the dashboard), `AUTH_REDIS_*`, `AUTH_SIGNING_KEY_FILE`,
   `AUTH_ADMIN_LANG`, `AUTH_SERVER_DEBUG`, `AUTH_*_RUNTIME`.
-- **Admin roles (run `migrations/004_admin_role.sql`, or `./yii migrate`).** `admin_users.role` is
+- **Admin roles (run `./yii migrate`).** `admin_users.role` is
   `admin` (default, so existing admins keep full rights) or `viewer` (read only). The admin stores
   implement the new `AdminRoles` interface; custom `AdminStore` implementations may implement it too.
 - `PdoAdminStore::upsertClient` no longer fails with `SQLSTATE[HY093]` when PDO emulated prepares are off.
 - `FileCache::purgeExpired()` removes expired entries (`./yii cleanup/rate-limits`).
 - The new console command `./yii admin/add` requires admin passwords of at least 12 characters.
-- **Admin sign-in (QA-SV-01/05):** every attempt costs one password operation (new `AdminLogin`); stored
+- **Admin sign-in:** every attempt costs one password operation (new `AdminLogin`); stored
   hashes with an older cost are re-hashed at the next successful sign-in. `SessionPolicy::start()` takes an
   optional `AdminAccount`; when given, a password reset ends that account's other sessions.
 - `./yii admin/add` on an existing account keeps its role and enabled state unless `--role` is given.

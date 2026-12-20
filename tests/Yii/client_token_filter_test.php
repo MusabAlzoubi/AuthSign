@@ -21,7 +21,7 @@ function ctf_config(array $extra = []): array
     ], $extra);
 }
 
-test('filter: enforce mode without revocationsUrl is a config error (AS-02)', function (): void {
+test('filter: enforce mode without revocationsUrl is a config error', function (): void {
     $config = ctf_config();
     unset($config['revocationsUrl']);
     assertThrows(InvalidConfigException::class, static function () use ($config): void {
@@ -52,7 +52,7 @@ function ctf_run(string $realMethod, array $headers, string $route, ?\AuthSign\G
     foreach ($headers as $name => $value) {
         $request->headers->set($name, $value);
     }
-    // What Yii would report: the override wins (that is the SEC-06 problem).
+    // What Yii would report: the override wins (that is the problem).
     $request->method = isset($headers['X-Http-Method-Override']) ? strtoupper($headers['X-Http-Method-Override']) : $realMethod;
     Yii::$app = (object) ['request' => $request, 'response' => new \yii\web\Response(), 'params' => []];
     $_SERVER['REQUEST_METHOD'] = $realMethod;
@@ -81,7 +81,7 @@ function ctf_run(string $realMethod, array $headers, string $route, ?\AuthSign\G
     return [$allowed, Yii::$app->response->statusCode];
 }
 
-test('filter: X-Http-Method-Override cannot downgrade a write to a read scope (SEC-06)', function (): void {
+test('filter: X-Http-Method-Override cannot downgrade a write to a read scope', function (): void {
     [$guard, $builder] = guard_setup();
     $jwt = $builder->issue(G_ISS, G_AUD, 'reporting', 'pharmacy:read', 600);
 
@@ -97,7 +97,7 @@ test('filter: X-Http-Method-Override cannot downgrade a write to a read scope (S
     assertSame(403, $status);
 });
 
-test('filter: a guard exception is a 503 in enforce mode and passes in report mode (AS-12)', function (): void {
+test('filter: a guard exception is a 503 in enforce mode and passes in report mode', function (): void {
     $broken = (new ReflectionClass(\AuthSign\Guard\ResourceGuard::class))->newInstanceWithoutConstructor(); // check() will throw (uninitialised)
     [$ok, $status] = ctf_run('GET', ['X-Client-Token' => 'Bearer x.y.z'], 'pharmacy/list', $broken, 'enforce');
     assertFalse($ok);
@@ -107,7 +107,7 @@ test('filter: a guard exception is a 503 in enforce mode and passes in report mo
     assertTrue($ok);
 });
 
-test('filter: enforce-mode rejections are logged with route, status and unverified client id (SEC-13)', function (): void {
+test('filter: enforce-mode rejections are logged with route, status and unverified client id', function (): void {
     [$guard, $builder] = guard_setup();
     $jwt = $builder->issue(G_ISS, G_AUD, 'reporting', 'pharmacy:read', 600);
     Yii::$logs = [];
@@ -121,7 +121,7 @@ test('filter: enforce-mode rejections are logged with route, status and unverifi
     assertFalse(strpos($line, $jwt) !== false, 'token never logged');
 });
 
-test('filter: scope overrides from a JSON file, inline map on top; a bad file is a config error (OBS-SP-01)', function (): void {
+test('filter: scope overrides from a JSON file, inline map on top; a bad file is a config error', function (): void {
     $file = sys_get_temp_dir() . '/authsign-ovr-' . bin2hex(random_bytes(4)) . '.json';
     file_put_contents($file, '{"Orders/Item/remove-item": "orders:write", "claim/order/cancel-order": "claim:write"}');
     $filter = new ClientTokenFilter(ctf_config([

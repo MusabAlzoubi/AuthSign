@@ -191,7 +191,7 @@ test('scope catalog stores: array and file round-trip; a planted file is refused
     chmod($dir . '/catalog.json', 0666);
     assertThrows(\RuntimeException::class, function () use ($dir): void {
         new FileScopeCatalogStore($dir . '/catalog.json');
-    }, 'world-writable file refused (SEC-14)');
+    }, 'world-writable file refused');
     @unlink($dir . '/catalog.json');
     @rmdir($dir);
 });
@@ -223,11 +223,11 @@ test('scope catalog service: import replaces the catalog, reports changes and is
     });
     assertSame(7, count($service->catalog()->modules()), 'a failed import changes nothing');
     $rows = $admin->recentAudit(10);
-    assertSame(['scope_catalog_import_refused', 'scope_catalog_imported'], array_column($rows, 'event'), 'refused imports are audited too (QA-SP-06)');
+    assertSame(['scope_catalog_import_refused', 'scope_catalog_imported'], array_column($rows, 'event'), 'refused imports are audited too');
     assertSame('bad No usable operations were found in the document.', $rows[0]['reason']);
 });
 
-test('catalog source label: credentials are removed before truncation, up to the last @ (QA-SP-03)', function (): void {
+test('catalog source label: credentials are removed before truncation, up to the last @', function (): void {
     $long = 'url:https://svc:' . str_repeat('p', 130) . '@host.example/swagger.json';
     $label = ScopeCatalogService::source($long);
     assertSame('url:https://host.example/swagger.json', $label);
@@ -242,7 +242,7 @@ test('catalog source label: credentials are removed before truncation, up to the
     assertFalse(strpos((string) $admin->recentAudit(1)[0]['reason'], 'ppp') !== false, 'nothing of the password in the audit log');
 });
 
-test('catalog parser: hostile files within the size limit are refused, not fatal, at memory_limit=128M (QA-SP-04)', function (): void {
+test('catalog parser: hostile files within the size limit are refused, not fatal, at memory_limit=128M', function (): void {
     $dir = sys_get_temp_dir() . '/authsign-mem-' . bin2hex(random_bytes(4));
     mkdir($dir, 0700);
     $script = $dir . '/parse.php';
@@ -279,7 +279,7 @@ test('catalog parser: hostile files within the size limit are refused, not fatal
     rmdir($dir);
 });
 
-test('catalog stores: the in-transaction callback (audit row) failing leaves the catalog unchanged (QA-SP-06)', function (): void {
+test('catalog stores: the in-transaction callback (audit row) failing leaves the catalog unchanged', function (): void {
     $dir = sys_get_temp_dir() . '/authsign-tx-' . bin2hex(random_bytes(4));
     foreach ([new ArrayScopeCatalogStore(), new FileScopeCatalogStore($dir . '/c.json')] as $store) {
         $store->replace([['module' => 'old', 'name' => 'Old', 'endpoints' => []]], 'first', 1);

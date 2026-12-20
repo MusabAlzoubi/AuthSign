@@ -92,7 +92,7 @@ final class KeyPublication
         return $this->reason;
     }
 
-    /** One bad row must not sink the whole set (AS-15): skip it. */
+    /** One bad row must not sink the whole set: skip it. */
     private static function parse(string $jwkJson, string $kid): ?KeyPair
     {
         $jwk = json_decode($jwkJson, true);

@@ -6,7 +6,7 @@ namespace AuthSign\Scope\Catalog;
 
 /**
  * Does an action name look like it changes data? Used only to SUGGEST an override for
- * GET operations (OBS-SP-01); a suggestion is never applied automatically.
+ * GET operations; a suggestion is never applied automatically.
  *
  * The name is split into words (camelCase, kebab-case, snake_case). It is suspect when
  * it does not start with a read verb (get, list, find …) and one of its words is a

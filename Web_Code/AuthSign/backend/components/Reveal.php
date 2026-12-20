@@ -9,7 +9,7 @@ use yii\web\Cookie;
 
 /**
  * One-time display of a new client secret or private key, with POST-redirect-GET
- * (QA-AS-05) and without keeping the plaintext at rest (AS-06):
+ * and without keeping the plaintext at rest:
  *
  *  - The POST that creates the value encrypts it with a fresh random key K
  *    (Yii Security: AES + HMAC). The session — which may live in Redis — keeps

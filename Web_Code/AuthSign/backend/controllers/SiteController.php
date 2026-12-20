@@ -14,7 +14,7 @@ use yii\web\HttpException;
 /**
  * Dashboard error page. Never shows internal detail: an unexpected exception (a
  * store that refuses its state dir, a database outage, a failed write while
- * auditing a login — QA-AS-04) is a plain "Internal error" page, logged by class.
+ * auditing a login) is a plain "Internal error" page, logged by class.
  */
 final class SiteController extends Controller
 {

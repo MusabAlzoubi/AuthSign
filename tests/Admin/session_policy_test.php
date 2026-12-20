@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AuthSign\Admin\AdminAccount;
 use AuthSign\Admin\Http\SessionPolicy;
 
-test('admin session: valid while enabled and within idle/absolute limits (AS-11)', function (): void {
+test('admin session: valid while enabled and within idle/absolute limits', function (): void {
     $policy = new SessionPolicy(900, 28800);
     $account = new AdminAccount('root', 'x', true);
     $session = [];
@@ -42,7 +42,7 @@ test('admin session: idle and absolute timeouts', function (): void {
     assertFalse($policy->check($session, $account, 1000 + 3601), 'absolute, despite activity');
 });
 
-test('admin session: a password change ends sessions bound to the old password (QA-SV-05)', function (): void {
+test('admin session: a password change ends sessions bound to the old password', function (): void {
     $policy = new SessionPolicy();
     $old = new AdminAccount('root', password_hash('old-password-1', PASSWORD_BCRYPT, ['cost' => 4]), true);
     $new = new AdminAccount('root', password_hash('new-password-1', PASSWORD_BCRYPT, ['cost' => 4]), true);

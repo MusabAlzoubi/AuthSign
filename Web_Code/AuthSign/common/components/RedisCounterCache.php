@@ -10,7 +10,7 @@ use yii\redis\Connection;
 
 /**
  * Shared rate-limit counters in Redis, so a limit holds across every issuer node
- * behind the load balancer (AS-08/AS-09 across a cluster).
+ * behind the load balancer (across a cluster).
  *
  * increment() is one atomic Lua script: INCR, and EXPIRE only when the key is new,
  * so the TTL runs from the first hit and is never extended (the AtomicCounter

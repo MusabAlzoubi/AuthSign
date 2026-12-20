@@ -63,7 +63,7 @@ final class TokenVerifier
         } catch (\Throwable $e) {
             // Anything else raised while parsing attacker-supplied input (bad base64url,
             // a DER/openssl error, a type error on odd claim values) is a bad token,
-            // never an outage: 401, not 503/500 (AS-10).
+            // never an outage: 401, not 503/500.
             throw new InvalidTokenException('Token is malformed.', 0, $e);
         }
     }

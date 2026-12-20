@@ -20,7 +20,7 @@ final class IssuerBootstrap
         try {
             $authsign->issuer();
         } catch (\Throwable $e) {
-            // Our own messages only: never the PDO message, a trace, or a config value (AS-22).
+            // Our own messages only: never the PDO message, a trace, or a config value.
             error_log('AuthSign issuer: startup failed: ' . ($e instanceof \RuntimeException && !$e instanceof \PDOException ? $e->getMessage() : get_class($e)));
             JsonResponse::serverError(Yii::$app->getResponse());
 

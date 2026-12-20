@@ -7,13 +7,13 @@ namespace AuthSign\Admin\Http;
 use AuthSign\Admin\AdminAccount;
 
 /**
- * Admin session lifetime rules (AS-11). A session is valid only while:
+ * Admin session lifetime rules. A session is valid only while:
  *   - the account still exists and is enabled (re-checked on EVERY request, so
  *     disabling an admin ends their sessions at once);
  *   - it has been used within the idle timeout (default 15 min);
  *   - it is younger than the absolute timeout (default 8 h);
  *   - the account's password hash is the one it signed in with, when start() was
- *     given the account: a password reset ends every other session (QA-SV-05).
+ *     given the account: a password reset ends every other session.
  * Works on the session array passed in (normally $_SESSION), so it is testable.
  */
 final class SessionPolicy

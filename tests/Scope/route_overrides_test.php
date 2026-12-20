@@ -64,7 +64,7 @@ test('route map: URL rules are read as text (never executed), params and bad rou
     }, 'no config files');
 });
 
-test('catalog + overrides: the catalog shows what the guard will require (QA-SP-01, OBS-SP-01)', function (): void {
+test('catalog + overrides: the catalog shows what the guard will require', function (): void {
     [$svc, $admin] = overrideService();
     $e = overrideEndpoints($svc);
     assertTrue($e['GET /v1/index.php/Orders/removeItem']['suspect'], 'suspect even before the route map');

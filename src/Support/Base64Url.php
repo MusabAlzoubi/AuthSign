@@ -36,7 +36,7 @@ final class Base64Url
             throw new JwtException('Invalid base64url input.');
         }
         // Canonical only: unused trailing bits must be zero, so each byte string has
-        // exactly one encoding (AS-07: otherwise a token string is malleable).
+        // exactly one encoding (otherwise a token string is malleable).
         if (self::encode($decoded) !== rtrim($text, '=')) {
             throw new JwtException('Non-canonical base64url input.');
         }

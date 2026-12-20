@@ -13,7 +13,7 @@ use AuthSign\Jwt\Exception\SignatureException;
  * JOSE requires the signature to be the fixed 64-byte concatenation R||S, while openssl
  * produces and consumes the ASN.1/DER ECDSA-Sig-Value. This class converts between the two.
  *
- * Signatures are canonical (AS-07): sign() always emits low-S (s <= n/2), and
+ * Signatures are canonical: sign() always emits low-S (s <= n/2), and
  * verify() rejects r or s outside [1, n-1] and any high-S signature, so a valid
  * token has exactly one signature encoding (no (r, n-s) twin).
  */

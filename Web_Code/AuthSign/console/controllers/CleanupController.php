@@ -10,7 +10,7 @@ use yii\console\Controller;
 use yii\console\ExitCode;
 
 /**
- * Housekeeping (QA-AS-03).
+ * Housekeeping.
  *
  *   ./yii cleanup/rate-limits [--dir=PATH]
  *       Deletes expired rate-limit counter files (and stale temp files) from the

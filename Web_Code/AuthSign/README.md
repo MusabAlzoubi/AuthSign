@@ -122,7 +122,7 @@ at real data.
 ## Database and first admin
 
 ```bash
-./yii migrate                       # applies ../../migrations/*.sql in order (history: authsign_migration)
+./yii migrate                       # applies console/migrations in order (history: authsign_migration)
 ADMIN_PASSWORD='…' ./yii admin/add alice     # or type the password on stdin; min 12 characters
                                     # on an existing account this resets the password: role and
                                     # enabled state are kept unless --role is given; its other
@@ -262,7 +262,7 @@ authoritative**: either grammar above, lowercased, de-duplicated, at most 200 sc
 client can reach*. Catalog text is untrusted input: it is cleaned on import, escaped in every view, and
 only ever set with `textContent` in `js/scope-picker.js`; the CSP is unchanged (no inline script).
 
-Storage: table `scope_catalog` (migration `005_scope_catalog.sql`, one row per module, endpoints as
+Storage: table `scope_catalog` (migration `m261220_000005`, one row per module, endpoints as
 JSON) or, with the file store, `AUTH_SCOPE_CATALOG_FILE`. The issuer and the guard never read it.
 
 ### Route overrides (GET operations that change data)
@@ -324,7 +324,7 @@ never silently falls back to the verb rule. Clients that already hold `module:re
 overridden route once the API reloads the map: check the report-mode deny log first. Long term, such actions
 belong on POST/DELETE.
 
-Storage: tables `scope_overrides` and `scope_route_map` (migration `006_scope_overrides.sql`), or the
+Storage: tables `scope_overrides` and `scope_route_map` (migration `m261220_000006`), or the
 catalog file with the file store.
 
 ## Dashboard, tokens, failures and admin users
@@ -638,7 +638,7 @@ GET/HEAD/OPTIONS تحتاج `module:read` وبقية الطرق `module:write`،
 إليه*. نصوص الدليل مدخلات غير موثوقة: تُنظَّف عند الاستيراد، وتُهرَّب في كل صفحة، ولا تُكتب في
 `js/scope-picker.js` إلا عبر `textContent`؛ سياسة CSP لم تتغير (لا سكربت داخلي).
 
-التخزين: جدول `scope_catalog` (الترحيل `005_scope_catalog.sql`) أو، مع مخزن الملفات، `AUTH_SCOPE_CATALOG_FILE`.
+التخزين: جدول `scope_catalog` (الترحيل `m261220_000005`) أو، مع مخزن الملفات، `AUTH_SCOPE_CATALOG_FILE`.
 المُصدِر والحارس لا يقرآنه أبداً.
 
 ### تجاوزات المسارات (عمليات GET التي تغيّر البيانات)
@@ -681,7 +681,7 @@ urlManager في `<version>/modules/<Module>/config/main.php`، مثل
 المفقود أو غير الصالح خطأ إعداد عند التشغيل. التطبيقات التي لديها `module:read` تفقد الوصول للمسار المُتجاوَز بعد
 تحميل الخريطة: راجع سجل الرفض في وضع report أولاً. على المدى البعيد مكان هذه الإجراءات هو POST/DELETE.
 
-التخزين: الجدولان `scope_overrides` و`scope_route_map` (الترحيل `006_scope_overrides.sql`).
+التخزين: الجدولان `scope_overrides` و`scope_route_map` (الترحيل `m261220_000006`).
 
 ## لوحة المعلومات والرموز والإخفاقات والمستخدمون الإداريون
 

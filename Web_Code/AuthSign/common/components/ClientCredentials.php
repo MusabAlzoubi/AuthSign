@@ -34,6 +34,5 @@ final class ClientCredentials
             }
         }
 
-        return [FormFields::value($post['client_id'] ?? ''), FormFields::value($post['client_secret'] ?? '')]; // QA-SV-04
-    }
+        return [FormFields::value($post['client_id'] ?? ''), FormFields::value($post['client_secret'] ?? '')];    }
 }

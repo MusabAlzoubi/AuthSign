@@ -9,7 +9,7 @@ namespace common\components;
  * contract of the legacy issuer is kept exactly:
  *
  *  - The method is the real transport method ($_SERVER['REQUEST_METHOD']), never a
- *    `_method` body field or an X-Http-Method-Override header (SEC-06).
+ *    `_method` body field or an X-Http-Method-Override header.
  *  - The path is normalised the way the legacy issuer does it: trailing slashes are
  *    dropped, anything up to a `/index.php` segment is removed, and the path is NOT
  *    percent-decoded (`/oauth/%74oken` is not `/oauth/token`). The dashboard decodes

@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AuthSign\Client\Cache\FileCache;
 use AuthSign\Issuer\RateLimiter;
 
-test('file cache: purgeExpired removes expired counters and stale temp files, keeps live ones (QA-AS-03)', function (): void {
+test('file cache: purgeExpired removes expired counters and stale temp files, keeps live ones', function (): void {
     $dir = sys_get_temp_dir() . '/authsign-purge-' . bin2hex(random_bytes(4));
     $cache = new FileCache($dir);
     try {

@@ -21,7 +21,7 @@ final class Jwks
 
     /**
      * Keys read from a JWKS document but not yet turned into openssl keys:
-     * kid => [x, y]. Building a public key costs ~0.5 ms each (PERF-01), so only
+     * kid => [x, y]. Building a public key costs ~0.5 ms each, so only
      * the key a token actually names is built, on first use.
      *
      * @var array<string,array{0:string,1:string}>
@@ -90,7 +90,7 @@ final class Jwks
     /**
      * Parse a JWKS JSON document into public keys. Unknown key types and curves,
      * malformed coordinates and repeated kids are skipped, so one bad entry does
-     * not sink the whole set (AS-15). Keys with a kid are built lazily on first use;
+     * not sink the whole set. Keys with a kid are built lazily on first use;
      * one whose point turns out not to be on the curve is then treated as unknown.
      *
      * @throws JwtException when the document itself is not valid JSON.

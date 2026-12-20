@@ -24,7 +24,7 @@ final class FileAdminStore implements AdminStore, AdminRoles, AdminDirectory, Cl
 
     /**
      * @throws \RuntimeException when the file or its directory is not owned by this
-     *         user or is writable by others (it could have been planted) (SEC-14)
+     *         user or is writable by others (it could have been planted)
      */
     public function __construct(string $path, ?Clock $clock = null)
     {
@@ -44,7 +44,7 @@ final class FileAdminStore implements AdminStore, AdminRoles, AdminDirectory, Cl
 
     /**
      * Write the snapshot atomically. A failed write THROWS: a change (e.g. a
-     * revocation) must never be reported as done when it was not saved (SEC-14).
+     * revocation) must never be reported as done when it was not saved.
      */
     private function persist(): void
     {

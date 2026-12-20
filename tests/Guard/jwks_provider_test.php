@@ -20,7 +20,7 @@ function jwksp_setup(): array
     return [$provider, $http, $clock];
 }
 
-test('jwks: during an issuer outage, at most one fetch per throttle window (AS-04)', function (): void {
+test('jwks: during an issuer outage, at most one fetch per throttle window', function (): void {
     [$provider, $http, $clock] = jwksp_setup();
     $provider->current();
     $http->mode = 'throw';
@@ -55,12 +55,12 @@ test('jwks: outage with no cached copy fails closed, still without hammering', f
     assertSame(1, $http->calls);
 });
 
-test('jwks: the parsed key set is memoised per process (PERF-01)', function (): void {
+test('jwks: the parsed key set is memoised per process', function (): void {
     [$provider] = jwksp_setup();
     assertTrue($provider->current() === $provider->current());
 });
 
-test('jwks: one malformed key and a duplicate kid do not sink the set (AS-15)', function (): void {
+test('jwks: one malformed key and a duplicate kid do not sink the set', function (): void {
     $good = KeyPair::generate('good');
     $other = KeyPair::generate('other');
     $doc = ['keys' => [

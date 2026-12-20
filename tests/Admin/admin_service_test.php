@@ -161,7 +161,7 @@ test('admin accounts verify by password hash', function (): void {
     assertFalse($store->findAdmin('ghost') !== null);
 });
 
-test('client TTL is validated against the issuer max TTL, not a separate 24h limit (AS-17)', function (): void {
+test('client TTL is validated against the issuer max TTL, not a separate 24h limit', function (): void {
     $clock = new FixedClock(1_800_000_000);
     $svc = new AdminService(new ArrayAdminStore($clock), $clock, 3600);
     $svc->createClient('ok-ttl', 'x', null, ['a:read'], 3600, 'admin');

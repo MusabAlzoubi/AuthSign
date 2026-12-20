@@ -109,7 +109,7 @@ final class DashboardSecurityTest extends DashboardTestCase
     }
 
     /**
-     * QA-SV-01: an unknown, empty or disabled username, an empty password and a wrong
+     * an unknown, empty or disabled username, an empty password and a wrong
      * password all cost one full password operation, so timing does not tell them apart.
      */
     public function testLoginTimingDoesNotRevealWhichUsernamesExist(): void
@@ -142,7 +142,7 @@ final class DashboardSecurityTest extends DashboardTestCase
         $this->assertSame(0, (int) TestEnv::pdo()->query("SELECT COUNT(*) FROM audit_log WHERE event = 'admin_login'")->fetchColumn());
     }
 
-    /** QA-SV-05: a password reset ends the account's other sessions; the new password works. */
+    /** a password reset ends the account's other sessions; the new password works. */
     public function testPasswordResetEndsExistingSessions(): void
     {
         $node = self::node();
@@ -163,7 +163,7 @@ final class DashboardSecurityTest extends DashboardTestCase
     }
 
     /**
-     * QA-SV-06: failed sign-ins are limited per username across IPs (trusted-proxy XFF
+     * failed sign-ins are limited per username across IPs (trusted-proxy XFF
      * gives each attempt its own client IP), only failures count, and the block is
      * bounded by the window.
      */
@@ -199,7 +199,7 @@ final class DashboardSecurityTest extends DashboardTestCase
 
     public function testStoreFailureDuringLoginIsAPlain500(): void
     {
-        // QA-AS-04: an unsafe state dir makes the store throw while the login is processed.
+        // an unsafe state dir makes the store throw while the login is processed.
         $bad = TestEnv::newDir('unsafe');
         chmod($bad, 0777);
         $node = self::node(['AUTH_ADMIN_STORE' => 'file', 'AUTH_ADMIN_FILE' => $bad . '/admin.json']);

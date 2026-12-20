@@ -40,7 +40,7 @@ test('retryAfter is within the window', function (): void {
     assertTrue($after >= 1 && $after <= 60);
 });
 
-test('rate limiter exceeded() only reads: count failures by checking first, then hitting (QA-SV-06)', function (): void {
+test('rate limiter exceeded() only reads: count failures by checking first, then hitting', function (): void {
     $dir = sys_get_temp_dir() . '/authsign-rl-peek-' . bin2hex(random_bytes(4));
     $clock = new FixedClock(1_000_000);
     foreach (['array' => new ArrayCache(), 'file' => new \AuthSign\Client\Cache\FileCache($dir)] as $kind => $cache) {

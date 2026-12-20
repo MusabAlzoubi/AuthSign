@@ -44,6 +44,5 @@ secrets/
 Thumbs.db
 /.claude/
 
-# Internal architecture analysis stays on the workstation; only the push log is tracked.
-/docs/auth-architecture/*
-!/docs/auth-architecture/GITHUB_PUSH_LOG.md
+# Internal architecture analysis and process logs stay on the workstation.
+/docs/auth-architecture/

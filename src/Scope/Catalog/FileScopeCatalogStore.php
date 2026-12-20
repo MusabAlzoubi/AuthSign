@@ -9,7 +9,7 @@ use AuthSign\Support\SecurePath;
 /**
  * JSON-file catalog store for a local / single-node setup (next to the
  * FileAdminStore). The file and its directory must be owned by this user and not
- * writable by others (SEC-14); a failed write throws.
+ * writable by others; a failed write throws.
  */
 final class FileScopeCatalogStore implements ScopeCatalogStore
 {

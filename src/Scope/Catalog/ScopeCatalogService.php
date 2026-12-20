@@ -256,7 +256,7 @@ final class ScopeCatalogService
             $before[(string) $m['module']] = true;
         }
 
-        // The audit row is written in the same transaction as the catalog (QA-SP-06).
+        // The audit row is written in the same transaction as the catalog.
         $this->store->replace($result->modules(), $source, $this->clock->now(), function () use ($source, $result, $actor): void {
             $this->audit->audit('scope_catalog_imported', $actor, null, mb_substr(sprintf(
                 '%s modules=%d endpoints=%d skipped=%d',
@@ -309,7 +309,7 @@ final class ScopeCatalogService
     /**
      * A short label for where the document came from. Credentials (user:password@, up to
      * the LAST "@" of the authority), query and fragment are removed BEFORE the text is
-     * cut to length, so no part of a password can survive (QA-SP-03).
+     * cut to length, so no part of a password can survive.
      */
     public static function source(string $source): string
     {

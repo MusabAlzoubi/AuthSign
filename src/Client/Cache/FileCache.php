@@ -19,7 +19,7 @@ final class FileCache implements Cache, AtomicCounter
 
     /**
      * @throws \RuntimeException when the directory cannot be created, or exists but is
-     *         not owned by this user / is writable by others (SEC-14, AS-16)
+     *         not owned by this user / is writable by others
      */
     public function __construct(string $dir)
     {
@@ -48,7 +48,7 @@ final class FileCache implements Cache, AtomicCounter
             return null;
         }
 
-        // Only scalars/arrays are ever cached: never instantiate objects (AS-16).
+        // Only scalars/arrays are ever cached: never instantiate objects.
         $value = @unserialize(substr($raw, $nl + 1), ['allowed_classes' => false]);
 
         return $value === false ? null : $value;
@@ -112,7 +112,7 @@ final class FileCache implements Cache, AtomicCounter
     }
 
     /**
-     * Delete expired entries (QA-AS-03). Rate-limit counter keys carry their window
+     * Delete expired entries. Rate-limit counter keys carry their window
      * number and are only ever incremented, so without this the directory grows by
      * one file per id per window. Run it from cron (e.g. every 10 minutes). Entries
      * that are still valid, never expire, or are locked by a writer are kept; stray

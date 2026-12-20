@@ -39,7 +39,7 @@ use yii\base\Component;
  *
  * Bootstrap errors carry only our own messages (a missing config NAME, "Database
  * connection failed.") — never a DSN, user, password or PEM — and the builders take
- * no secret as an argument, so none can appear in a trace frame (AS-22).
+ * no secret as an argument, so none can appear in a trace frame.
  */
 final class AuthSign extends Component
 {
@@ -162,7 +162,7 @@ final class AuthSign extends Component
      * node-local FileCache only (per-node limits, as with the legacy issuer).
      *
      * @return Cache&AtomicCounter
-     * @throws \RuntimeException when the local cache directory is unsafe (SEC-14)
+     * @throws \RuntimeException when the local cache directory is unsafe
      */
     public function counters()
     {
@@ -228,7 +228,7 @@ final class AuthSign extends Component
     }
 
     /**
-     * Security events (SEC-13): one `authsign.security {json}` line each in the PHP
+     * Security events: one `authsign.security {json}` line each in the PHP
      * error log — the format of the legacy issuer, so SIEM parsing is unchanged.
      *
      * @param array<string,mixed> $context
@@ -332,7 +332,7 @@ final class AuthSign extends Component
     }
 
     /**
-     * Failed sign-ins per username (QA-SV-06), on the same shared counters, so guessing
+     * Failed sign-ins per username, on the same shared counters, so guessing
      * spread over many IPs is bounded too. Only failures are counted, and the window is
      * fixed, so the most an attacker can do to the real admin is block their sign-in
      * until the window ends (default 20 failures, 15 minutes).

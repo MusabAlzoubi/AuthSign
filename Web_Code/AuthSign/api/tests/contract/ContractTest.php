@@ -117,7 +117,7 @@ final class ContractTest extends TestCase
             ['introspect unauthenticated', 'POST', '/oauth/introspect', 'token=x', self::FORM],
             ['introspect wrong secret', 'POST', '/oauth/introspect', 'token=x', self::FORM + self::basic('app-one', 'nope')],
             ['introspect via GET', 'GET', '/oauth/introspect', null, []],
-            // Malformed input (QA-SV-04): array-valued fields, empty/odd bodies, oversized fields.
+            // Malformed input: array-valued fields, empty/odd bodies, oversized fields.
             ['grant_type array', 'POST', '/oauth/token', 'grant_type[]=client_credentials', self::FORM + $one],
             ['credentials as arrays', 'POST', '/oauth/token', $tok . '&client_id[]=app-one&client_secret[]=' . rawurlencode(self::$secrets['app-one']), self::FORM],
             ['credentials as keyed arrays', 'POST', '/oauth/token', $tok . '&client_id[a]=app-one&client_secret[b][c]=x', self::FORM],
@@ -352,7 +352,7 @@ final class ContractTest extends TestCase
         $this->assertSame(200, $byName['victim correct secret after failures']['status']);
         $this->assertTrue($byName['introspect valid']['body']['active']);
         $this->assertSame(429, $byName['introspect over ip limit']['status']);
-        $this->assertArrayNotHasKey(500, $statuses, 'malformed input is never a 500 (QA-SV-04)');
+        $this->assertArrayNotHasKey(500, $statuses, 'malformed input is never a 500');
         foreach (['grant_type array' => 400, 'credentials as arrays' => 401, 'credentials as keyed arrays' => 401,
                   'scope array' => 400, 'introspect token array' => 200, 'introspect caller as arrays' => 401] as $case => $code) {
             $this->assertSame($code, $byName[$case]['status'], $case);

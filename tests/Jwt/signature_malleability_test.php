@@ -40,7 +40,7 @@ test('es256: sign() always produces low-S signatures that verify', function (): 
     }
 });
 
-test('es256: the high-S twin (r, n-s) of a valid signature is rejected (AS-07 P1)', function (): void {
+test('es256: the high-S twin (r, n-s) of a valid signature is rejected', function (): void {
     $key = KeyPair::generate('k');
     $sig = Es256::sign('m', $key->privateKey());
     $twin = substr($sig, 0, 32) . p256_negate(substr($sig, 32));
@@ -83,7 +83,7 @@ test('es256: Wycheproof-style edge vectors are rejected', function (): void {
     }
 });
 
-test('base64url: non-canonical trailing bits are rejected (AS-07 P2)', function (): void {
+test('base64url: non-canonical trailing bits are rejected', function (): void {
     assertSame('f', Base64Url::decode('Zg'));
     assertThrows(JwtException::class, static function (): void {
         Base64Url::decode('Zh'); // same byte, non-zero unused bits
@@ -109,7 +109,7 @@ test('token: a bit-flipped (non-canonical) signature string is rejected', functi
     });
 });
 
-test('guard: malformed tokens are 401 invalid_token, never 503 (AS-10 P9)', function (): void {
+test('guard: malformed tokens are 401 invalid_token, never 503', function (): void {
     [$guard] = guard_setup();
     foreach (['a*b.c.d', 'eyJ.eyJ.***', 'e30.e30.e30', "\x00.\x01.\x02", 'a.b.c'] as $bad) {
         $r = $guard->check('pharmacy/get-list', 'GET', 'Bearer ' . $bad);

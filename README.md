@@ -18,10 +18,11 @@
 4. [Admin Panel Notes](#admin-panel-notes)
 5. [Rest API](#rest-api)
 6. [The package (guard and client)](#the-package-guard-and-client)
-7. [Repository layout](#repository-layout)
-8. [Testing](#testing)
-9. [Releases](#releases)
-10. [References](#references)
+7. [Integration (Hakeem API and portals)](#integration-hakeem-api-and-portals)
+8. [Repository layout](#repository-layout)
+9. [Testing](#testing)
+10. [Releases](#releases)
+11. [References](#references)
 
 ---
 
@@ -202,8 +203,15 @@ GRANT ALL PRIVILEGES ON authsign.* TO 'authsign'@'localhost';
 
 **4. Configure the environment**
 
-All configuration is in environment variables (web server / PHP-FPM pool, or a systemd/Docker env file
-readable only by the service user). Never put them in a committed file.
+All configuration is in `AUTH_*` environment variables. Choose one way:
+
+- **`.env` file** (simplest): `cp .env.example .env`, edit it, then `chmod 600 .env` (owner = the
+  service user). `.env` is git-ignored; `.env.example` lists every variable with a comment.
+- **Real environment variables** (web server / PHP-FPM pool, systemd or Docker). They always win over
+  `.env`, so production can set them and keep no file at all.
+
+The private signing key is always a file (`AUTH_SIGNING_KEY_FILE`), never a value in `.env`. One-shot
+passwords (`ADMIN_PASSWORD`, `SEED_*_PASSWORD`) are read from the real environment only.
 
 ```bash
 AUTH_DB_DSN='mysql:host=127.0.0.1;dbname=authsign'
@@ -245,7 +253,7 @@ Apply the above migrations? (yes|no) [no]:yes
 Migrated up successfully.
 ```
 
-The migrations run the SQL files in `migrations/` (`001…008`), so the schema is defined once.
+The schema is defined once, in `Web_Code/AuthSign/console/migrations` (`m261220_000001…000008`).
 Rolling back is refused.
 
 **6. Seed the first accounts (first installation only)**
@@ -413,7 +421,7 @@ Errors follow RFC 6749: `400 invalid_request`, `401 invalid_client`, `400 invali
 ```
 
 PHP 7.4+ with `ext-openssl` and `ext-json`, **no other runtime dependency**. A Composer install gets
-only `src/`, `migrations/`, `autoload.php`, `composer.json`, `LICENSE` and this README
+only `src/`, `autoload.php`, `composer.json`, `LICENSE` and this README
 (`.gitattributes` export-ignore). Yii integration: `AuthSign\Yii\ClientTokenFilter` (guard) and
 `AuthSign\Yii\AuthClient` (client); examples in `examples/yii-*-config.php`.
 
@@ -435,12 +443,55 @@ $claims->scope()->grants('orders:read');
 Try it without Composer: `php examples/demo.php` (issue, publish, verify) and
 `php examples/pilot/pilot.php` (key, client, token, revoke, audit).
 
+## Integration (Hakeem API and portals)
+
+Both sides install the package (see above) and read their values from the environment.
+
+**Protected API (e.g. Hakeem API): the guard.** Attach `ClientTokenFilter` as a behaviour of the base
+controller. It verifies the token locally (JWKS), checks the scope for the route and HTTP method, and
+polls the revocation list (≤ 60 s). Roll out with `mode` = `report` (log only), read the deny log, then
+switch to `enforce`. Full example: `examples/yii-hakeemapi-config.php`.
+
+```php
+'clientAuth' => [
+    'class'          => \AuthSign\Yii\ClientTokenFilter::class,
+    'issuer'         => getenv('AUTH_ISSUER_URL'),
+    'audience'       => getenv('AUTH_AUDIENCE'),
+    'jwksUrl'        => getenv('AUTH_ISSUER_URL') . '/.well-known/jwks.json',
+    'revocationsUrl' => getenv('AUTH_ISSUER_URL') . '/oauth/revocations',
+    'public'         => ['site/*'],                       // routes that need no token
+    'scopeOverridesFile' => '@common/config/scope-overrides.json', // exported from the dashboard
+    'cache'          => 'cache',
+    'mode'           => getenv('AUTH_MODE') ?: 'report',  // off | report | enforce
+],
+```
+
+**Calling application (portal, mobile backend, service): the client.** Register it in the dashboard,
+then configure `AuthClient`. It fetches a token with client_credentials, caches it until shortly before
+expiry, refreshes once for all workers, and retries once on `invalid_token`. The secret stays on the
+server; never put it in a mobile app or a JavaScript bundle. Full example: `examples/yii-consumer-config.php`.
+
+```php
+'authSign' => [
+    'class'        => \AuthSign\Yii\AuthClient::class,
+    'tokenUrl'     => getenv('AUTH_TOKEN_URL'),
+    'clientId'     => getenv('AUTH_CLIENT_ID'),
+    'clientSecret' => getenv('AUTH_CLIENT_SECRET'),
+    'scope'        => 'orders:read',
+    'cache'        => 'cache',
+    'mutex'        => 'mutex',
+],
+// usage: $headers['Authorization'] = 'Bearer ' . Yii::$app->authSign->token();
+```
+
+The token proves **which application** is calling. Which **user** may do what stays with the user
+session and RBAC: a request is allowed only when the application scope and the user's role both allow it.
+
 ## Repository layout
 
 ```
 authsign/
 ├── src/                     package: Jwt, Guard, Client, Issuer, Scope, Admin, Yii
-├── migrations/              001…008 *.sql — the database schema (single source)
 ├── tests/                   package tests: php tests/run.php
 ├── examples/                demo, pilot, Yii config examples
 ├── docs/                    DESIGN.md, TODO.md, UPGRADE.md
@@ -448,8 +499,9 @@ authsign/
 └── Web_Code/AuthSign/       service (Yii2 advanced)
     ├── api/                 issuer endpoints        (web root: api/web)
     ├── backend/             admin panel             (web root: backend/web)
-    ├── console/             ./yii commands and migrations
+    ├── console/             ./yii commands, migrations (the schema) and the seeder
     ├── common/              shared components and config
+    ├── .env.example         every configuration variable (copy to .env)
     ├── environments/        dev / prod templates for ./init
     ├── docker/              multi-node trial (2 issuers, 2 panels, LB, MySQL, Redis)
     └── tests/               run-docker.sh (PHP 7.4 and 8.4)

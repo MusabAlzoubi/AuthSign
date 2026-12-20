@@ -6,7 +6,7 @@ namespace AuthSign\Issuer;
 
 /**
  * Normalises a parsed form body ($_POST) for the token and introspection endpoints
- * (QA-SV-04). PHP turns `client_id[]=a` into an array; the issuer used to cast such
+ *. PHP turns `client_id[]=a` into an array; the issuer used to cast such
  * a field with (string), which yields the literal "Array" plus a PHP warning (and a
  * 500 under frameworks that turn warnings into exceptions).
  *

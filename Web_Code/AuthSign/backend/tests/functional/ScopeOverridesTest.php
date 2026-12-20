@@ -9,7 +9,7 @@ use common\tests\_support\HttpClient;
 use common\tests\_support\HttpServer;
 use common\tests\_support\TestEnv;
 
-/** Route overrides (OBS-SP-01, QA-SP-01): suggestions, accept, manual edit, export, badges, roles. */
+/** Route overrides: suggestions, accept, manual edit, export, badges, roles. */
 final class ScopeOverridesTest extends DashboardTestCase
 {
     private static HttpServer $node;

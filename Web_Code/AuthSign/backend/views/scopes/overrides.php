@@ -1,6 +1,6 @@
 <?php
 /**
- * Route overrides: GET routes that change data (OBS-SP-01) and other routes whose verb
+ * Route overrides: GET routes that change data and other routes whose verb
  * rule is wrong. Keys are the guard's Yii routes, not URL paths.
  *
  * @var yii\web\View $this

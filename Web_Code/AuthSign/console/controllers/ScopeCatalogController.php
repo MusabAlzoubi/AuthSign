@@ -171,7 +171,7 @@ final class ScopeCatalogController extends Controller
     /**
      * GET $url with curl: http/https only (also for redirects, which are not followed),
      * a TOTAL deadline of $timeout seconds for connect + headers + body (a server that
-     * trickles bytes cannot hold the command, QA-SP-02), and at most $max + 1 bytes kept.
+     * trickles bytes cannot hold the command), and at most $max + 1 bytes kept.
      *
      * @throws \RuntimeException with a message safe to print (no URL, no credentials)
      */
@@ -226,7 +226,7 @@ final class ScopeCatalogController extends Controller
         return $body;
     }
 
-    /** scheme://host[:port]/path only: never the user, password, query or fragment (QA-SP-03). */
+    /** scheme://host[:port]/path only: never the user, password, query or fragment. */
     private static function safeUrl(string $url): string
     {
         $p = parse_url($url);

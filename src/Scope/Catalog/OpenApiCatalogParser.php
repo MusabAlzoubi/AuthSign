@@ -37,7 +37,7 @@ final class OpenApiCatalogParser
     private const MAX_TAG = 60;
     private const MAX_TAGS = 5;
     private const MAX_REPORTED = 100;
-    /** Bounds that keep json_decode() of a hostile file well under memory_limit=128M (QA-SP-04). */
+    /** Bounds that keep json_decode() of a hostile file well under memory_limit=128M. */
     private const MAX_CONTAINERS = 100000;
     private const MAX_VALUES = 200000;
     private const MAX_PATHS = 20000;
@@ -313,7 +313,7 @@ final class OpenApiCatalogParser
         return $key;
     }
 
-    /** A non-empty JSON array (list), checked without allocating (QA-SP-04). */
+    /** A non-empty JSON array (list), checked without allocating. */
     private static function isList(array $a): bool
     {
         if ($a === []) {

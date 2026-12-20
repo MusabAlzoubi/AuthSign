@@ -49,7 +49,7 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] `/admin/*` admin panel: login (sessions, CSRF, CSP, login rate-limit), client CRUD,
       one-time secrets + rotation, enable/disable, revoke, signing-key lifecycle, audit log.
       Backends: Array (tests), File/JSON (local, no DB), PDO (prod); `./yii admin/add` (was
-      `bin/authsign-admin`, removed) to seed accounts; migration `002_admin.sql`. Verified end-to-end over HTTP.
+      `bin/authsign-admin`, removed) to seed accounts; migration `m261220_000002`. Verified end-to-end over HTTP.
 - [x] Tests: issue happy-path, bad secret, scope clamp, rotation, revocation list output
 
 ## Milestone 5 — Yii adapters
@@ -69,39 +69,39 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [ ] Switch Hakeem API to `enforce`, remove legacy headers, retire old server, final secret rotation
 
 ## Cross-cutting
-- [ ] README with quick-start for issuer, client, guard
+- [x] README with quick-start for issuer, client, guard
 - [x] CHANGELOG (root `CHANGELOG.md`); [ ] LICENSE
 - [ ] CI: PHPUnit on 7.4 + 8.2, gitleaks, PHPStan
 - [ ] Threat-model notes: `alg` pinning, kid allowlist, no token logging, TLS required
 
-## Hardening (auth-architecture review, see [CHANGELOG.md](../CHANGELOG.md))
-- [x] AS-01/02/05/14, SEC-22 — revocation last-known-good + fail closed; explicit opt-out; disable revokes; safe delete
-- [x] SEC-06 — scope derived from the real transport method (no X-Http-Method-Override downgrade)
-- [x] AS-03, SEC-21 — key lifecycle: JWKS = signing key + active/next + retired-within-grace; guarded admin actions
-- [x] AS-04, PERF-01, AS-15 — JWKS negative cache + parsed-key memo
-- [x] AS-07, AS-10 — low-S + canonical base64url; malformed token → 401
-- [x] AS-06, AS-11 (+ AS-18 timing oracle / Secure cookie) — admin: no secrets in session; account re-check; idle/absolute timeout
-- [x] AS-12 — filter isolates guard exceptions (report passes, enforce 503)
-- [x] AS-08, AS-09, AS-13, SEC-12 — trusted proxies; failure-only client limit; atomic counter; secret rotation grace
-- [x] AS-22 — DB connection errors never expose DSN/password
-- [x] SEC-14, AS-16 — state under var/ (0700, owner-checked); failed admin-store writes throw; no object unserialize
-- [x] SEC-13 — security events: issuer (token_issued/denied, rate_limited), guard rejections (both modes), admin logins
-- [x] AS-17 — admin TTL validated against AUTH_MAX_TTL
-- [ ] AS-18 — two-step confirm page for destructive admin actions (CSP blocks inline confirm)
-- [ ] AS-11 — password re-entry for key operations
-- [ ] AS-19 — end-user identity in tokens (redesign: IdP + token exchange)
-- [ ] AS-20 — default cache lock + jittered early refresh in CachingTokenClient
-- [ ] AS-21/SEC-23 — authenticate /oauth/revocations (guard credential); restrict introspection
-- [ ] AS-23 — token_issued/denied rows in audit_log (ip, jti)
-- [ ] Redis Cache + AtomicCounter adapter for multi-node rate limits; single-flight JWKS refresh
+## Hardening (see [CHANGELOG.md](../CHANGELOG.md))
+- [x] revocation last-known-good + fail closed; explicit opt-out; disable revokes; safe delete
+- [x] scope derived from the real transport method (no X-Http-Method-Override downgrade)
+- [x] key lifecycle: JWKS = signing key + active/next + retired-within-grace; guarded admin actions
+- [x] JWKS negative cache + parsed-key memo
+- [x] low-S + canonical base64url; malformed token → 401
+- [x] admin: no secrets in session; account re-check; idle/absolute timeout
+- [x] filter isolates guard exceptions (report passes, enforce 503)
+- [x] trusted proxies; failure-only client limit; atomic counter; secret rotation grace
+- [x] DB connection errors never expose DSN/password
+- [x] state under var/ (0700, owner-checked); failed admin-store writes throw; no object unserialize
+- [x] security events: issuer (token_issued/denied, rate_limited), guard rejections (both modes), admin logins
+- [x] admin TTL validated against AUTH_MAX_TTL
+- [ ] two-step confirm page for destructive admin actions (CSP blocks inline confirm)
+- [ ] password re-entry for key operations
+- [ ] end-user identity in tokens (redesign: IdP + token exchange)
+- [ ] default cache lock + jittered early refresh in CachingTokenClient
+- [ ] authenticate /oauth/revocations (guard credential); restrict introspection
+- [x] token_issued/denied rows in audit_log (ip, jti)
+- [x] Redis Cache + AtomicCounter adapter for multi-node rate limits (Web_Code/AuthSign)
+- [ ] Single-flight JWKS refresh
 
 ## Scope catalog and picker (Web_Code/AuthSign/backend)
 - [x] Catalog from the API's OpenAPI JSON (parser with ScopeMapper rule, limits, report); stores Array/File/PDO; migration 005
 - [x] Import: dashboard upload (admin, CSRF) and `./yii scope-catalog/import [file]` / `AUTH_SCOPE_CATALOG_URL` (console only; no SSRF from the UI); audited
 - [x] Swagger-style picker on client create/edit (search, version, Read/Write toggles, chips, coverage, custom scope, no-JS fallback); read-only catalog page; "what this client can reach"
-- [x] Route overrides shared by guard and catalog (route map from urlManager rules, suggestions for GET-writes, export, `scopeOverridesFile`) — OBS-SP-01/QA-SP-01
-- [x] QA-SP-02..06 (total fetch deadline, credential stripping, memory bounds, prototype-free picker maps, audited refusals in-transaction)
-- [ ] Deploy the exported overrides to every API app that runs ClientTokenFilter (ops; check the report-mode deny log first)
+- [x] Route overrides shared by guard and catalog (route map from urlManager rules, suggestions for GET-writes, export, `scopeOverridesFile`)
+- [x] Total fetch deadline, credential stripping, memory bounds, prototype-free picker maps, audited refusals in-transaction- [ ] Deploy the exported overrides to every API app that runs ClientTokenFilter (ops; check the report-mode deny log first)
 - [ ] Protected API: move any data-changing GET actions to POST/DELETE (then drop their overrides)
 - [ ] Upload a route map in the dashboard (today console only: it needs the API's files)
 - [ ] Catalog diff before replacing (preview step) and keeping the previous catalog for rollback

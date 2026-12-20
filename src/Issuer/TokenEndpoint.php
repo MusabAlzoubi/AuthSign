@@ -13,13 +13,13 @@ use AuthSign\Issuer\Exception\OAuthException;
  *   - per client IP: every request counts;
  *   - per client id, FAILED authentications only: over the limit a failure is
  *     answered 429 instead of 401, but a correct secret is never blocked by
- *     someone else's failures (AS-08, P6);
+ *     someone else's failures;
  *   - per AUTHENTICATED client: tokens issued (caps a runaway client).
  *
  * Client ids are normalised (lower case, trimmed) for limiter keys, like client
- * lookup, so case variants share one bucket (SEC-12).
+ * lookup, so case variants share one bucket.
  *
- * Security events (SEC-13) go to an optional logger callable
+ * Security events go to an optional logger callable
  * `function (string $event, array $context): void` — token_issued, token_denied,
  * rate_limited, introspect_denied. The context holds only client_id, jti, scope,
  * ip, error/limit: never a secret or a token.

@@ -15,7 +15,7 @@ function state_tmpdir(): string
     return $dir;
 }
 
-test('state: a planted, world-writable admin store file is refused (SEC-14)', function (): void {
+test('state: a planted, world-writable admin store file is refused', function (): void {
     $dir = state_tmpdir();
     file_put_contents($dir . '/store.json', '{"admins":{}}');
     chmod($dir . '/store.json', 0666);
@@ -28,7 +28,7 @@ test('state: a planted, world-writable admin store file is refused (SEC-14)', fu
     }
 });
 
-test('state: a group/world-writable cache directory is refused (SEC-14)', function (): void {
+test('state: a group/world-writable cache directory is refused', function (): void {
     $dir = state_tmpdir();
     chmod($dir, 0777);
     try {
@@ -40,7 +40,7 @@ test('state: a group/world-writable cache directory is refused (SEC-14)', functi
     }
 });
 
-test('state: a failed admin-store write throws instead of reporting success (SEC-14)', function (): void {
+test('state: a failed admin-store write throws instead of reporting success', function (): void {
     if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
         return; // root ignores directory permissions
     }
@@ -60,7 +60,7 @@ test('state: a failed admin-store write throws instead of reporting success (SEC
     }
 });
 
-test('file cache: never instantiates objects from cache files (AS-16)', function (): void {
+test('file cache: never instantiates objects from cache files', function (): void {
     $dir = state_tmpdir();
     try {
         $cache = new FileCache($dir);

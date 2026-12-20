@@ -26,7 +26,7 @@ function admin_login_time(callable $fn, int $n = 3): float
     return $best;
 }
 
-test('admin login: right password signs in; wrong, empty, disabled and unknown do not (QA-SV-01)', function (): void {
+test('admin login: right password signs in; wrong, empty, disabled and unknown do not', function (): void {
     $store = new ArrayAdminStore();
     $store->upsertAdmin('root', password_hash('right-password-1', PASSWORD_DEFAULT), true);
     $store->upsertAdmin('off', password_hash('right-password-1', PASSWORD_DEFAULT), false);
@@ -40,7 +40,7 @@ test('admin login: right password signs in; wrong, empty, disabled and unknown d
     assertSame(null, $login->attempt('', ''));
 });
 
-test('admin login: every failure path costs one full password operation (QA-SV-01)', function (): void {
+test('admin login: every failure path costs one full password operation', function (): void {
     $store = new ArrayAdminStore();
     $store->upsertAdmin('root', password_hash('right-password-1', PASSWORD_DEFAULT), true);
     $store->upsertAdmin('off', password_hash('right-password-1', PASSWORD_DEFAULT), false);

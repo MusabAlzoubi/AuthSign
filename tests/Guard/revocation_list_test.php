@@ -68,7 +68,7 @@ function revlist_setup(array $revocations): array
     return [$list, $http, $clock];
 }
 
-test('revocation: a revoked client stays revoked after the issuer goes down (AS-01)', function (): void {
+test('revocation: a revoked client stays revoked after the issuer goes down', function (): void {
     [$list, $http, $clock] = revlist_setup(['app1' => 1_800_000_000]);
     assertTrue($list->isRevoked('app1', 1_799_999_000));
 
@@ -105,7 +105,7 @@ test('revocation: no last-known-good copy + fetch failure fails closed', functio
     });
 });
 
-test('revocation: a 200 with a non-revocation JSON body never clears the list (QA-AS-01)', function (): void {
+test('revocation: a 200 with a non-revocation JSON body never clears the list', function (): void {
     foreach (['{"error":"maintenance"}', '[]', '{}', '{"revocations":"x"}', '{"revocations":{"app1":"soon"}}', '{"app1":1}'] as $body) {
         [$list, $http, $clock] = revlist_setup(['app1' => 1_800_000_000]);
         assertTrue($list->isRevoked('app1', 1_799_999_000), 'revoked with a good list');
@@ -148,7 +148,7 @@ test('guard: unknown revocation status is 503, never allow', function (): void {
     assertSame('temporarily_unavailable', $r->error());
 });
 
-test('introspection and guard agree: iat == revoked_before is revoked (AS-14/SEC-22)', function (): void {
+test('introspection and guard agree: iat == revoked_before is revoked', function (): void {
     $clock = new FixedClock(1_800_000_000);
     $store = new ArrayAdminStore($clock);
     $svc = new AdminService($store, $clock);
@@ -163,7 +163,7 @@ test('introspection and guard agree: iat == revoked_before is revoked (AS-14/SEC
     assertTrue($list->isRevoked('cli', $clock->now()));
 });
 
-test('disabling a client revokes its existing tokens (AS-05)', function (): void {
+test('disabling a client revokes its existing tokens', function (): void {
     $clock = new FixedClock(1_800_000_000);
     $store = new ArrayAdminStore($clock);
     $svc = new AdminService($store, $clock);
@@ -176,7 +176,7 @@ test('disabling a client revokes its existing tokens (AS-05)', function (): void
     assertFalse($issuer->introspect($token)['active']);
 });
 
-test('deleting a client cannot erase its revocation while its tokens may live (AS-05)', function (): void {
+test('deleting a client cannot erase its revocation while its tokens may live', function (): void {
     $clock = new FixedClock(1_800_000_000);
     $store = new ArrayAdminStore($clock);
     $svc = new AdminService($store, $clock, 3600);

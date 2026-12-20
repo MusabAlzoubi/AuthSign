@@ -15,7 +15,7 @@ use yii\console\ExitCode;
  *
  *   ./yii admin/add <username> [--role=admin|viewer]   create, or reset the password
  *       A new account is an admin unless --role says otherwise. A reset keeps the
- *       account's role and enabled state unless --role is given (QA-SV-02).
+ *       account's role and enabled state unless --role is given.
  *   ./yii admin/role <username> <admin|viewer>
  *   ./yii admin/disable <username>                     ends their sessions at the next request
  *   ./yii admin/enable <username>

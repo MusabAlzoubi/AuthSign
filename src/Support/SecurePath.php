@@ -9,7 +9,7 @@ use RuntimeException;
 /**
  * Checks for files and directories that hold security state (admin store, rate
  * limit counters, caches). In a shared directory such as /tmp another local user
- * could pre-create them and so control their content (SEC-14). Directories are
+ * could pre-create them and so control their content. Directories are
  * created 0700; an existing one, or an existing file, must not be a symlink, must
  * be owned by this process's user, and must not be writable by group or others.
  */

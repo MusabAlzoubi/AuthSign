@@ -18,7 +18,7 @@
   var READ = dict();
   READ.GET = true; READ.HEAD = true; READ.OPTIONS = true;
 
-  // Lookup maps have no prototype: "constructor", "__proto__" … are plain keys (QA-SP-05).
+  // Lookup maps have no prototype: "constructor", "__proto__" … are plain keys.
   function dict() { return Object.create(null); }
   function $all(root, sel) { return Array.prototype.slice.call(root.querySelectorAll(sel)); }
   function fmt(tpl, map) {

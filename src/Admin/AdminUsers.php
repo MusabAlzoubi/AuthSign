@@ -19,7 +19,7 @@ use AuthSign\Admin\Exception\AdminException;
  *   - every change is audited (actor = the signed-in admin, reason = the account).
  *
  * Existing sessions of the account end at their next request after a password reset
- * or a disable (SessionPolicy, QA-SV-05) and after a role change (the dashboard
+ * or a disable (SessionPolicy) and after a role change (the dashboard
  * binds the session to the role it signed in with).
  */
 final class AdminUsers

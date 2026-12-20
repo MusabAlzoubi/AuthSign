@@ -22,9 +22,9 @@ use AuthSign\Support\SystemClock;
  *   (24h by default), so a brief outage does not take verification down.
  * - A failed fetch is remembered for refreshThrottle seconds (`<prefix>fail`): during
  *   an outage each cache sees at most one fetch attempt per window, not one per
- *   request (AS-04).
+ *   request.
  * - Parsed key sets are memoised per process, keyed by a hash of the JSON, and
- *   keys are built lazily per kid (PERF-01).
+ *   keys are built lazily per kid.
  */
 final class JwksProvider
 {

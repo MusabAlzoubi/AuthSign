@@ -73,7 +73,7 @@ final class DashboardFlowTest extends DashboardTestCase
 
         $rows = TestEnv::pdo()->query("SELECT actor, reason FROM audit_log WHERE event = 'admin_login_failed' ORDER BY id")->fetchAll();
         $this->assertSame('root', $rows[0]['actor']);
-        $this->assertSame('(unknown user)', $rows[1]['actor'], 'an unknown username is not stored (QA-AS-10)');
+        $this->assertSame('(unknown user)', $rows[1]['actor'], 'an unknown username is not stored');
         $this->assertSame('ip=127.0.0.1', $rows[1]['reason']);
     }
 
@@ -97,7 +97,7 @@ final class DashboardFlowTest extends DashboardTestCase
         $http = new HttpClient(self::$node->base);
         $http->cookies['authsign_admin'] = 'plantedsessionid1234567890';
         $http->get('/login');
-        $this->assertNotSame('plantedsessionid1234567890', $http->cookies['authsign_admin'] ?? 'plantedsessionid1234567890', 'strict mode (QA-AS-11)');
+        $this->assertNotSame('plantedsessionid1234567890', $http->cookies['authsign_admin'] ?? 'plantedsessionid1234567890', 'strict mode');
     }
 
     public function testCreateClientShowsTheSecretOnceWithPostRedirectGet(): void

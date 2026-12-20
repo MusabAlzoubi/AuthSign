@@ -44,7 +44,7 @@ function oauth_error(callable $fn): string
     return 'none';
 }
 
-test('limits: attacker failures never block the correct secret (AS-08 P6, SEC-12)', function (): void {
+test('limits: attacker failures never block the correct secret', function (): void {
     [$endpoint, $secret] = endpoint_setup();
     $grant = ['grant_type' => 'client_credentials'];
     $codes = [];
@@ -84,7 +84,7 @@ test('limits: per-IP limit applies before authentication', function (): void {
     assertSame('Bearer', $endpoint->token('10.0.0.8', 'victim-app', $secret, $grant)['token_type']);
 });
 
-test('client ip: XFF only believed from trusted proxies; rightmost untrusted hop wins (AS-08)', function (): void {
+test('client ip: XFF only believed from trusted proxies; rightmost untrusted hop wins', function (): void {
     $server = ['REMOTE_ADDR' => '10.1.2.3', 'HTTP_X_FORWARDED_FOR' => '6.6.6.6, 198.51.100.7, 10.1.2.2'];
     assertSame('10.1.2.3', ClientIp::resolve($server), 'default: trust none');
     assertSame('10.1.2.3', ClientIp::resolve($server, ['192.168.0.0/16']), 'REMOTE_ADDR not a proxy');
@@ -94,7 +94,7 @@ test('client ip: XFF only believed from trusted proxies; rightmost untrusted hop
     assertSame(['10.0.0.1', '10.2.0.0/16'], ClientIp::parseList(' 10.0.0.1, ,10.2.0.0/16 '));
 });
 
-test('file cache: increment is atomic across processes (AS-09 P13)', function (): void {
+test('file cache: increment is atomic across processes', function (): void {
     if (!function_exists('proc_open')) {
         return;
     }
@@ -119,7 +119,7 @@ test('file cache: increment is atomic across processes (AS-09 P13)', function ()
     assertSame(50, $allowed, '8 procs x 20 hits, limit 50');
 });
 
-test('secret rotation gives the old secret an expiry (AS-13)', function (): void {
+test('secret rotation gives the old secret an expiry', function (): void {
     [, $secret, $svc, $clock, $issuer] = endpoint_setup();
     $grant = ['grant_type' => 'client_credentials'];
     $new = $svc->rotateSecret('victim-app', 'admin', 3600);
@@ -132,7 +132,7 @@ test('secret rotation gives the old secret an expiry (AS-13)', function (): void
     assertSame('Bearer', $issuer->issueToken('victim-app', $new, $grant)['token_type']);
 });
 
-test('security log: issue, deny and rate-limit events, never secrets or tokens (SEC-13)', function (): void {
+test('security log: issue, deny and rate-limit events, never secrets or tokens', function (): void {
     $clock = new FixedClock(1_800_000_000);
     $store = new ArrayAdminStore($clock);
     $secret = (new AdminService($store, $clock))->createClient('app', 'A', null, ['a:read'], 600, 'admin');

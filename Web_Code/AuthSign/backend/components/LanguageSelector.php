@@ -35,7 +35,7 @@ final class LanguageSelector
 
         // Behind a TLS-terminating proxy the request looks like plain HTTP: set
         // AUTH_ADMIN_SECURE_COOKIE=1, or trust the proxy's X-Forwarded-Proto via
-        // AUTH_TRUSTED_PROXIES (AS-18).
+        // AUTH_TRUSTED_PROXIES.
         $session = $app->getSession();
         $params = $session->getCookieParams();
         $params['secure'] = Env::flag('AUTH_ADMIN_SECURE_COOKIE') || $request->getIsSecureConnection();

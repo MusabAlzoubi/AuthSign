@@ -40,7 +40,7 @@ function published_kids(Issuer $issuer): array
     return $kids;
 }
 
-test('keys: the retired key stays published for the grace window, then drops out (AS-03)', function (): void {
+test('keys: the retired key stays published for the grace window, then drops out', function (): void {
     [$svc, $store, $clock, $secret, $k1] = keys_setup();
     $old = keys_issuer($store, $k1, $clock);
     $token = $old->issueToken('cli', $secret, ['grant_type' => 'client_credentials'])['access_token'];
@@ -111,7 +111,7 @@ test('keys: the active key cannot be retired; a compromised retired key can be d
     assertSame([$k2['kid']], published_kids($issuer));
 });
 
-test('keys: withdrawing every key does not re-publish the env key (SEC-21)', function (): void {
+test('keys: withdrawing every key does not re-publish the env key', function (): void {
     [, $store, $clock, $secret, $k1] = keys_setup();
     $store->setKeyStatus($k1['kid'], 'retired');
     $clock->advance(3660);
@@ -131,7 +131,7 @@ test('keys: with no key rows at all the env key is published (bootstrap)', funct
     assertSame('boot', $ks->signingKey()->kid());
 });
 
-test('keys: one malformed key row does not sink the published set (AS-15)', function (): void {
+test('keys: one malformed key row does not sink the published set', function (): void {
     [, $store, $clock, , $k1] = keys_setup();
     $store->addKey('broken', '{"kty":"EC","crv":"P-256","x":"AAAA","y":"AAAA"}', 'next');
     $issuer = keys_issuer($store, $k1, $clock);

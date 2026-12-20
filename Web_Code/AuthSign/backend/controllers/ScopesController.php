@@ -44,7 +44,7 @@ final class ScopesController extends BaseController
         $max = AuthSign::scopeCatalogMaxBytes();
         $file = $_FILES[self::FIELD] ?? null;
         $error = null;
-        $why = null; // English reason for the audit log (QA-SP-06)
+        $why = null; // English reason for the audit log
         if (!is_array($file) || !is_string($file['name'] ?? null) || !is_string($file['tmp_name'] ?? null)) {
             $error = Ui::t('Choose an OpenAPI JSON file to import.');
         } elseif (in_array((int) $file['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || (int) $file['size'] > $max) {

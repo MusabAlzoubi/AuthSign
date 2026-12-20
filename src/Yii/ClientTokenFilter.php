@@ -163,7 +163,7 @@ class ClientTokenFilter extends ActionFilter
             return true;
         }
 
-        // Log every rejection, in both modes (SEC-13, AS-23).
+        // Log every rejection, in both modes.
         Yii::warning($this->denyLogLine($route, $result), 'authsign');
         if ($this->mode === 'report') {
             return true;
@@ -193,7 +193,7 @@ class ClientTokenFilter extends ActionFilter
      *
      * Yii's Request::getMethod() honours X-Http-Method-Override, so a POST that says
      * "GET" would only need a read scope while the action still reads the POST body
-     * (SEC-06). Use the real transport method instead, and if an override header is
+     *. Use the real transport method instead, and if an override header is
      * present and differs, require the stricter (write) scope.
      */
     private function scopeMethod(): string

@@ -12,7 +12,7 @@ use PDO;
 
 /**
  * Production AdminStore backed by the issuer database (migration m261220_000001_authsign_init +
- * 002_admin.sql). Also implements {@see ClientRepository} so a single connection
+ * m261220_000002_authsign_admin). Also implements {@see ClientRepository} so a single connection
  * can serve both sides when desired. Run the admin panel on an internal-only vhost.
  */
 final class PdoAdminStore implements AdminStore, AdminRoles, AdminDirectory, ClientRepository

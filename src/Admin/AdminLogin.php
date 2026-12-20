@@ -6,7 +6,7 @@ namespace AuthSign\Admin;
 
 /**
  * Checks an admin sign-in so that response time does not reveal which usernames
- * exist (QA-SV-01). Every attempt costs exactly one bcrypt/argon operation at the
+ * exist. Every attempt costs exactly one bcrypt/argon operation at the
  * current PASSWORD_DEFAULT cost:
  *
  *   - unknown (or empty) username: one password_hash() of the typed password;

@@ -20,7 +20,7 @@ use yii\web\Response;
  * Every dashboard request: security headers, CSRF (Yii, session-stored token),
  * then the session rules of the core SessionPolicy, re-checked on EVERY request —
  * the account must still exist and be enabled, idle timeout AUTH_ADMIN_IDLE,
- * absolute timeout AUTH_ADMIN_ABSOLUTE (AS-11). Then the role: a viewer may only
+ * absolute timeout AUTH_ADMIN_ABSOLUTE. Then the role: a viewer may only
  * read (GET); every POST except sign-out needs the admin role.
  */
 abstract class BaseController extends Controller

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AuthSign\Support;
 
 /**
- * Resolve the caller's IP for rate limiting behind load balancers (AS-08).
+ * Resolve the caller's IP for rate limiting behind load balancers.
  *
  * X-Forwarded-For is only believed when REMOTE_ADDR is a configured trusted proxy;
  * then the chain is walked right to left and the first address that is NOT a

@@ -6,7 +6,7 @@ namespace AuthSign\Client\Cache;
 
 /**
  * Optional capability of a {@see Cache}: an atomic counter, so concurrent requests
- * cannot both read N and write N+1 (AS-09). {@see \AuthSign\Issuer\RateLimiter}
+ * cannot both read N and write N+1. {@see \AuthSign\Issuer\RateLimiter}
  * uses it when the cache provides it, and falls back to get+set otherwise.
  *
  * Implemented by FileCache (flock) and ArrayCache. For Redis use
