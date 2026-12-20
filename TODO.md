@@ -105,4 +105,6 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [ ] Protected API: move any data-changing GET actions to POST/DELETE (then drop their overrides)
 - [ ] Upload a route map in the dashboard (today console only: it needs the API's files)
 - [ ] Catalog diff before replacing (preview step) and keeping the previous catalog for rollback
+- [x] Endpoint scopes (one endpoint instead of the whole module) in guard, issuer validation, catalog and picker
+- [x] Permission picker: one search, filter chips, tri-state modules, endpoint checkboxes, grouped chips, write warning
 - [ ] Serve the catalog once (cached JSON or lazy-loaded rows) instead of rendering ~800 rows into each client page

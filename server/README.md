@@ -206,16 +206,37 @@ never stored or logged.
 the first segment after an optional version prefix such as `v1`, `v1_0_1`, `v2`), lowercased: the same
 module the API's `ClientTokenFilter`/`ScopeMapper` sees. GET/HEAD/OPTIONS need `module:read`, other
 methods `module:write`; `module:write` also grants `module:read`. So `/v1/index.php/Orders/getPendingItems`
-(GET) needs `orders:read`. Scopes stay `module:read`/`module:write`, not URLs.
+(GET) needs `orders:read`. Scopes are never URLs (see endpoint scopes below for a single endpoint).
 
-**The picker** (client create/edit): search (module, path, summary), version filter, module cards with
-per-method counts and Read/Write toggles (Write also selects Read and shows it as implied), endpoint rows
-highlighted when the selection covers them, a sticky bar with removable scope chips and "covers N
-endpoints in M modules", *Select all read* (shown modules), *Clear*, and an *Advanced: custom scope*
-field for modules not in the catalog (same pattern as the server). Scopes outside the catalog are kept
-and shown as warning chips. Without JavaScript the plain scopes field works as before. **The server
-stays authoritative**: pattern `^[a-z0-9][a-z0-9_-]*:(read|write)$`, lowercased, de-duplicated, at most
-200 per client.
+**Endpoint scopes (one endpoint, not the whole module).** Besides `module:read` / `module:write` a client
+may hold an **endpoint scope**: the guard's route key itself, e.g. `orders/item/remove-item` (Yii
+`module/controller/action`, lowercased, as in route overrides). Grammar: `^[a-z0-9_-]+(/[a-z0-9_-]+)+$`, at
+most 190 characters; it contains `/` and never `:`, so it cannot collide with a module scope. **Guard rule**
+(`Scope::grantsRoute`, used by `ResourceGuard`): a request is allowed if the token grants the scope the route
+requires (verb rule, overrides, write implies read — unchanged) **or** the token holds the endpoint scope equal
+to the request's route key. Exact match only: `orders/item` does not grant `orders/item/view`, an endpoint
+scope never grants other routes of its module, there is no wildcard. It grants that action for **every HTTP
+method** that reaches it (the guard keys on the action, not on the verb). Signature, expiry and revocation are
+checked first, as before (fail closed). At issue time a `scope=` request parameter is clamped by exact
+intersection, as for module scopes. Limits per client: 200 scopes and **4096 characters** for the
+space-joined list, so the token (about 6 KB at that size) fits the usual 8 KB request-header limit.
+Endpoints whose catalog URL has no linked guard route (no route map, or no matching urlManager rule) cannot
+be picked alone (they are greyed out): grant their module scope, or type the route by hand under *Advanced*.
+
+**The picker** (client create/edit) is a permission list, not a Swagger copy: one search box (module, path,
+summary, route key or method; `/` focuses it, Esc clears it; matches highlighted, result count, modules with
+hits open), filter chips *All / Selected only / Read (GET) / Write (non-GET) / Not linked* plus method and
+version selects. Each module row: a tri-state checkbox (none / some / all endpoints granted; ticking it
+grants `module:write`, unticking removes the module's module and endpoint scopes), "x of y endpoints
+granted", per-method counts and the Read/Write toggles (Write also selects Read). Each endpoint row: a
+checkbox for its endpoint scope, method badge, path, one-line summary, the route key and the scope it needs;
+an endpoint already covered by a selected module scope is shown checked and disabled ("Covered by
+module:x"), and selecting a module scope drops endpoint scopes it now covers (announced in the status line).
+The sticky bar groups chips as Modules / Endpoints (method badge + route), shows "covers N endpoints in M
+modules", warns when the selection allows writes, and has *Review selection*, *Select all read* and *Clear*.
+*Advanced: custom scope* accepts either kind (same rule as the server). Scopes outside the catalog are kept
+and shown as warning chips. Without JavaScript the plain scopes field works as before. **The server stays
+authoritative**: either grammar above, lowercased, de-duplicated, at most 200 scopes and 4096 characters.
 
 *Scope catalog* (viewers and admins) browses the catalog read-only; each client page shows *What this
 client can reach*. Catalog text is untrusted input: it is cleaned on import, escaped in every view, and
@@ -410,13 +431,30 @@ GET/HEAD/OPTIONS تحتاج `module:read` وبقية الطرق `module:write`،
 مثال: `/v1/index.php/Orders/getPendingItems` (GET) تحتاج `orders:read`. الصلاحيات تبقى `module:read`/`module:write`
 وليست روابط.
 
-**المنتقي** (إنشاء/تعديل تطبيق): بحث (الوحدة، المسار، الوصف)، تصفية حسب الإصدار، بطاقات الوحدات مع عدد
-العمليات لكل طريقة ومفتاحي قراءة/كتابة (الكتابة تختار القراءة تلقائياً وتظهرها كمشمولة)، تمييز نقاط الوصول
-التي يغطيها الاختيار، شريط ثابت فيه الصلاحيات المختارة كرقائق قابلة للإزالة و"تغطي N نقطة وصول في M وحدة"،
-*اختيار القراءة للكل* (للوحدات المعروضة)، *مسح الكل*، وحقل *متقدم: صلاحية مخصصة* للوحدات غير الموجودة في الدليل
-(بنفس قاعدة الخادم). الصلاحيات خارج الدليل تبقى وتظهر برقاقة تحذير. دون JavaScript يعمل حقل الصلاحيات النصي
-كما كان. **الخادم هو المرجع**: النمط `^[a-z0-9][a-z0-9_-]*:(read|write)$`، أحرف صغيرة، دون تكرار، و200 صلاحية
-كحد أقصى لكل تطبيق.
+**صلاحيات نقاط الوصول (نقطة واحدة وليس الوحدة كاملة).** إضافة إلى `module:read` / `module:write` يمكن أن يحمل
+التطبيق **صلاحية نقطة وصول**: وهي مفتاح مسار الحارس نفسه، مثل `orders/item/remove-item` (بصيغة Yii
+`module/controller/action` بأحرف صغيرة، كما في تجاوزات المسارات). الصيغة: `^[a-z0-9_-]+(/[a-z0-9_-]+)+$` و190 حرفاً
+كحد أقصى؛ فيها `/` ولا تحتوي `:` أبداً، فلا تتعارض مع صلاحيات الوحدات. **قاعدة الحارس** (`Scope::grantsRoute` في
+`ResourceGuard`): يُسمح بالطلب إذا منح الرمز الصلاحية التي يتطلبها المسار (قاعدة الطريقة والتجاوزات والكتابة تشمل
+القراءة — دون تغيير) **أو** احتوى الرمز صلاحية نقطة الوصول المساوية تماماً لمسار الطلب. مطابقة تامة فقط: `orders/item`
+لا تمنح `orders/item/view`، ولا تمنح صلاحية النقطة أي مسار آخر في وحدتها، ولا يوجد حرف شامل. وتمنح ذلك الإجراء
+**بكل طرق HTTP** التي تصل إليه (الحارس يعتمد على الإجراء لا على الطريقة). التوقيع والانتهاء والإلغاء تُفحص أولاً كما
+كانت (الرفض عند الشك). عند الإصدار يُقلَّص المعامل `scope=` بالتقاطع التام كما في صلاحيات الوحدات. الحدود لكل
+تطبيق: 200 صلاحية و**4096 حرفاً** للقائمة كاملة، حتى يتسع الرمز (نحو 6 كيلوبايت عند هذا الحد) في حد ترويسات
+الطلب المعتاد 8 كيلوبايت. نقاط الوصول التي ليس لرابطها مسار حارس مربوط (لم تُستورد خريطة المسارات أو لا توجد قاعدة
+مطابقة) لا يمكن اختيارها وحدها (تظهر باهتة): امنح صلاحية وحدتها، أو اكتب المسار يدوياً في *متقدم*.
+
+**المنتقي** (إنشاء/تعديل تطبيق) قائمة صلاحيات وليس نسخة من Swagger: مربع بحث واحد (الوحدة، المسار، الوصف، مفتاح
+المسار أو الطريقة؛ `/` ينقل إليه وEsc يمسحه؛ تمييز التطابقات، عدد النتائج، وفتح الوحدات التي فيها نتائج)، وأزرار تصفية
+*الكل / المختار فقط / قراءة (GET) / كتابة (غير GET) / غير مربوط* مع اختيار الطريقة والإصدار. كل وحدة: مربع اختيار
+ثلاثي الحالة (لا شيء / بعض / كل النقاط ممنوحة؛ تحديده يمنح `module:write` وإلغاؤه يزيل صلاحيات الوحدة ونقاطها)،
+و"x من y نقطة وصول ممنوحة"، وعدد العمليات لكل طريقة، ومفتاحا القراءة/الكتابة. كل نقطة وصول: مربع اختيار لصلاحيتها،
+شارة الطريقة، المسار، وصف بسطر واحد، مفتاح المسار والصلاحية المطلوبة؛ النقطة المشمولة بصلاحية وحدة مختارة تظهر محددة
+ومعطّلة ("مشمولة بـ module:x")، واختيار صلاحية وحدة يزيل صلاحيات النقاط التي أصبحت مشمولة (مع إعلان في سطر الحالة).
+الشريط الثابت يجمع الرقائق في الوحدات / نقاط الوصول، ويعرض "تغطي N نقطة وصول في M وحدة"، ويحذّر عند اختيار صلاحيات
+كتابة، وفيه *مراجعة الاختيار* و*اختيار القراءة للكل* و*مسح الكل*. حقل *متقدم: صلاحية مخصصة* يقبل النوعين (بنفس قاعدة
+الخادم). الصلاحيات خارج الدليل تبقى وتظهر برقاقة تحذير. دون JavaScript يعمل حقل الصلاحيات النصي كما كان. **الخادم هو
+المرجع**: إحدى الصيغتين أعلاه، أحرف صغيرة، دون تكرار، و200 صلاحية و4096 حرفاً كحد أقصى.
 
 صفحة *دليل الصلاحيات* (للمُطّلع والمسؤول) للتصفح فقط، وصفحة كل تطبيق تعرض *ما يستطيع هذا التطبيق الوصول
 إليه*. نصوص الدليل مدخلات غير موثوقة: تُنظَّف عند الاستيراد، وتُهرَّب في كل صفحة، ولا تُكتب في
