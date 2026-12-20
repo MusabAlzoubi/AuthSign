@@ -116,6 +116,12 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] Failures page from `audit_log` (issuer denials recorded, unknown client ids masked)
 - [x] Admin users page (create/role/disable/reset/unlock, last-admin and self protection, sessions end) + `./yii admin/unlock`
 - [x] `./yii cleanup/tokens` (AUTH_TOKEN_RETENTION_DAYS)
+- [x] Reason codes for refused token requests; `admin_forbidden` for dashboard actions without permission
+- [x] Optional guard deny reporting (`DenyReporter`, `POST /guard/events`, migration 008) + Access denied (API) page
+- [x] Shared pager (25/50/100, page links) on Tokens, Failures, Audit, Access denied; `/audit` filters
+- [x] Dashboard range switch (24h/7d/30d), trends, unauthorized-attempts panel, top offending IPs/clients
+- [ ] Decide per API whether to switch deny reporting on (needs a reporting client with `authsign/guard/report`)
+- [ ] Serve `POST /guard/events` from `public/index.php` too, or retire `public/` first (today `api/` only)
 - [ ] Update every Hakeem API guard to this core version (older guards ignore `revoked_jtis`: they revoke per client only)
 - [ ] Retention for `audit_log` (it grows with denials; today kept forever)
 - [ ] Cache dashboard counters (e.g. 60 s in Redis) if the audit log reaches tens of millions of rows per week

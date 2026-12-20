@@ -34,6 +34,9 @@ nosniff`, `WWW-Authenticate` on `invalid_client`, `Retry-After` on 429). `X-Http
 on for every dashboard form). This is enforced by `api/tests/contract/ContractTest.php`, which sends
 the same 105 requests to both implementations and compares the full responses.
 
+One addition is outside that contract: `POST /guard/events` (optional deny reporting from the API
+guards, see "Access denied (API)") exists only in `api/`; `public/index.php` answers it 404.
+
 ## Requirements
 
 - PHP 7.4 or 8.x with `openssl`, `json`, `pdo_mysql`, `mbstring` (tested on 7.4.33 and 8.4.29)
@@ -89,6 +92,8 @@ variables introduced by `server/`.
 | `AUTH_REVOKED_JTI_MAX` **New** | 1000 | backend | Most individually revoked tokens that may be unexpired at once (1–5000). Beyond it a per-token revoke is refused: revoke the whole client (see "Per-token revocation") |
 | `AUTH_TOKEN_RETENTION_DAYS` **New** | 30 | console | `./yii cleanup/tokens` deletes issued-token rows that expired more than this many days ago |
 | `AUTH_KEY_ROTATION_DAYS` **New** | 90 | backend | The dashboard warns when the active signing key is older than this |
+| `AUTH_GUARD_EVENTS_RETENTION_DAYS` **New** | 90 | console | `./yii cleanup/tokens` also deletes guard-reported denials older than this (at least 1) |
+| `AUTH_GUARD_EVENTS_RL` **New** | 120 | api | Batches per reporting client and window (`AUTH_RL_WINDOW`) accepted by `POST /guard/events`; per IP the `AUTH_RL_IP` limit applies |
 | `AUTH_API_RUNTIME`, `AUTH_BACKEND_RUNTIME`, `AUTH_CONSOLE_RUNTIME` **New** | `<app>/runtime` | each app | Runtime (logs, sessions) dir |
 
 `ADMIN_PASSWORD` **New** (console `admin/add` only): the new admin's password; if unset it is read from stdin.
@@ -119,7 +124,8 @@ ADMIN_PASSWORD='…' ./yii admin/add alice     # or type the password on stdin; 
 ./yii key/generate --out=/run/secrets/authsign-key.pem   # prints the kid; activate it in the dashboard
 ./yii key/list
 ./yii cleanup/rate-limits           # purge expired file counters (cron, e.g. hourly)
-./yii cleanup/tokens [--days=30]    # purge issued-token rows expired > AUTH_TOKEN_RETENTION_DAYS ago (cron, daily, one node)
+./yii cleanup/tokens [--days=30]    # purge issued-token rows expired > AUTH_TOKEN_RETENTION_DAYS ago, and guard
+                                    # denials older than AUTH_GUARD_EVENTS_RETENTION_DAYS (cron, daily, one node)
 ./yii scope-catalog/import swagger.json   # scope catalog for the dashboard's scope picker (see below)
 ./yii scope-catalog/routes /path/to/api   # link catalog URLs to guard routes (route overrides)
 ./yii scope-catalog/overrides --format=json      # route overrides for ClientTokenFilter
@@ -315,17 +321,33 @@ catalog file with the file store.
 ## Dashboard, tokens, failures and admin users
 
 The dashboard opens on a **Dashboard** page; the client list is at `/clients`. Navigation: Dashboard,
-Clients, Tokens, Failures, Scope catalog, Signing keys, Audit log, Admin users (admins only). Statistics
-need the PDO store and migration 007; with the file store those pages say so. Times are UTC.
+Clients, Tokens, Failures, Access denied (API), Scope catalog, Signing keys, Audit log, Admin users (admins
+only). Statistics need the PDO store and migrations 007/008; with the file store those pages say so.
+Times are UTC.
 
-**Dashboard** (admins and viewers): cards for clients (active/disabled), tokens issued (24 h / 7 days),
-denied token requests (24 h / 7 days), revocations (revoked clients, single tokens still listed), the
-active signing key and its age (warning after `AUTH_KEY_ROTATION_DAYS`), admin users and the scope
-catalog. Charts: tokens issued vs denied per day (14 days), top clients by tokens and top denial reasons
-(7 days). They are SVG drawn on the server (no script, no library, CSP unchanged), with a text summary
-and a *Show as table* toggle, mirrored in Arabic. Below: the latest failures and admin actions, each
-linked to its page. Every query is bounded by a time window on an index (`issued_tokens.issued_at`,
-`audit_log (event, at)`), so the cost follows the window, not the table size.
+**Dashboard** (admins and viewers): a range switch (*Last 24 hours / 7 days / 30 days*, default 7 days,
+kept in the URL as `?range=`). Cards for tokens issued, denied token requests, **unauthorized attempts**
+(issuer and dashboard) and **API requests denied** (reported by guards), each with the change versus the
+previous period of the same length ("↑ 25% vs previous 7 days", in words, not by colour only; "new" when
+the previous period was empty); then clients, revocations, the active signing key and its age (warning
+after `AUTH_KEY_ROTATION_DAYS`), admin users and the scope catalog. Chart: tokens issued vs denied per
+hour (24 h) or per day. Panels: **Unauthorized attempts** by kind (wrong or unknown credentials, scope not
+allowed, introspection without valid credentials, dashboard sign-in failures and lockouts, dashboard
+actions without permission, guard reports without a valid token, API requests denied by guards), each a
+link to the filtered list; **top offending IPs and clients**, each a link to the Failures (or Access
+denied) page filtered on it; top clients by tokens and top denial reasons; the latest failures and admin
+actions. Charts are SVG drawn on the server (no script, no library, CSP unchanged), with a text summary
+and a *Show as table* toggle, mirrored in Arabic. Every query is bounded by a time window on an index
+(`issued_tokens.issued_at`, `audit_log (event, at)`, `guard_denials.at`), so the cost follows the window,
+not the table size.
+
+**Paging** (Tokens, Failures, Audit log, Access denied): page links, previous/next and 25/50/100 rows per
+page; every filter stays in the URL. Counts stop at 10 000 ("10,000+") and paging goes no deeper than
+that, so a deep page costs like the first one on a table with millions of rows: narrow the filters or the
+dates to reach older rows.
+
+**Audit log** (admins and viewers): every row of `audit_log`, newest first, filtered by event, client, IP,
+"detail or actor contains" and dates (default 30 days, at most 92).
 
 **Tokens** (admins and viewers): every token the issuer hands out is recorded in `issued_tokens`
 (migration 007): jti, client, granted scope, issued/expires, caller IP. **The token itself, or any hash of
@@ -361,8 +383,15 @@ still the kill switch for a client.
 ### Failures
 
 Refused issuer requests are now also written to `audit_log` (best effort; the error-log line stays the
-source for the SIEM): `token_denied` and `introspect_denied` with the OAuth error code as the reason and
-the caller IP, and `rate_limited` at most once per limit and IP per window. A client id is stored only if
+source for the SIEM): `token_denied` and `introspect_denied` with the reason `<OAuth error>:<detail>` and
+the caller IP, and `rate_limited` at most once per limit and IP per window. Details of `token_denied`:
+`invalid_client:unknown_client`, `invalid_client:wrong_secret`, `invalid_client:client_disabled`,
+`invalid_client:missing_credentials`, `invalid_scope:scope_not_allowed`, `unsupported_grant_type`;
+`introspect_denied` is `invalid_client:caller_auth_failed`. The HTTP answers are unchanged (a caller still
+cannot tell an unknown client from a wrong secret). Also recorded: `admin_forbidden` (a signed-in viewer
+tried an admin-only page or action; reason `ip=… METHOD /path`), `guard_events_denied` (a call to
+`POST /guard/events` without a valid reporting token) and `guard_events_dropped` (denials a guard could
+not deliver, see below). A client id is stored only if
 it names a registered client, else `(unknown client)` (people paste secrets into the wrong field).
 Secrets, tokens, headers and request bodies are never recorded. The page (admins and viewers) shows these
 and the dashboard sign-in failures, with filters (event, client, reason, IP, dates), counts by reason and
@@ -383,6 +412,66 @@ store (Redis, or the same `AUTH_CACHE_DIR`).
 **No e-mail password reset:** the dashboard is internal and sends no mail. An admin resets a password
 here, or an operator runs `./yii admin/add <user>`.
 
+### Access denied (API): optional deny reporting from the guards
+
+The API guards (`ResourceGuard`, `ClientTokenFilter`) decide on their own and log every rejection to
+their own log, as before. **Optionally** they can also send each denial to the issuer, which lists them
+under *Access denied (API)* (admins and viewers; filters: client, reason, route prefix, IP, dates;
+grouping by route, client and reason; linked from each client page). **It is off by default.**
+
+What a guard sends per denial: time, reason code (`missing_token`, `token_expired`, `token_invalid`,
+`verification_unavailable`, `revocation_unavailable`, `token_revoked`, `insufficient_scope`,
+`guard_error`), route key (the framework route such as `orders/item/view`, never the URL), HTTP method,
+the scope the route needed, source IP, API name/version, and **only when the caller's token verified**
+its client id and jti. **Never** the token, header values, query strings, bodies or anything from them.
+
+How it behaves (`AuthSign\Guard\DenyReporter`):
+- it never changes the allow/deny decision and never throws;
+- it buffers in memory and sends once per request, at the end (after `fastcgi_finish_request()` under
+  PHP-FPM, so the caller already has the answer), with a 1-second timeout (max 5);
+- at most 50 events per request (`maxBatch`, max 100) and 600 per minute per cache (`maxPerMinute`);
+  after a failed send it stays silent for 60 s (`backoff`). Whatever does not fit is dropped and counted;
+  the count goes with the next batch that gets through and is recorded as `guard_events_dropped`.
+
+The issuer side, `POST /guard/events` (`api/` only; keep it on the internal network like
+`/oauth/revocations`): `Authorization: Bearer <token>` from this issuer that is active (signature,
+audience, expiry, revocation), of an **enabled** client holding the scope `authsign/guard/report`;
+`Content-Type: application/json`; at most 64 KB and 100 events; `{"api", "api_version", "dropped",
+"events": [{"at", "client_id", "reason", "route", "method", "required_scope", "ip", "jti"}]}`. Any other
+key, a wrong type, a reason outside the list, a route with `?` or spaces, an event older than 24 h or in the
+future rejects the **whole** batch (400). Answers: 202 `{"accepted": n}`, 400, 401, 403
+(`insufficient_scope`), 413, 415, 429. Rows go to `guard_denials` (migration 008) and are deleted after
+`AUTH_GUARD_EVENTS_RETENTION_DAYS` (default 90) by `./yii cleanup/tokens`.
+
+To switch it on for an API:
+1. In the dashboard, create a client for the reporting (e.g. `example-api-guard`) with the scope
+   `authsign/guard/report` only.
+2. In the API's Yii config, add an `AuthClient` component with that client's id and secret, and point the
+   filter's `denyReporter` at it:
+
+```php
+'components' => [
+    'authSignReporter' => [
+        'class'        => \AuthSign\Yii\AuthClient::class,
+        'tokenUrl'     => 'https://auth.example.internal/oauth/token',
+        'clientId'     => getenv('AUTH_REPORTER_CLIENT_ID'),
+        'clientSecret' => getenv('AUTH_REPORTER_CLIENT_SECRET'),
+        'scope'        => 'authsign/guard/report',
+    ],
+],
+// in the controller behaviours, next to the existing ClientTokenFilter options:
+'denyReporter' => [
+    'url'           => 'https://auth.example.internal/guard/events',
+    'tokenProvider' => 'authSignReporter',
+    'api'           => 'example-api',
+    'apiVersion'    => 'v1',
+    // 'maxBatch' => 50, 'maxPerMinute' => 600, 'timeout' => 1, 'backoff' => 60,
+],
+```
+
+Outside Yii: `$guard->setDenyReporter(new DenyReporter($http, $url, $tokenProvider, $cache, [...]))`
+and pass the caller IP as the 4th argument of `check()`. Remove `denyReporter` to switch it off again.
+
 ## Switching from `public/` to `server/`
 
 1. Deploy `server/` next to the old entry points with the same env and database.
@@ -392,7 +481,7 @@ here, or an operator runs `./yii admin/add <user>`.
 2. Run the contract test against your build; it must report "all identical".
 3. Move traffic for the issuer to `api/web`, then the dashboard to `backend/web`.
 4. **Rollback:** point the web root back to `public/`. Both read the same database and env, and
-   migrations 004–007 only add columns with a default, an index and new tables, so the old code keeps
+   migrations 004–008 only add columns with a default, indexes and new tables, so the old code keeps
    working. `public/index.php` records issued tokens and denials like `api/` (it needs migration 007).
 
 The old `public/` entry points still work but are **deprecated** and will be removed later.
@@ -588,11 +677,20 @@ urlManager في `<version>/modules/<Module>/config/main.php`، مثل
 التطبيقات، الرموز، الإخفاقات، دليل الصلاحيات، مفاتيح التوقيع، سجل التدقيق، المستخدمون الإداريون (للمسؤول فقط).
 الإحصاءات تتطلب مخزن قاعدة البيانات والترحيل 007. الأوقات بالتوقيت العالمي (UTC).
 
-- **لوحة المعلومات** (للمسؤول والمُطّلع): بطاقات للتطبيقات، والرموز المُصدَرة (24 ساعة / 7 أيام)، والطلبات المرفوضة،
-  والإلغاءات، ومفتاح التوقيع النشط وعمره (تحذير بعد `AUTH_KEY_ROTATION_DAYS`)، والمستخدمين الإداريين، ودليل
-  الصلاحيات. رسوم بيانية SVG تُرسم على الخادم (بلا سكربت أو مكتبات) مع وصف نصي وزر «عرض كجدول»، ومعكوسة في
-  العربية: المُصدَر مقابل المرفوض يومياً (14 يوماً)، وأكثر التطبيقات، وأكثر أسباب الرفض. ثم أحدث الإخفاقات وأحدث
-  الإجراءات الإدارية، كلٌّ برابط لصفحته. كل استعلام محدود بنافذة زمنية على فهرس.
+- **لوحة المعلومات** (للمسؤول والمُطّلع): مفتاح للفترة (آخر 24 ساعة / 7 أيام / 30 يوماً، يبقى في الرابط `?range=`).
+  بطاقات للرموز المُصدَرة، والطلبات المرفوضة، و**المحاولات دون صلاحية** (المُصدِر واللوحة)، و**طلبات API المرفوضة**
+  (من الحُرّاس)، ولكلٍّ منها التغيّر مقارنة بالفترة السابقة بنفس الطول («ارتفاع 25% مقارنة بالأيام السبعة السابقة»،
+  نصاً وليس باللون فقط)؛ ثم التطبيقات والإلغاءات ومفتاح التوقيع النشط وعمره (تحذير بعد `AUTH_KEY_ROTATION_DAYS`)
+  والمستخدمون الإداريون ودليل الصلاحيات. رسم المُصدَر مقابل المرفوض لكل ساعة (24 ساعة) أو لكل يوم. لوحة
+  **محاولات دون صلاحية** حسب النوع (بيانات اعتماد خاطئة أو غير معروفة، صلاحية غير مسموحة، فحص دون اعتماد صالح،
+  إخفاق أو حظر تسجيل الدخول للوحة، إجراء في اللوحة دون صلاحية، تقارير حُرّاس دون رمز صالح، طلبات API رفضها
+  الحُرّاس)، و**أكثر عناوين IP والتطبيقات محاولةً**، وكل سطر رابط للقائمة المصفّاة. الرسوم SVG تُرسم على الخادم (بلا
+  سكربت أو مكتبات) مع وصف نصي وزر «عرض كجدول»، ومعكوسة في العربية. كل استعلام محدود بنافذة زمنية على فهرس.
+- **الصفحات** (الرموز، الإخفاقات، سجل التدقيق، الوصول المرفوض): أرقام الصفحات والسابق/التالي و25/50/100 صفاً لكل
+  صفحة، وكل التصفيات تبقى في الرابط. العدّ يتوقف عند 10000 («+10,000») ولا يتعمق التنقل أكثر من ذلك، فتبقى
+  الصفحة العميقة بسرعة الأولى حتى مع ملايين الصفوف؛ ضيّق التصفية أو التواريخ للوصول إلى الأقدم.
+- **سجل التدقيق**: كل صفوف `audit_log` الأحدث أولاً، مع تصفية حسب الحدث والتطبيق وIP والنص والتاريخ (30 يوماً
+  افتراضياً، 92 كحد أقصى).
 - **الرموز**: كل رمز يُصدره المُصدِر يُسجَّل في `issued_tokens` (المعرّف jti، التطبيق، الصلاحيات، الإصدار والانتهاء،
   عنوان IP). **الرمز نفسه أو أي hash له لا يُخزَّن أبداً.** تصفية (التطبيق، الحالة، التاريخ حتى 92 يوماً، الصلاحية،
   بداية jti) وفرز وصفحات، و**تصدير CSV** للمسؤول (يُسجَّل في التدقيق، ومحمي من حقن الصيغ). لا يوجد حذف من الواجهة؛
@@ -606,7 +704,9 @@ urlManager في `<version>/modules/<Module>/config/main.php`، مثل
   «ألغِ جميع رموز التطبيق بدلاً من ذلك»، ولا يُحذف أي إدخال لإفساح المجال. القائمة المشوّهة أو التي تتجاوز 10000
   إدخال تُعامَل كفشل في الجلب (النسخة الأخيرة السليمة، وإلا 503).
 - **الإخفاقات** (للمسؤول والمُطّلع): الطلبات المرفوضة لدى المُصدِر تُكتب الآن في `audit_log` (`token_denied`،
-  `introspect_denied` برمز الخطأ وعنوان IP، و`rate_limited` مرة واحدة لكل حد وعنوان في النافذة) إضافة إلى إخفاقات
+  `introspect_denied` بالسبب `<رمز الخطأ>:<التفصيل>` مثل `invalid_client:wrong_secret` و`invalid_client:unknown_client`
+  و`invalid_client:client_disabled` و`invalid_scope:scope_not_allowed`، مع عنوان IP؛ ورد HTTP لم يتغير)، و`admin_forbidden`
+  (مُطّلع حاول صفحة أو إجراءً للمسؤول فقط)، و`guard_events_denied` (استدعاء `POST /guard/events` دون رمز إبلاغ صالح)، و`rate_limited` مرة واحدة لكل حد وعنوان في النافذة) إضافة إلى إخفاقات
   تسجيل الدخول للوحة. يُخزَّن معرّف التطبيق فقط إن كان مسجَّلاً، وإلا `(unknown client)`. لا تُسجَّل أسرار أو رموز أو
   ترويسات. تصفية حسب الحدث والتطبيق والسبب وIP والتاريخ، مع العدد حسب السبب وأكثر العناوين.
 - **المستخدمون الإداريون** (للمسؤول فقط؛ المُطّلع يحصل على 403): القائمة مع الدور والحالة وآخر تسجيل دخول والقفل.
@@ -617,14 +717,29 @@ urlManager في `<version>/modules/<Module>/config/main.php`، مثل
 - **لا توجد إعادة تعيين عبر البريد الإلكتروني**: اللوحة داخلية ولا ترسل بريداً؛ يعيد المسؤول التعيين هنا، أو المشغّل
   عبر `./yii admin/add <user>`.
 
-متغيرات جديدة: `AUTH_REVOKED_JTI_MAX` (1000)، `AUTH_TOKEN_RETENTION_DAYS` (30)، `AUTH_KEY_ROTATION_DAYS` (90).
-مهمة cron جديدة: `./yii cleanup/tokens` يومياً على عقدة واحدة.
+- **الوصول المرفوض (API) — إبلاغ اختياري من الحُرّاس**: الحُرّاس يقررون وحدهم ويسجّلون كل رفض في سجلهم كما كان.
+  **اختيارياً (مُعطَّل افتراضياً)** يمكنهم إرسال كل رفض إلى المُصدِر ليظهر في صفحة «وصول مرفوض (API)» مع التصفية
+  (التطبيق، السبب، بداية المسار، IP، التاريخ) والتجميع حسب المسار والتطبيق والسبب، ورابط من صفحة كل تطبيق.
+  يُرسَل فقط: الوقت، رمز السبب، مفتاح المسار (مثل `orders/item/view` وليس الرابط)، الطريقة، الصلاحية المطلوبة، IP
+  المصدر، اسم/إصدار الـ API، ومعرّف التطبيق وjti **فقط إذا كان رمز المتصل صالحاً**. **لا يُرسَل أبداً** الرمز أو قيم
+  الترويسات أو الاستعلام أو المحتوى. `DenyReporter` لا يغيّر قرار السماح/الرفض ولا يرمي استثناءً، ويرسل دفعة واحدة في
+  نهاية الطلب (بعد `fastcgi_finish_request()`) بمهلة ثانية واحدة، بحد 50 حدثاً للطلب و600 في الدقيقة، ويصمت 60 ثانية
+  بعد أي فشل؛ ما زاد يُسقَط ويُعَدّ ويُسجَّل لاحقاً كـ `guard_events_dropped`.
+  نقطة المُصدِر `POST /guard/events` (في `api/` فقط، على الشبكة الداخلية): رمز Bearer نشط لتطبيق **مفعّل** يملك
+  الصلاحية `authsign/guard/report`، و64 كيلوبايت و100 حدث كحد أقصى، وأي حقل غير معروف أو قيمة خاطئة ترفض الدفعة
+  كاملة (400). الصفوف في `guard_denials` (الترحيل 008) وتُحذف بعد `AUTH_GUARD_EVENTS_RETENTION_DAYS` (90).
+  للتفعيل: أنشئ تطبيقاً للإبلاغ بالصلاحية `authsign/guard/report` فقط، وأضف في إعداد الـ API مكوّن `AuthClient` له،
+  ثم الخيار `denyReporter` في `ClientTokenFilter` (المثال الكامل في القسم الإنجليزي أعلاه). احذف الخيار لإيقافه.
+
+متغيرات جديدة: `AUTH_REVOKED_JTI_MAX` (1000)، `AUTH_TOKEN_RETENTION_DAYS` (30)، `AUTH_KEY_ROTATION_DAYS` (90)،
+`AUTH_GUARD_EVENTS_RETENTION_DAYS` (90)، `AUTH_GUARD_EVENTS_RL` (120).
+مهمة cron جديدة: `./yii cleanup/tokens` يومياً على عقدة واحدة (تحذف أيضاً سجلات الحُرّاس القديمة).
 
 ## الانتقال من `public/` والتراجع
 
 انشر `server/` بجانب القديم بنفس البيئة وقاعدة البيانات. لوحة `public/admin` القديمة ليس فيها وضع قراءة فقط،
 لذلك ترفض أي حساب ليس admin؛ **أوقفها فور تشغيل `server/backend`**. بعد ذلك شغّل اختبار العقد (يجب أن يكون "all
-identical")، ثم حوّل المُصدِر ثم اللوحة. **للتراجع:** أعد جذر الويب إلى `public/`؛ الترحيلات 004–007 تضيف
-أعمدة بقيم افتراضية وفهرساً وجداول جديدة فقط، فالقديم يبقى يعمل. نقاط الدخول في `public/` **مهملة (deprecated)** وستُزال لاحقاً.
+identical")، ثم حوّل المُصدِر ثم اللوحة. **للتراجع:** أعد جذر الويب إلى `public/`؛ الترحيلات 004–008 تضيف
+أعمدة بقيم افتراضية وفهارس وجداول جديدة فقط، فالقديم يبقى يعمل. نقاط الدخول في `public/` **مهملة (deprecated)** وستُزال لاحقاً.
 
 </div>
