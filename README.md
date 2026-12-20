@@ -130,3 +130,12 @@ Changes that consumers must act on. Details: `docs/auth-architecture/17-CHANGELO
 - `PdoAdminStore::upsertClient` no longer fails with `SQLSTATE[HY093]` when PDO emulated prepares are off.
 - `FileCache::purgeExpired()` removes expired entries (`./yii cleanup/rate-limits`).
 - The new console command `./yii admin/add` requires admin passwords of at least 12 characters.
+- **Admin sign-in (QA-SV-01/05):** every attempt costs one password operation (new `AdminLogin`); stored
+  hashes with an older cost are re-hashed at the next successful sign-in. `SessionPolicy::start()` takes an
+  optional `AdminAccount`; when given, a password reset ends that account's other sessions.
+- **Legacy `public/admin` refuses viewers** (it has no read-only mode). Take it offline once `server/backend`
+  is deployed.
+- `./yii admin/add` on an existing account keeps its role and enabled state unless `--role` is given.
+- Array-valued form fields on the issuer are answered as before (`FormFields`), without a PHP warning.
+- New `RateLimiter::exceeded()` (read-only). `server/backend` limits failed sign-ins per username
+  (`AUTH_ADMIN_USER_LOGIN_LIMIT`, `AUTH_ADMIN_USER_LOGIN_WINDOW`).

@@ -32,7 +32,7 @@ status codes and headers (`Cache-Control: no-store`, `Pragma: no-cache`, `X-Cont
 nosniff`, `WWW-Authenticate` on `invalid_client`, `Retry-After` on 429). `X-Http-Method-Override`,
 `?r=` routes and pretty-URL variants are not honoured. CSRF is off only for the OAuth endpoints (it is
 on for every dashboard form). This is enforced by `api/tests/contract/ContractTest.php`, which sends
-the same 94 requests to both implementations and compares the full responses.
+the same 105 requests to both implementations and compares the full responses.
 
 ## Requirements
 
@@ -71,7 +71,8 @@ variables introduced by `server/`.
 | `AUTH_ADMIN_BASE` | `` | backend | URL prefix if the dashboard is mounted under a path |
 | `AUTH_ADMIN_STORE`, `AUTH_ADMIN_FILE`, `AUTH_ADMIN_DATA_DIR` | `pdo` if `AUTH_DB_DSN` is set, else `file` | backend, console | |
 | `AUTH_ADMIN_IDLE`, `AUTH_ADMIN_ABSOLUTE` | 900, 28800 | backend | |
-| `AUTH_ADMIN_LOGIN_LIMIT`, `AUTH_ADMIN_LOGIN_WINDOW` | 10, 300 | backend | |
+| `AUTH_ADMIN_LOGIN_LIMIT`, `AUTH_ADMIN_LOGIN_WINDOW` | 10, 300 | backend | Sign-in attempts per client IP |
+| `AUTH_ADMIN_USER_LOGIN_LIMIT`, `AUTH_ADMIN_USER_LOGIN_WINDOW` **New** | 20, 900 | backend | Failed sign-ins per username, from any IP. Only failures count; the real admin is blocked for at most one window |
 | `AUTH_ADMIN_SECURE_COOKIE` | 0 | backend | Set to 1 behind TLS |
 | `AUTH_ADMIN_LANG` **New** | `ar` | backend | `ar` or `en` (a user can switch; stored in a cookie) |
 | `AUTH_SERVER_COOKIE_KEY` **New** | — (required) | backend | Yii cookie validation key, at least 32 characters; the dashboard refuses to start without it |
@@ -102,6 +103,9 @@ at real data.
 ```bash
 ./yii migrate                       # applies ../migrations/*.sql in order (history: authsign_migration)
 ADMIN_PASSWORD='…' ./yii admin/add alice     # or type the password on stdin; min 12 characters
+                                    # on an existing account this resets the password: role and
+                                    # enabled state are kept unless --role is given; its other
+                                    # sessions end
 ./yii admin/role bob viewer         # admin | viewer (viewer = read only)
 ./yii admin/disable bob             # admin/enable bob
 ./yii key/generate --out=/run/secrets/authsign-key.pem   # prints the kid; activate it in the dashboard
@@ -157,9 +161,21 @@ setup, not a production deployment (the `X-AuthSign-Node` header exists for the 
 6. Cron: `./yii cleanup/rate-limits` hourly on each node.
 7. `composer install --no-dev`, `./init --env=Production`, `AUTH_ADMIN_SECURE_COOKIE=1`.
 
+## Sign-in protection
+
+- Every attempt costs one full password operation, whether the username exists, is disabled, or the
+  password is empty, so timing does not reveal accounts. Hashes made with an older cost are upgraded
+  at the next successful sign-in.
+- Limits: per client IP (`AUTH_ADMIN_LOGIN_*`) and failed attempts per username (`AUTH_ADMIN_USER_LOGIN_*`).
+- A password reset, a disable or a role change takes effect on the account's open sessions at their
+  next request.
+
 ## Switching from `public/` to `server/`
 
 1. Deploy `server/` next to the old entry points with the same env and database.
+   The legacy `public/admin` panel has **no read-only mode**: it refuses any account that is not an
+   admin, so viewers can only use `server/backend`. **Take `public/admin` offline as soon as
+   `server/backend` is deployed**; it does not have the per-username limit either.
 2. Run the contract test against your build; it must report "all identical".
 3. Move traffic for the issuer to `api/web`, then the dashboard to `backend/web`.
 4. **Rollback:** point the web root back to `public/`. Both read the same database and env, and
@@ -194,7 +210,7 @@ The old `public/` entry points still work but are **deprecated** and will be rem
 والمشرفون يستخدمون `backend/`. تطبيق فارغ سيكون جذر ويب إضافياً يحتاج حماية بلا فائدة.
 
 **عقد HTTP مطابق تماماً** للنسخة القديمة (المسارات، الأجسام، رموز الحالة، الترويسات)، ويثبت ذلك اختبار
-العقد الذي يرسل 94 طلباً للنسختين ويقارن الردود كاملة.
+العقد الذي يرسل 105 طلبات للنسختين ويقارن الردود كاملة.
 
 ## التثبيت
 
@@ -212,11 +228,19 @@ composer install            # للإنتاج: composer install --no-dev --optimi
 
 ```bash
 ./yii migrate
-ADMIN_PASSWORD='…' ./yii admin/add alice    # 12 حرفاً على الأقل
+ADMIN_PASSWORD='…' ./yii admin/add alice    # 12 حرفاً على الأقل؛ لحساب موجود يعيد كلمة المرور ويبقي الدور والحالة كما هي ما لم يُعطَ --role، وتنتهي جلساته الأخرى
 ./yii admin/role bob viewer                 # admin أو viewer (قراءة فقط)
 ./yii key/generate --out=/run/secrets/authsign-key.pem
 ./yii cleanup/rate-limits                   # عبر cron كل ساعة
 ```
+
+## حماية تسجيل الدخول
+
+- كل محاولة تكلف عملية كلمة مرور كاملة واحدة، سواء كان الحساب موجوداً أو معطلاً أو كلمة المرور فارغة، فلا
+  يكشف التوقيت أسماء الحسابات.
+- حد لكل عنوان IP، وحد للمحاولات الفاشلة لكل اسم مستخدم من أي عنوان (`AUTH_ADMIN_USER_LOGIN_*`، الافتراضي 20
+  كل 15 دقيقة؛ يُحسب الفشل فقط، والحظر لا يتجاوز نافذة واحدة).
+- إعادة تعيين كلمة المرور أو التعطيل أو تغيير الدور ينهي الجلسات المفتوحة عند طلبها التالي.
 
 ## Redis
 
@@ -245,7 +269,8 @@ Codeception 5 يتطلب PHP 8، و Codeception 4 منتهي الدعم ويُظ
 
 ## الانتقال من `public/` والتراجع
 
-انشر `server/` بجانب القديم بنفس البيئة وقاعدة البيانات، شغّل اختبار العقد (يجب أن يكون "all
+انشر `server/` بجانب القديم بنفس البيئة وقاعدة البيانات. لوحة `public/admin` القديمة ليس فيها وضع قراءة فقط،
+لذلك ترفض أي حساب ليس admin؛ **أوقفها فور تشغيل `server/backend`**. بعد ذلك شغّل اختبار العقد (يجب أن يكون "all
 identical")، ثم حوّل المُصدِر ثم اللوحة. **للتراجع:** أعد جذر الويب إلى `public/`؛ الترحيل 004 يضيف
 عموداً بقيمة افتراضية فقط، فالقديم يبقى يعمل. نقاط الدخول في `public/` **مهملة (deprecated)** وستُزال لاحقاً.
 
