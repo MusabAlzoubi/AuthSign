@@ -55,7 +55,9 @@ if ($role === 'admin') {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
+<meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:,">
+<script src="<?= Ui::e(Ui::url('/js/theme.js')) ?>"></script>
 <title><?= Ui::e($this->title ?? 'AuthSign') ?> · <?= Ui::e(Ui::t('AuthSign admin')) ?></title>
 <link rel="stylesheet" href="<?= Ui::e(BootstrapAsset::cssUrl($ar)) ?>">
 <link rel="stylesheet" href="<?= Ui::e(Ui::url('/css/fonts.css')) ?>">
@@ -72,6 +74,7 @@ if ($role === 'admin') {
 <?php if ($me !== null): ?>
 <input type="checkbox" id="as-nav-toggle" class="as-nav-toggle" aria-controls="as-nav">
 <label for="as-nav-toggle" class="navbar-toggler" title="<?= Ui::e(Ui::t('Menu')) ?>"><span class="navbar-toggler-icon"></span><span class="visually-hidden"><?= Ui::e(Ui::t('Menu')) ?></span></label>
+<label for="as-nav-toggle" class="as-scrim" aria-hidden="true"></label>
 <div class="collapse navbar-collapse" id="as-nav">
 <ul class="navbar-nav me-auto mb-2 mb-lg-0">
 <li class="nav-item"><?= $item('dashboard', Ui::t('Dashboard'), '/', 'e871') ?></li>
@@ -85,13 +88,15 @@ if ($role === 'admin') {
 <?= $section(Ui::t('Configuration'), 'e574', $settings) ?>
 </ul>
 <div class="as-user">
+<button class="btn btn-sm as-theme" type="button" data-theme-toggle hidden data-l-system="<?= Ui::e(Ui::t('Theme: system')) ?>" data-l-light="<?= Ui::e(Ui::t('Theme: light')) ?>" data-l-dark="<?= Ui::e(Ui::t('Theme: dark')) ?>" aria-label="<?= Ui::e(Ui::t('Theme: system')) ?>" title="<?= Ui::e(Ui::t('Theme: system')) ?>"><?= Ui::icon('monitor', 'ic t-system') ?><?= Ui::icon('sun', 'ic t-light') ?><?= Ui::icon('moon', 'ic t-dark') ?></button>
 <a class="nav-link text-white" href="<?= Ui::e(Ui::url('/lang/' . ($ar ? 'en' : 'ar') . '?r=' . rawurlencode($back))) ?>" lang="<?= $ar ? 'en' : 'ar' ?>"><?= $icon('e894') ?> <?= $ar ? 'English' : 'العربية' ?></a>
 <span class="d-inline-flex align-items-center gap-1"><?= $icon('e7fd') ?><?= Ui::e($me) ?> <span class="role"><?= Ui::e(Ui::t($role === 'admin' ? 'admin' : 'viewer')) ?></span></span>
 <form method="post" action="<?= Ui::e(Ui::url('/logout')) ?>"><?= Ui::csrf() ?><button class="btn btn-sm btn-outline-light" type="submit"><?= $icon('e9ba') ?> <?= Ui::e(Ui::t('Sign out')) ?></button></form>
 </div>
 </div>
 <?php else: ?>
-<a class="nav-link text-white ms-auto" href="<?= Ui::e(Ui::url('/lang/' . ($ar ? 'en' : 'ar') . '?r=' . rawurlencode($back))) ?>" lang="<?= $ar ? 'en' : 'ar' ?>"><?= $icon('e894') ?> <?= $ar ? 'English' : 'العربية' ?></a>
+<span class="ms-auto d-inline-flex align-items-center gap-1"><button class="btn btn-sm as-theme" type="button" data-theme-toggle hidden data-l-system="<?= Ui::e(Ui::t('Theme: system')) ?>" data-l-light="<?= Ui::e(Ui::t('Theme: light')) ?>" data-l-dark="<?= Ui::e(Ui::t('Theme: dark')) ?>" aria-label="<?= Ui::e(Ui::t('Theme: system')) ?>" title="<?= Ui::e(Ui::t('Theme: system')) ?>"><?= Ui::icon('monitor', 'ic t-system') ?><?= Ui::icon('sun', 'ic t-light') ?><?= Ui::icon('moon', 'ic t-dark') ?></button>
+<a class="nav-link text-white" href="<?= Ui::e(Ui::url('/lang/' . ($ar ? 'en' : 'ar') . '?r=' . rawurlencode($back))) ?>" lang="<?= $ar ? 'en' : 'ar' ?>"><?= $icon('e894') ?> <?= $ar ? 'English' : 'العربية' ?></a></span>
 <?php endif; ?>
 </div>
 </nav>

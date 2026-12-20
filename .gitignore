@@ -1,18 +1,49 @@
+# ---------------------------------------------------------------------------
+# AuthSign repository: package (src/, migrations/) + service (Web_Code/AuthSign/)
+# Service-specific rules live in Web_Code/AuthSign/.gitignore.
+# ---------------------------------------------------------------------------
+
+# Dependencies
 /vendor/
-composer.lock
-/.phpunit.result.cache
+node_modules/
+# The package has no lock file (libraries do not pin); the service app commits its own.
+/composer.lock
+!/Web_Code/AuthSign/composer.lock
+
+# Secrets and keys: never committed, in any folder
+.env
+.env.*
+!.env.example
 *.pem
 *.key
 *.key.pub
-.env
-.idea/
-.DS_Store
+*.p12
+*.pfx
+*.jks
+secrets/
+
+# Local state, logs, dumps
 /var/
+*.log
+*.sql.gz
+*.dump
+/tests/_output/
+/.phpunit.result.cache
+/.phpunit.cache/
+/coverage/
+
+# Former layout (before Web_Code/AuthSign): leftovers of ./init and vendor
+/server/
+
+# Editors, OS, tools
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+Thumbs.db
 /.claude/
-# Analysis of other (non-public) Hakeem systems stays local: it describes
-# unpatched vulnerabilities and must never be pushed to this public repo.
+
+# Internal architecture analysis stays on the workstation; only the push log is tracked.
 /docs/auth-architecture/*
 !/docs/auth-architecture/GITHUB_PUSH_LOG.md
-
-# The Yii2 server app commits its lock file (reproducible installs).
-!/Web_Code/AuthSign/composer.lock

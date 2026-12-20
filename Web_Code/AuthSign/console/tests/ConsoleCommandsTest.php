@@ -134,6 +134,31 @@ final class ConsoleCommandsTest extends TestCase
         $this->assertFalse((new \AuthSign\Admin\FileAdminStore($file))->findAdmin('root')->isEnabled());
     }
 
+    /** seeder/admins: one admin and one viewer; idempotent; env or one-time generated passwords. */
+    public function testSeederCreatesAdminAndViewerOnceAndNeverResets(): void
+    {
+        TestEnv::wipe();
+        $store = new PdoAdminStore(TestEnv::pdo());
+        [$code, $out, $err] = Console::run(['seeder/admins'], ['SEED_ADMIN_PASSWORD' => 'seed-admin-password-1']);
+        $this->assertSame(0, $code, $out . $err);
+        $this->assertSame('admin', $store->roleOf('admin'));
+        $this->assertSame('viewer', $store->roleOf('viewer'));
+        $this->assertTrue($store->findAdmin('admin')->verify('seed-admin-password-1'));
+        $this->assertStringNotContainsString('seed-admin-password-1', $out, 'a given password is never echoed');
+        $this->assertSame(1, preg_match("/'viewer' created \\(role: viewer\\), password: ([A-Za-z0-9]{20})/", $out, $m), $out);
+        $this->assertTrue($store->findAdmin('viewer')->verify($m[1]), 'the printed password is the stored one');
+
+        [$code, $out] = Console::run(['seeder/admins'], ['SEED_ADMIN_PASSWORD' => 'another-password-22']);
+        $this->assertSame(0, $code);
+        $this->assertStringContainsString("'admin' already exists: left unchanged.", $out);
+        $this->assertTrue($store->findAdmin('admin')->verify('seed-admin-password-1'), 'a second run never resets');
+
+        $this->assertSame(1, Console::run(['seeder/admins', '--admin=x1', '--viewer=x2'], ['SEED_VIEWER_PASSWORD' => 'short'])[0] > 0 ? 1 : 0);
+        $this->assertNull($store->findAdmin('x1'), 'a bad password variable stops before any account is created');
+        $this->assertSame(0, Console::run(['seeder/admins', '--admin=ops', '--viewer=audit'])[0]);
+        $this->assertSame('viewer', $store->roleOf('audit'));
+    }
+
     /** QA-SV-02: a password reset without --role must not promote (or re-enable) an account. */
     public function testPasswordResetKeepsRoleAndEnabledState(): void
     {

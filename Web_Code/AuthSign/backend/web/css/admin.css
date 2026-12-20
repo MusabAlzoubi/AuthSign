@@ -6,7 +6,7 @@
 /* ---- Page frame ---------------------------------------------------------------- */
 body{min-height:100vh;display:flex;flex-direction:column}
 .as-main{flex:1 0 auto;padding-block:1.5rem 3.5rem}
-.as-footer{border-top:1px solid var(--line);background:#fff;color:var(--mute);font-size:.8125rem;padding:.75rem 0}
+.as-footer{border-top:1px solid var(--line);background:var(--panel);color:var(--mute);font-size:.8125rem;padding:.75rem 0}
 h1{font-size:1.5rem;font-weight:700;color:var(--as-primary-dark);margin:0 0 .25rem}
 h2{font-size:1.0625rem;font-weight:700;margin:0 0 .5rem}
 .sub{color:var(--mute);margin:0 0 1.125rem}
@@ -57,10 +57,10 @@ a{text-underline-offset:2px}
 .card{--bs-card-border-color:var(--line);box-shadow:0 1px 2px rgba(0,29,54,.06)}
 .card.narrow{max-width:26rem}.card.medium{max-width:40rem}
 .as-login{max-width:26rem;margin:2.5rem auto 0}
-.table{--bs-table-bg:#fff;margin-bottom:1rem}
+.table{--bs-table-bg:var(--panel);margin-bottom:1rem}
 .table>thead th{background:var(--as-surface-container-low);color:var(--mute);font-size:.78rem;font-weight:700;letter-spacing:.02em;white-space:nowrap}
 .table td,.table th{font-size:.875rem;text-align:start}
-.table-responsive{border:1px solid var(--line);border-radius:.5rem;background:#fff;margin-bottom:1rem}
+.table-responsive{border:1px solid var(--line);border-radius:.5rem;background:var(--panel);margin-bottom:1rem}
 .table-responsive>.table{margin-bottom:0}
 .table-responsive>.table>tbody>tr:last-child>td{border-bottom:0}
 .form-label{font-weight:600;font-size:.84rem;margin:.75rem 0 .25rem}
@@ -304,3 +304,77 @@ ul.unauth li.zero .n{font-weight:400}
 @media(max-width:560px){
   .seg a{padding:6px 10px}
 }
+
+/* ---- Ported from the dashboard enhancements (ccabefc) onto Bootstrap ---------------- */
+/* Theme toggle: one icon per choice. */
+.as-theme{color:#fff;border:1px solid rgba(255,255,255,.35);display:inline-flex;align-items:center;justify-content:center;width:2.25rem;height:2.25rem;padding:0}
+.as-theme:hover,.as-theme:focus-visible{background:rgba(255,255,255,.14);color:#fff}
+.ic{width:1.125rem;height:1.125rem;flex:none}
+.as-theme .ic{display:none}
+html:not([data-theme-choice]) .as-theme .t-system,[data-theme-choice=system] .as-theme .t-system,[data-theme-choice=light] .as-theme .t-light,[data-theme-choice=dark] .as-theme .t-dark{display:block}
+
+/* Dismissible flashes. */
+.as-flash{display:flex;align-items:flex-start;gap:.5rem}
+.as-flash>span{flex:1}
+.as-flash .ic{margin-top:.1rem}
+.as-flash-x{flex:none;margin-inline-start:auto}
+
+/* Submit buttons while the form is sent. */
+.btn.busy{position:relative;color:transparent!important;pointer-events:none}
+.btn.busy::after{content:"";position:absolute;inset:0;margin:auto;width:1rem;height:1rem;border-radius:50%;border:2px solid var(--bs-btn-color,currentColor);border-inline-end-color:transparent;animation:as-spin .7s linear infinite}
+@keyframes as-spin{to{transform:rotate(360deg)}}
+
+/* Chart tooltip. */
+.viz-wrap{position:relative}
+.viz .mk.on .hit{fill:rgba(127,127,127,.12)}
+.viz .mk path{transition:opacity .12s}
+.viz.hovering .mk:not(.on) path{opacity:.45}
+.viz:focus-visible{outline:2px solid var(--as-tertiary);outline-offset:4px;border-radius:4px}
+.viz-tip{position:absolute;z-index:5;pointer-events:none;min-width:150px;padding:.5rem .75rem;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:.5rem;box-shadow:0 .5rem 1rem rgba(0,0,0,.15);font-size:.8125rem;transform:translate(-50%,calc(-100% - 10px));white-space:nowrap}
+[dir=rtl] .viz-tip{transform:translate(50%,calc(-100% - 10px))}
+.viz-tip .tt-h{color:var(--mute);font-size:.75rem;margin-bottom:4px}
+.viz-tip .tt-r{display:flex;align-items:center;gap:.75rem;justify-content:space-between}
+.viz-tip .tt-r b{font-variant-numeric:tabular-nums;font-size:.9375rem}
+.viz-tip .tt-k{display:inline-block;width:12px;height:3px;border-radius:2px;margin-inline-end:6px;vertical-align:middle}
+
+/* Mobile drawer: below lg the menu slides in from the start edge (checkbox-driven, no JS). */
+.as-scrim{display:none}
+@media (max-width:991.98px){
+  .navbar-as .navbar-collapse{display:block!important;position:fixed;inset-block:0;inset-inline-start:0;width:min(300px,86vw);z-index:1045;overflow-y:auto;padding:1rem;background:var(--as-primary-darker);box-shadow:0 0 2rem rgba(0,0,0,.35);transform:translateX(-105%);visibility:hidden;transition:transform .2s ease,visibility .2s}
+  [dir=rtl] .navbar-as .navbar-collapse{transform:translateX(105%)}
+  .as-nav-toggle:checked~.navbar-collapse{transform:none!important;visibility:visible}
+  .as-nav-toggle:checked~.as-scrim{display:block;position:fixed;inset:0;z-index:1040;background:rgba(0,0,0,.45);cursor:pointer}
+  .navbar-as .as-user{flex-direction:column;align-items:flex-start;gap:.5rem;margin-top:1rem;padding-top:1rem;border-top:1px solid rgba(255,255,255,.2)}
+}
+@media (prefers-reduced-motion:reduce){.navbar-as .navbar-collapse{transition:none}.btn.busy::after{animation-duration:2s}}
+
+/* ---- Dark theme (Bootstrap 5.3 data-bs-theme=dark; tokens.css sets light values on :root) -- */
+[data-bs-theme=dark]{
+  --as-primary-dark:#9ccaf5;--as-primary-container:#0d3557;--as-tertiary-container:#063f52;--as-error-container:#4d1414;
+  --as-surface:#0f141a;--as-surface-container:#1b232c;--as-surface-container-low:#161d24;--as-outline:#8b929c;--as-outline-variant:#3a434e;
+  --as-text:#e2e7ee;--as-text-muted:#b4bcc7;--as-warn:#f0b44c;
+  --bs-body-bg:var(--as-surface);--bs-body-color:var(--as-text);--bs-body-color-rgb:226,231,238;
+  --bs-secondary-color:rgba(180,188,199,.9);--bs-tertiary-bg:var(--as-surface-container-low);--bs-border-color:#2d3640;
+  --bs-link-color:#7fbdf3;--bs-link-color-rgb:127,189,243;--bs-link-hover-color:#a8d2f8;--bs-link-hover-color-rgb:168,210,248;
+  --bs-primary-text-emphasis:#a8d2f8;--bs-primary-bg-subtle:#0d3557;--bs-primary-border-subtle:#1f5b8c;--bs-danger-bg-subtle:#4d1414;
+  --bs-card-bg:#151c23;
+  --bg:var(--as-surface);--panel:#151c23;--ink:var(--as-text);--mute:#9aa3ae;--line:#2d3640;--code:#1b232c;
+  color-scheme:dark
+}
+[data-bs-theme=dark] .card{--bs-card-bg:var(--panel);--bs-card-border-color:var(--line)}
+[data-bs-theme=dark] code{color:#a8d2f8}
+[data-bs-theme=dark] .btn-outline-primary{--bs-btn-color:#7fbdf3;--bs-btn-border-color:#3f7fb8}
+[data-bs-theme=dark] .btn-outline-secondary{--bs-btn-color:var(--as-text-muted);--bs-btn-border-color:var(--as-outline-variant);--bs-btn-hover-bg:var(--as-surface-container);--bs-btn-hover-color:var(--as-text)}
+[data-bs-theme=dark] .sc-writewarn,[data-bs-theme=dark] .bdg.sus{background:#3a2c08;color:#f3d48a;border-color:#8a6400}
+[data-bs-theme=dark] .op mark,[data-bs-theme=dark] .sc-name mark{background:#6b5a12;color:#fff7d6}
+
+/* Key rotation flow (keys page). */
+.as-flow{list-style:none;margin:.5rem 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:1rem}
+.as-flow-step{display:flex;gap:.75rem;align-items:flex-start;padding:.75rem;border:1px solid var(--line);border-top:3px solid var(--as-primary);border-radius:.5rem;background:var(--bg)}
+.as-flow-step.caution{border-top-color:var(--as-error)}
+.as-flow-step.todo{border-top-color:var(--as-warn);box-shadow:inset 0 0 0 1px rgba(168,100,0,.25)}
+.as-flow-node{display:flex;flex-direction:column;align-items:center;gap:.25rem;color:var(--as-primary)}
+.as-flow-n{display:inline-grid;place-items:center;width:1.5rem;height:1.5rem;border-radius:50%;background:var(--as-primary);color:#fff;font-weight:700;font-size:.8125rem}
+.as-flow-body{display:flex;flex-direction:column;gap:.25rem;min-width:0}
+.as-flow-d{color:var(--mute);font-size:.875rem}
+.as-flow-todo{display:flex;gap:.375rem;align-items:flex-start;color:var(--as-warn);font-weight:600}

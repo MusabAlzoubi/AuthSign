@@ -24,7 +24,10 @@ final class Alert
                 continue;
             }
             foreach ((array) $list as $message) {
-                $out .= '<div class="alert ' . self::KINDS[$type] . '" role="' . ($type === 'err' ? 'alert' : 'status') . '">' . Ui::e($message) . "</div>\n";
+                $out .= '<div class="alert ' . self::KINDS[$type] . ' as-flash" role="' . ($type === 'err' ? 'alert' : 'status') . '">'
+                    . Ui::icon($type === 'err' ? 'alert' : 'check') . '<span>' . Ui::e($message) . '</span>'
+                    . '<button class="btn-close as-flash-x" type="button" data-dismiss hidden aria-label="' . Ui::e(Ui::t('Dismiss')) . '"></button>'
+                    . "</div>\n";
             }
         }
 

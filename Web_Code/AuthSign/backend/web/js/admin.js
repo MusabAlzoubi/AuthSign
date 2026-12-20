@@ -52,3 +52,178 @@ document.addEventListener('submit', function (event) {
     }
   });
 }());
+
+// Loading state: the button that submitted a form shows a spinner and cannot be pressed
+// twice. Skipped when the submit was cancelled (confirm above) or the form opens elsewhere.
+document.addEventListener('submit', function (event) {
+  if (event.defaultPrevented) { return; }
+  var form = event.target;
+  if (!form || form.target) { return; }
+  var btn = event.submitter || form.querySelector('button[type=submit],button:not([type])');
+  if (!btn || !btn.classList || !btn.classList.contains('btn')) { return; }
+  // Wait a tick so the browser has read the form (a disabled submitter is not sent).
+  setTimeout(function () {
+    btn.classList.add('busy');
+    btn.setAttribute('aria-busy', 'true');
+  }, 0);
+});
+// Back/forward cache: a page restored from history must not keep spinning buttons.
+window.addEventListener('pageshow', function () {
+  Array.prototype.forEach.call(document.querySelectorAll('.btn.busy'), function (b) {
+    b.classList.remove('busy');
+    b.removeAttribute('aria-busy');
+  });
+});
+
+// Theme toggle: system → light → dark → system (theme.js applies and stores it).
+(function () {
+  if (!window.authsignTheme) { return; }
+  var order = ['system', 'light', 'dark'];
+  Array.prototype.forEach.call(document.querySelectorAll('[data-theme-toggle]'), function (btn) {
+    var label = function () {
+      var text = btn.getAttribute('data-l-' + window.authsignTheme.get()) || '';
+      btn.setAttribute('aria-label', text);
+      btn.setAttribute('title', text);
+    };
+    btn.hidden = false;
+    label();
+    btn.addEventListener('click', function () {
+      var cur = window.authsignTheme.get();
+      window.authsignTheme.set(order[(order.indexOf(cur) + 1) % order.length]);
+      label();
+    });
+  });
+}());
+
+// Mobile drawer: the menu is a CSS-only side drawer driven by a checkbox (works without
+// script). With script: Escape closes it, focus moves into it on open and back to the
+// menu button on close, and following a link closes it.
+(function () {
+  var box = document.getElementById('as-nav-toggle');
+  var nav = document.getElementById('as-nav');
+  if (!box || !nav) { return; }
+  var button = document.querySelector('label[for=as-nav-toggle].navbar-toggler');
+  box.addEventListener('change', function () {
+    box.setAttribute('aria-expanded', box.checked ? 'true' : 'false');
+    if (box.checked) {
+      var first = nav.querySelector('.nav-link.active,.dropdown-item.active') || nav.querySelector('a,summary');
+      if (first) { first.focus(); }
+    }
+  });
+  var close = function () {
+    if (!box.checked) { return; }
+    box.checked = false;
+    box.setAttribute('aria-expanded', 'false');
+    if (button) { box.focus(); }
+  };
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { close(); } });
+  nav.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a[href]')) { close(); } });
+}());
+
+// Dismissible flash messages.
+(function () {
+  Array.prototype.forEach.call(document.querySelectorAll('.as-flash [data-dismiss]'), function (btn) {
+    btn.hidden = false;
+    btn.addEventListener('click', function () {
+      var box = btn.closest('.as-flash');
+      if (box) { box.remove(); }
+      var main = document.getElementById('main');
+      if (main) { main.setAttribute('tabindex', '-1'); main.focus(); }
+    });
+  });
+}());
+
+// Chart tooltip: one readout per time bucket listing both series. Pointer hover, and
+// keyboard: focus the chart, then ←/→, Home/End, Escape. Labels go in with textContent
+// only. Every value is also in the chart's "Show as table" view.
+(function () {
+  Array.prototype.forEach.call(document.querySelectorAll('svg.viz'), function (svg) {
+    var marks = Array.prototype.slice.call(svg.querySelectorAll('.mk[data-tip]'));
+    if (!marks.length) { return; }
+    var wrap = svg.parentNode;
+    var rtl = document.documentElement.getAttribute('dir') === 'rtl';
+    var tip = document.createElement('div');
+    tip.className = 'viz-tip';
+    tip.hidden = true;
+    tip.setAttribute('aria-hidden', 'true');
+    wrap.appendChild(tip);
+    var live = document.createElement('div');
+    live.className = 'visually-hidden';
+    live.setAttribute('aria-live', 'polite');
+    wrap.appendChild(live);
+    var nf = new Intl.NumberFormat(document.documentElement.lang || undefined);
+    var series = [
+      ['issued', svg.getAttribute('data-l-issued') || 'Issued', 'k-issued'],
+      ['denied', svg.getAttribute('data-l-denied') || 'Denied', 'k-denied']
+    ];
+    var current = -1;
+    var row = function (s, mk) {
+      var r = document.createElement('div');
+      r.className = 'tt-r';
+      var name = document.createElement('span');
+      var key = document.createElement('span');
+      key.className = 'tt-k ' + s[2];
+      name.appendChild(key);
+      name.appendChild(document.createTextNode(s[1]));
+      var val = document.createElement('b');
+      val.textContent = nf.format(Number(mk.getAttribute('data-' + s[0]) || 0));
+      r.appendChild(name);
+      r.appendChild(val);
+      return r;
+    };
+    var show = function (i) {
+      if (i < 0 || i >= marks.length) { return null; }
+      if (current >= 0) { marks[current].classList.remove('on'); }
+      current = i;
+      var mk = marks[i];
+      mk.classList.add('on');
+      svg.classList.add('hovering');
+      tip.textContent = '';
+      var h = document.createElement('div');
+      h.className = 'tt-h';
+      h.textContent = mk.getAttribute('data-tip');
+      tip.appendChild(h);
+      series.forEach(function (s) { tip.appendChild(row(s, mk)); });
+      tip.hidden = false;
+      var hitEl = mk.querySelector('.hit') || mk;
+      var hit = hitEl.getBoundingClientRect();
+      var box = wrap.getBoundingClientRect();
+      var half = tip.offsetWidth / 2;
+      var x = Math.max(half, Math.min(box.width - half, hit.left + hit.width / 2 - box.left));
+      tip.style.left = x + 'px';
+      var barTop = hit.bottom;
+      Array.prototype.forEach.call(mk.querySelectorAll('path,rect:not(.hit)'), function (p) { barTop = Math.min(barTop, p.getBoundingClientRect().top); });
+      tip.style.top = Math.max(tip.offsetHeight + 4, barTop - box.top) + 'px';
+      return mk;
+    };
+    var hide = function () {
+      if (current >= 0) { marks[current].classList.remove('on'); }
+      current = -1;
+      svg.classList.remove('hovering');
+      tip.hidden = true;
+    };
+    marks.forEach(function (mk, i) {
+      mk.addEventListener('pointerenter', function () { show(i); });
+      var t = mk.querySelector('title'); // the custom tooltip replaces the native one
+      if (t) { mk.setAttribute('data-title', t.textContent); t.remove(); }
+    });
+    svg.addEventListener('pointerleave', hide);
+    svg.setAttribute('tabindex', '0');
+    svg.addEventListener('focus', function () { var mk = show(current >= 0 ? current : marks.length - 1); if (mk) { live.textContent = mk.getAttribute('data-title') || ''; } });
+    svg.addEventListener('blur', hide);
+    svg.addEventListener('keydown', function (e) {
+      var next = null;
+      var newer = rtl ? 'ArrowLeft' : 'ArrowRight';
+      var older = rtl ? 'ArrowRight' : 'ArrowLeft';
+      if (e.key === newer) { next = current + 1; }
+      if (e.key === older) { next = current - 1; }
+      if (e.key === 'Home') { next = 0; }
+      if (e.key === 'End') { next = marks.length - 1; }
+      if (e.key === 'Escape') { hide(); return; }
+      if (next === null) { return; }
+      e.preventDefault();
+      var mk = show(Math.max(0, Math.min(marks.length - 1, next)));
+      if (mk) { live.textContent = mk.getAttribute('data-title') || ''; }
+    });
+  });
+}());
