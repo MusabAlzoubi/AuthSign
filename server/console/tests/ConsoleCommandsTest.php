@@ -113,6 +113,27 @@ final class ConsoleCommandsTest extends TestCase
         $this->assertNotSame(0, Console::run(['admin/disable', 'ghost'])[0]);
     }
 
+    /**
+     * The file store (AUTH_ADMIN_STORE=file, AUTH_ADMIN_FILE): what the removed
+     * bin/authsign-admin add-admin --store=file --file=PATH did, without a database.
+     */
+    public function testAdminAddWorksWithTheFileStore(): void
+    {
+        $file = TestEnv::newDir('admin-file') . '/admins.json';
+        $env = ['AUTH_ADMIN_STORE' => 'file', 'AUTH_ADMIN_FILE' => $file, 'AUTH_DB_DSN' => ''];
+        [$code, $out, $err] = Console::run(['admin/add', 'root'], $env + ['ADMIN_PASSWORD' => 'file-store-password-1']);
+        $this->assertSame(0, $code, $out . $err);
+        $this->assertStringContainsString("Admin 'root' created (role: admin)", $out);
+        $this->assertFileExists($file);
+        $this->assertStringNotContainsString('file-store-password-1', (string) file_get_contents($file));
+        $store = new \AuthSign\Admin\FileAdminStore($file);
+        $this->assertTrue($store->findAdmin('root')->verify('file-store-password-1'));
+        $this->assertSame('admin', $store->roleOf('root'));
+
+        $this->assertSame(0, Console::run(['admin/disable', 'root'], $env)[0]);
+        $this->assertFalse((new \AuthSign\Admin\FileAdminStore($file))->findAdmin('root')->isEnabled());
+    }
+
     /** QA-SV-02: a password reset without --role must not promote (or re-enable) an account. */
     public function testPasswordResetKeepsRoleAndEnabledState(): void
     {
