@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AuthSign\Scope\Catalog;
+
+use AuthSign\Support\SecurePath;
+
+/**
+ * JSON-file catalog store for a local / single-node setup (next to the
+ * FileAdminStore). The file and its directory must be owned by this user and not
+ * writable by others (SEC-14); a failed write throws.
+ */
+final class FileScopeCatalogStore implements ScopeCatalogStore
+{
+    private string $path;
+
+    public function __construct(string $path)
+    {
+        $this->path = $path;
+        SecurePath::directory(dirname($path));
+        SecurePath::file($path);
+    }
+
+    public function replace(array $modules, string $source, int $importedAt): void
+    {
+        $inner = new ArrayScopeCatalogStore();
+        $inner->replace($modules, $source, $importedAt);
+        $json = json_encode($inner->export(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if ($json === false) {
+            throw new \RuntimeException('Scope catalog: could not encode the catalog.');
+        }
+        $tmp = $this->path . '.' . bin2hex(random_bytes(6)) . '.tmp';
+        if (@file_put_contents($tmp, $json, LOCK_EX) === false) {
+            @unlink($tmp);
+            throw new \RuntimeException('Scope catalog: could not write ' . $this->path);
+        }
+        @chmod($tmp, 0600);
+        if (!@rename($tmp, $this->path)) {
+            @unlink($tmp);
+            throw new \RuntimeException('Scope catalog: could not replace ' . $this->path);
+        }
+    }
+
+    public function load(): ScopeCatalog
+    {
+        $inner = new ArrayScopeCatalogStore();
+        $raw = @file_get_contents($this->path);
+        if ($raw !== false && $raw !== '') {
+            $data = json_decode($raw, true, 64);
+            if (is_array($data)) {
+                $inner->import($data);
+            }
+        }
+
+        return $inner->load();
+    }
+}

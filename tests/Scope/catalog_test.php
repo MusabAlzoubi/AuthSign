@@ -1,0 +1,226 @@
+<?php
+
+declare(strict_types=1);
+
+use AuthSign\Admin\ArrayAdminStore;
+use AuthSign\Scope\Catalog\ArrayScopeCatalogStore;
+use AuthSign\Scope\Catalog\CatalogImportException;
+use AuthSign\Scope\Catalog\FileScopeCatalogStore;
+use AuthSign\Scope\Catalog\OpenApiCatalogParser;
+use AuthSign\Scope\Catalog\ScopeCatalog;
+use AuthSign\Scope\Catalog\ScopeCatalogService;
+use AuthSign\Scope\Scope;
+use AuthSign\Scope\ScopeMapper;
+use AuthSign\Support\FixedClock;
+
+function catalogFixture(): string
+{
+    return (string) file_get_contents(__DIR__ . '/fixtures/openapi-catalog.json');
+}
+
+/** @return array<string,array<string,mixed>> */
+function catalogModules(array $modules): array
+{
+    $out = [];
+    foreach ($modules as $m) {
+        $out[$m['module']] = $m;
+    }
+
+    return $out;
+}
+
+test('catalog parser: modules follow the ScopeMapper rule and endpoints carry the required scope', function (): void {
+    $r = (new OpenApiCatalogParser())->parseJson(catalogFixture());
+    $m = catalogModules($r->modules());
+    assertSame(['adt', 'facilityregister', 'lab', 'login', 'patient', 'pharmacy', 'sickleave'], array_keys($m));
+    assertSame('ADT', $m['adt']['name']);
+    assertSame('Admission, discharge, transfer', $m['adt']['description']);
+    assertSame('SickLeave', $m['sickleave']['name'], 'a tag equal to the module wins');
+    assertSame('LAB', $m['lab']['name'], 'a tag equal to the module in another case');
+    assertSame('Registry', $m['facilityregister']['name'], 'no matching tag: the path spelling');
+
+    $adt = $m['adt']['endpoints'];
+    assertSame(3, count($adt), 'v1 + v1_0_1 kept, the case alias skipped');
+    $byPath = [];
+    foreach ($adt as $e) {
+        $byPath[$e['method'] . ' ' . $e['path']] = $e;
+    }
+    assertSame('adt:read', $byPath['GET /v1/index.php/ADT/getPendingOrders']['scope']);
+    assertSame('adt:write', $byPath['POST /v1/index.php/orders/removeItem']['scope']);
+    assertTrue($byPath['POST /v1/index.php/orders/removeItem']['deprecated']);
+    assertSame('v1_0_1', $byPath['GET /v1_0_1/index.php/ADT/getPendingOrders']['version']);
+
+    $lab = [];
+    foreach ($m['lab']['endpoints'] as $e) {
+        $lab[$e['method']] = $e['scope'];
+    }
+    ksort($lab);
+    assertSame(['DELETE' => 'lab:write', 'GET' => 'lab:read', 'PATCH' => 'lab:write'], $lab);
+    foreach ($m['login']['endpoints'] as $e) {
+        assertSame('login:read', $e['scope'], 'HEAD/OPTIONS are read');
+    }
+    assertSame('/Pharmacy/list', $m['pharmacy']['endpoints'][0]['path']);
+    assertSame('', $m['pharmacy']['endpoints'][0]['version']);
+    assertSame('v3', $m['patient']['endpoints'][0]['version']);
+    assertSame(13, $r->endpointCount());
+    assertSame(['' => 1, 'v1' => 8, 'v1_0_1' => 1, 'v2' => 2, 'v3' => 1], $r->versions());
+});
+
+test('catalog parser: odd paths are skipped or flagged, never imported silently', function (): void {
+    $r = (new OpenApiCatalogParser())->parseJson(catalogFixture());
+    $reasons = [];
+    foreach ($r->skipped() as $s) {
+        $reasons[$s['path']] = $s['reason'];
+    }
+    assertSame('duplicate of GET /v1/index.php/ADT/getPendingOrders', $reasons['/v1/index.php/adt/getPendingOrders']);
+    assertSame('module segment is not a valid scope module', $reasons['/v1/index.php/{module}/x']);
+    assertSame('path has a dot segment', $reasons['/v1/index.php/Base/../etc']);
+    assertSame('path does not start with "/"', $reasons['relative/path']);
+    assertSame('no HTTP operations', $reasons['/v1/index.php/Base/onlyParameters']);
+    assertSame('operation is not an object', $reasons['/v1/index.php/Base/badOperation']);
+    assertSame('path has unexpected characters', $reasons['/v1/index.php/Base/<script>']);
+    assertSame(7, $r->skippedCount());
+
+    $warn = [];
+    foreach ($r->warnings() as $w) {
+        $warn[] = $w['path'] . ' ' . $w['reason'];
+    }
+    assertTrue(in_array('/v1/index.php/Registry no action after the module', $warn, true));
+    assertTrue(in_array('/v1/index.php/Lab/getResults no tags', $warn, true));
+});
+
+test('catalog parser: untrusted text is kept as short plain text (no control or bidi characters)', function (): void {
+    $m = catalogModules((new OpenApiCatalogParser())->parseJson(catalogFixture())->modules());
+    $sick = $m['sickleave']['endpoints'][0];
+    assertSame('<img src=x onerror=alert(1)> Add a leave', $sick['summary'], 'stored as text; the views escape it');
+    assertTrue(mb_strlen($sick['description']) <= 500);
+    assertSame('…', mb_substr($sick['description'], -1), 'a long description is cut');
+    assertSame("<script>alert('tag')</script>", $m['sickleave']['description']);
+    foreach ($m['lab']['endpoints'] as $e) {
+        if ($e['method'] === 'GET') {
+            assertSame('Lab results gnp.exe with spaces', $e['summary']);
+        }
+    }
+    $huge = str_repeat('<b>x</b>', 50000);
+    $doc = ['openapi' => '3.0.3', 'paths' => ['/v1/index.php/A/b' => ['get' => ['summary' => $huge, 'tags' => [$huge, 'a', 'b', 'c', 'd', 'e', 'f']]]]];
+    $e = (new OpenApiCatalogParser())->parse($doc)->modules()[0]['endpoints'][0];
+    assertSame(200, mb_strlen($e['summary']));
+    assertSame(5, count($e['tags']));
+    assertSame(60, mb_strlen($e['tags'][0]));
+});
+
+test('catalog parser: refuses what is not a usable OpenAPI document', function (): void {
+    $p = new OpenApiCatalogParser(null, 4096, 16);
+    $cases = [
+        '' => 'The file is empty.',
+        '{not json' => 'The file is not valid JSON.',
+        '"a string"' => 'The file is not an OpenAPI document (expected a JSON object).',
+        '{"paths":{}}' => 'The file is not an OpenAPI 3.x or Swagger 2.0 document (no "openapi"/"swagger" version).',
+        '{"openapi":"3.0.0","paths":["/a"]}' => 'The document has no "paths" object.',
+        '{"openapi":"3.0.0"}' => 'The document has no "paths" object.',
+        '{"openapi":"3.0.0","paths":{"relative":{"get":{}}}}' => 'No usable operations were found in the document.',
+        str_repeat('[', 40) . str_repeat(']', 40) => 'The JSON is nested too deeply (limit 16 levels).',
+        '{"openapi":"3.0.0","x":"' . str_repeat('a', 5000) . '"}' => 'The file is too large (limit 4 KB).',
+    ];
+    foreach ($cases as $json => $message) {
+        try {
+            $p->parseJson((string) $json);
+            throw new \RuntimeException('expected a CatalogImportException for ' . substr((string) $json, 0, 30));
+        } catch (CatalogImportException $e) {
+            assertSame($message, $e->getMessage());
+        }
+    }
+    $many = ['openapi' => '3.0.0', 'paths' => []];
+    for ($i = 0; $i < 6; $i++) {
+        $many['paths']['/v1/index.php/m' . $i . '/a'] = ['get' => []];
+    }
+    assertThrows(CatalogImportException::class, function () use ($many): void {
+        (new OpenApiCatalogParser(null, 4096, 16, 5))->parse($many);
+    }, 'endpoint limit');
+    assertThrows(CatalogImportException::class, function () use ($many): void {
+        (new OpenApiCatalogParser(null, 4096, 16, 100, 3))->parse($many);
+    }, 'module limit');
+    assertSame(1, count((new OpenApiCatalogParser())->parse(['swagger' => '2.0', 'paths' => ['/a/b' => ['get' => []]]])->modules()), 'Swagger 2.0 accepted');
+});
+
+test('catalog parser: per-route ScopeMapper overrides are honoured', function (): void {
+    $p = new OpenApiCatalogParser(new ScopeMapper(['adt/getpendingorders' => 'adt:write']));
+    $m = catalogModules($p->parseJson(catalogFixture())->modules());
+    foreach ($m['adt']['endpoints'] as $e) {
+        if ($e['path'] === '/v1/index.php/ADT/getPendingOrders') {
+            assertSame('adt:write', $e['scope']);
+        }
+    }
+});
+
+test('scope catalog: coverage follows Scope::grants (write implies read) and reports unknown modules', function (): void {
+    $catalog = new ScopeCatalog((new OpenApiCatalogParser())->parseJson(catalogFixture())->modules());
+    $cov = $catalog->coverage(Scope::fromArray(['adt:write', 'lab:read', 'ghost:read']));
+    assertSame(['adt', 'lab'], array_keys($cov['modules']));
+    assertSame(3 + 1, $cov['endpoints'], 'all 3 ADT endpoints (write implies read) + the lab GET');
+    assertSame(['ghost:read'], $cov['unknown']);
+    assertTrue($catalog->knows('sickleave:write'));
+    assertFalse($catalog->knows('nope:read'));
+    assertSame(['v1', 'v1_0_1', 'v2', 'v3'], $catalog->versions());
+    assertSame(['GET' => 2, 'POST' => 1], ScopeCatalog::methodCounts($catalog->module('adt')));
+});
+
+test('scope catalog stores: array and file round-trip; a planted file is refused', function (): void {
+    $modules = (new OpenApiCatalogParser())->parseJson(catalogFixture())->modules();
+    $array = new ArrayScopeCatalogStore();
+    assertTrue($array->load()->isEmpty());
+    $array->replace($modules, 'upload:fixture.json', 1700000000);
+    assertSame(13, $array->load()->endpointCount());
+    assertSame('upload:fixture.json', $array->load()->source());
+    assertSame(1700000000, $array->load()->importedAt());
+
+    $dir = sys_get_temp_dir() . '/authsign-catalog-' . bin2hex(random_bytes(4));
+    $file = new FileScopeCatalogStore($dir . '/catalog.json');
+    assertTrue($file->load()->isEmpty());
+    $file->replace($modules, 'console:fixture.json', 1700000001);
+    assertSame(0600, fileperms($dir . '/catalog.json') & 0777);
+    $again = (new FileScopeCatalogStore($dir . '/catalog.json'))->load();
+    assertSame($array->load()->modules(), $again->modules());
+    assertSame(1700000001, $again->importedAt());
+
+    file_put_contents($dir . '/catalog.json', '{"modules":[{"module":"x","endpoints":"nope"},{"module":"y","endpoints":[{"method":"get","path":"/y/a","scope":"y:read"},"junk"]}]}');
+    $odd = (new FileScopeCatalogStore($dir . '/catalog.json'))->load();
+    assertSame(['y'], array_column($odd->modules(), 'module'), 'malformed rows are dropped');
+    assertSame('GET', $odd->module('y')['endpoints'][0]['method']);
+
+    chmod($dir . '/catalog.json', 0666);
+    assertThrows(\RuntimeException::class, function () use ($dir): void {
+        new FileScopeCatalogStore($dir . '/catalog.json');
+    }, 'world-writable file refused (SEC-14)');
+    @unlink($dir . '/catalog.json');
+    @rmdir($dir);
+});
+
+test('scope catalog service: import replaces the catalog, reports changes and is audited', function (): void {
+    $admin = new ArrayAdminStore();
+    $admin->upsertClient('web', 'Web', null, ['adt:read', 'ghost:write'], 600, true);
+    $store = new ArrayScopeCatalogStore();
+    $store->replace([['module' => 'old', 'name' => 'Old', 'endpoints' => []]], 'x', 1);
+    $service = new ScopeCatalogService($store, $admin, null, new FixedClock(1700000500));
+
+    $report = $service->import(catalogFixture(), 'upload:https://user:pw@example.test/swagger.json?token=abc', 'alice');
+    assertSame('upload:https://example.test/swagger.json', $report['source'], 'no credentials or query in the label');
+    assertSame(7, $report['modules']);
+    assertSame(13, $report['endpoints']);
+    assertSame(7, $report['skipped_count']);
+    assertSame(['old'], $report['removed']);
+    assertSame(7, count($report['added']));
+    assertSame(['web' => ['ghost:write']], $report['clients_outside']);
+    assertSame(1700000500, $service->catalog()->importedAt());
+
+    $audit = $admin->recentAudit(1)[0];
+    assertSame('scope_catalog_imported', $audit['event']);
+    assertSame('alice', $audit['actor']);
+    assertSame('upload:https://example.test/swagger.json modules=7 endpoints=13 skipped=7', $audit['reason']);
+
+    assertThrows(CatalogImportException::class, function () use ($service): void {
+        $service->import('{"openapi":"3.0.0","paths":{}}', 'bad', 'alice');
+    });
+    assertSame(7, count($service->catalog()->modules()), 'a failed import changes nothing');
+    assertSame(1, count($admin->recentAudit(10)), 'and is not audited as an import');
+});
