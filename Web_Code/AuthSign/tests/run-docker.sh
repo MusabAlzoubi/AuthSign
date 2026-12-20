@@ -4,14 +4,14 @@
 # the database password is random per run and never printed. Containers and the
 # network are removed at the end, also on failure.
 #
-#   server/tests/run-docker.sh            # both PHP versions
-#   PHP_VERSIONS="8.4" server/tests/run-docker.sh
+#   Web_Code/AuthSign/tests/run-docker.sh            # both PHP versions
+#   PHP_VERSIONS="8.4" Web_Code/AuthSign/tests/run-docker.sh
 #
-# Prerequisite: composer install in server/ (vendor is mounted, not rebuilt).
+# Prerequisite: composer install in Web_Code/AuthSign/ (vendor is mounted, not rebuilt).
 set -euo pipefail
 
 SERVER_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-REPO_DIR="$(cd "$SERVER_DIR/.." && pwd)"
+REPO_DIR="$(cd "$SERVER_DIR/../.." && pwd)"
 RUN_ID="authsign-test-$$"
 NET="$RUN_ID-net"
 DB_PASSWORD="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
@@ -51,11 +51,11 @@ for v in $PHP_VERSIONS; do
     "yiisoftware/yii2-php:$v-apache" -c '
       set -eo pipefail
       php -v | head -1
-      php -r "require \"server/vendor/autoload.php\"; echo \"Yii \", (new ReflectionClass(\"yii\\BaseYii\"))->getMethod(\"getVersion\")->invoke(null), PHP_EOL;"
+      php -r "require \"Web_Code/AuthSign/vendor/autoload.php\"; echo \"Yii \", (new ReflectionClass(\"yii\\BaseYii\"))->getMethod(\"getVersion\")->invoke(null), PHP_EOL;"
       echo "--- core (php tests/run.php)"
       php tests/run.php | tail -1
       echo "--- server (phpunit: common, console, api, backend, contract)"
-      cd server && vendor/bin/phpunit --log-junit /tmp/junit.xml 2>&1 | grep -v "^\[" | tail -6
+      cd Web_Code/AuthSign && vendor/bin/phpunit --log-junit /tmp/junit.xml 2>&1 | grep -v "^\[" | tail -6
     ' || status=1
 done
 exit $status

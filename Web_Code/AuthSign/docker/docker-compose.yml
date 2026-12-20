@@ -32,7 +32,7 @@ x-node-env: &node-env
 x-node: &node
   restart: unless-stopped
   volumes:
-    - ../..:/repo:ro
+    - ../../..:/repo:ro
   secrets:
     - authsign_signing_key
   depends_on:
@@ -64,10 +64,10 @@ services:
   migrate:                 # one-shot: docker compose run --rm migrate
     profiles: ["tools"]
     build: ../api
-    entrypoint: ["php", "/repo/server/yii", "migrate", "--interactive=0"]
+    entrypoint: ["php", "/repo/Web_Code/AuthSign/yii", "migrate", "--interactive=0"]
     environment: *node-env
     volumes:
-      - ../..:/repo:ro
+      - ../../..:/repo:ro
     secrets:
       - authsign_signing_key
     depends_on:

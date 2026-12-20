@@ -56,7 +56,7 @@ abstract class SqlFileMigration extends Migration
     {
         $candidates = [
             Yii::getAlias('@authsign') . '/migrations/' . $this->file(),
-            dirname(__DIR__, 3) . '/migrations/' . $this->file(), // server/ inside the package repo
+            dirname(__DIR__, 4) . '/migrations/' . $this->file(), // Web_Code/AuthSign/ inside the package repo
         ];
         foreach ($candidates as $path) {
             if (is_file($path)) {

@@ -1,6 +1,6 @@
 {
     "name": "musab/authsign-server",
-    "description": "AuthSign server (Yii2 advanced layout): api = OAuth2 issuer endpoints, backend = admin dashboard, console = migrations and commands. Security logic lives in the framework-free AuthSign package (../src).",
+    "description": "AuthSign server (Yii2 advanced layout): api = OAuth2 issuer endpoints, backend = admin dashboard, console = migrations and commands. Security logic lives in the framework-free AuthSign package (../../src).",
     "type": "project",
     "license": "proprietary",
     "require": {
@@ -19,9 +19,12 @@
     "repositories": [
         {
             "type": "path",
-            "url": "../",
+            "url": "../../",
             "options": {
-                "symlink": true
+                "symlink": true,
+                "versions": {
+                    "musab/authsign": "dev-main"
+                }
             }
         }
     ],

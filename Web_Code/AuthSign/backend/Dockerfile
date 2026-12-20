@@ -3,7 +3,7 @@
 # state lives in /var/authsign (0700, www-data), never in the code tree.
 FROM yiisoftware/yii2-php:8.4-apache
 
-ENV APP_WEB_ROOT=/repo/server/backend/web
+ENV APP_WEB_ROOT=/repo/Web_Code/AuthSign/backend/web
 
 RUN printf '%s\n' \
       '<VirtualHost *:80>' \

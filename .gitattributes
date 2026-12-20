@@ -8,7 +8,7 @@
 /CHANGELOG.md      export-ignore
 /docs              export-ignore
 /examples          export-ignore
-/server            export-ignore
+/Web_Code          export-ignore
 /tests             export-ignore
 
 # Binary assets of the dashboard (fonts): never diffed or converted.

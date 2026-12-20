@@ -9,7 +9,7 @@ use AuthSign\Support\ClientIp;
 /**
  * Environment configuration. Every setting is an environment variable: the names
  * the legacy front controllers (public/) already use, plus a few AUTH_SERVER_* /
- * AUTH_REDIS_* ones for this server. The full table is in server/README.md.
+ * AUTH_REDIS_* ones for this server. The full table is in Web_Code/AuthSign/README.md.
  *
  * Integers keep the legacy semantics `(int) (getenv(X) ?: default)`: an unset,
  * empty or "0" value means the default.

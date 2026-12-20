@@ -11,9 +11,9 @@ team's other Yii2 projects (e.g. hakeem-rbac). It replaces the plain-PHP entry p
 `public/index.php` (issuer) and `public/admin/index.php` (dashboard).
 
 All security logic (JWT signing, client authentication, rate limiting, revocation, admin sessions,
-key lifecycle) still lives in the framework-free core in `../src` and is used **unchanged**. Only
+key lifecycle) still lives in the framework-free core in `../../src` and is used **unchanged**. Only
 routing, sessions, CSRF, views, config and wiring are Yii2. The core keeps zero runtime dependencies;
-Yii2 is a dependency of `server/` only.
+Yii2 is a dependency of `Web_Code/AuthSign/` only.
 
 | App | Purpose | Exposure |
 |---|---|---|
@@ -47,7 +47,7 @@ guards, see "Access denied (API)") exists only in `api/`; `public/index.php` ans
 ## Install
 
 ```bash
-cd server
+cd Web_Code/AuthSign
 composer install            # production: composer install --no-dev --optimize-autoloader
 ./init --env=Development    # or --env=Production; generates yii, */web/index.php, *-local.php
 ```
@@ -58,7 +58,7 @@ composer install            # production: composer install --no-dev --optimize-a
 ## Configuration (environment variables)
 
 Existing `AUTH_*` names from `public/` are reused with the same meaning and defaults. **New** marks
-variables introduced by `server/`.
+variables introduced by `Web_Code/AuthSign/`.
 
 | Variable | Default | Used by | Notes |
 |---|---|---|---|
@@ -113,7 +113,7 @@ at real data.
 ## Database and first admin
 
 ```bash
-./yii migrate                       # applies ../migrations/*.sql in order (history: authsign_migration)
+./yii migrate                       # applies ../../migrations/*.sql in order (history: authsign_migration)
 ADMIN_PASSWORD='…' ./yii admin/add alice     # or type the password on stdin; min 12 characters
                                     # on an existing account this resets the password: role and
                                     # enabled state are kept unless --role is given; its other
@@ -472,12 +472,12 @@ To switch it on for an API:
 Outside Yii: `$guard->setDenyReporter(new DenyReporter($http, $url, $tokenProvider, $cache, [...]))`
 and pass the caller IP as the 4th argument of `check()`. Remove `denyReporter` to switch it off again.
 
-## Switching from `public/` to `server/`
+## Switching from `public/` to `Web_Code/AuthSign/`
 
-1. Deploy `server/` next to the old entry points with the same env and database.
+1. Deploy `Web_Code/AuthSign/` next to the old entry points with the same env and database.
    The legacy `public/admin` panel has **no read-only mode**: it refuses any account that is not an
-   admin, so viewers can only use `server/backend`. **Take `public/admin` offline as soon as
-   `server/backend` is deployed**; it does not have the per-username limit either.
+   admin, so viewers can only use `Web_Code/AuthSign/backend`. **Take `public/admin` offline as soon as
+   `Web_Code/AuthSign/backend` is deployed**; it does not have the per-username limit either.
 2. Run the contract test against your build; it must report "all identical".
 3. Move traffic for the issuer to `api/web`, then the dashboard to `backend/web`.
 4. **Rollback:** point the web root back to `public/`. Both read the same database and env, and
@@ -499,7 +499,7 @@ The old `public/` entry points still work but are **deprecated** and will be rem
 `public/admin/index.php` (لوحة التحكم).
 
 كل منطق الأمان (توقيع JWT، التحقق من العملاء، تحديد المعدل، الإلغاء، جلسات المشرفين، دورة حياة
-المفاتيح) بقي في النواة `../src` المستقلة عن أي إطار، **دون تغيير**. فقط التوجيه والجلسات و CSRF والواجهات
+المفاتيح) بقي في النواة `../../src` المستقلة عن أي إطار، **دون تغيير**. فقط التوجيه والجلسات و CSRF والواجهات
 والإعدادات صارت Yii2. النواة ما زالت بلا أي اعتماديات وقت التشغيل.
 
 | التطبيق | الغرض | الإتاحة |
@@ -518,7 +518,7 @@ The old `public/` entry points still work but are **deprecated** and will be rem
 ## التثبيت
 
 ```bash
-cd server
+cd Web_Code/AuthSign
 composer install            # للإنتاج: composer install --no-dev --optimize-autoloader
 ./init --env=Development    # أو --env=Production
 ```
@@ -737,8 +737,8 @@ urlManager في `<version>/modules/<Module>/config/main.php`، مثل
 
 ## الانتقال من `public/` والتراجع
 
-انشر `server/` بجانب القديم بنفس البيئة وقاعدة البيانات. لوحة `public/admin` القديمة ليس فيها وضع قراءة فقط،
-لذلك ترفض أي حساب ليس admin؛ **أوقفها فور تشغيل `server/backend`**. بعد ذلك شغّل اختبار العقد (يجب أن يكون "all
+انشر `Web_Code/AuthSign/` بجانب القديم بنفس البيئة وقاعدة البيانات. لوحة `public/admin` القديمة ليس فيها وضع قراءة فقط،
+لذلك ترفض أي حساب ليس admin؛ **أوقفها فور تشغيل `Web_Code/AuthSign/backend`**. بعد ذلك شغّل اختبار العقد (يجب أن يكون "all
 identical")، ثم حوّل المُصدِر ثم اللوحة. **للتراجع:** أعد جذر الويب إلى `public/`؛ الترحيلات 004–008 تضيف
 أعمدة بقيم افتراضية وفهارس وجداول جديدة فقط، فالقديم يبقى يعمل. نقاط الدخول في `public/` **مهملة (deprecated)** وستُزال لاحقاً.
 

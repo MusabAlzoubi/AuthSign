@@ -26,15 +26,15 @@ Milestone 1 (crypto + JWT core) is done and tested: `Base64Url`, `Es256`, `KeyPa
 `TokenBuilder`, `TokenVerifier`, `Scope`. The client, guard, issuer and Yii adapters are next
 (see [docs/TODO.md](docs/TODO.md)).
 
-## Server (Yii2) — `server/`
+## Server (Yii2) — `Web_Code/AuthSign/`
 
 The issuer and the admin dashboard now run as a Yii2 application (advanced template layout: `api/`,
-`backend/`, `console/`, `common/`) in [`server/`](server/README.md). It uses this package's core
-unchanged and answers with the identical HTTP contract. Yii2 is a dependency of `server/` only; the
+`backend/`, `console/`, `common/`) in [`Web_Code/AuthSign/`](Web_Code/AuthSign/README.md). It uses this package's core
+unchanged and answers with the identical HTTP contract. Yii2 is a dependency of `Web_Code/AuthSign/` only; the
 core still has no runtime dependencies.
 
 > **Deprecated:** `public/index.php` and `public/admin/index.php` still work but are deprecated. Use
-> `server/` for new deployments; see `server/README.md` for migration and rollback.
+> `Web_Code/AuthSign/` for new deployments; see `Web_Code/AuthSign/README.md` for migration and rollback.
 
 ## Try it
 
@@ -121,7 +121,7 @@ Changes that consumers must act on. Details: [CHANGELOG.md](CHANGELOG.md).
   JSON lines (category `authsign`, in both report and enforce mode) by `ClientTokenFilter`. Admin logins
   are audited. `TokenEndpoint` accepts any `callable(string $event, array $context)` logger.
 - The admin panel rejects client token TTLs above `AUTH_MAX_TTL` (the issuer used to clamp them silently).
-- **Yii2 server (`server/`).** `public/` is deprecated. New env vars (documented in `server/README.md`):
+- **Yii2 server (`Web_Code/AuthSign/`).** `public/` is deprecated. New env vars (documented in `Web_Code/AuthSign/README.md`):
   `AUTH_SERVER_COOKIE_KEY` (required for the dashboard), `AUTH_REDIS_*`, `AUTH_SIGNING_KEY_FILE`,
   `AUTH_ADMIN_LANG`, `AUTH_SERVER_DEBUG`, `AUTH_*_RUNTIME`.
 - **Admin roles (run `migrations/004_admin_role.sql`, or `./yii migrate`).** `admin_users.role` is
@@ -133,9 +133,9 @@ Changes that consumers must act on. Details: [CHANGELOG.md](CHANGELOG.md).
 - **Admin sign-in (QA-SV-01/05):** every attempt costs one password operation (new `AdminLogin`); stored
   hashes with an older cost are re-hashed at the next successful sign-in. `SessionPolicy::start()` takes an
   optional `AdminAccount`; when given, a password reset ends that account's other sessions.
-- **Legacy `public/admin` refuses viewers** (it has no read-only mode). Take it offline once `server/backend`
+- **Legacy `public/admin` refuses viewers** (it has no read-only mode). Take it offline once `Web_Code/AuthSign/backend`
   is deployed.
 - `./yii admin/add` on an existing account keeps its role and enabled state unless `--role` is given.
 - Array-valued form fields on the issuer are answered as before (`FormFields`), without a PHP warning.
-- New `RateLimiter::exceeded()` (read-only). `server/backend` limits failed sign-ins per username
+- New `RateLimiter::exceeded()` (read-only). `Web_Code/AuthSign/backend` limits failed sign-ins per username
   (`AUTH_ADMIN_USER_LOGIN_LIMIT`, `AUTH_ADMIN_USER_LOGIN_WINDOW`).

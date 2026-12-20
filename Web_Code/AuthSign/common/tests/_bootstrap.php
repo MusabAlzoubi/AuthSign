@@ -1,12 +1,12 @@
 <?php
 
 /**
- * PHPUnit bootstrap for every app's tests (server/phpunit.xml.dist).
+ * PHPUnit bootstrap for every app's tests (Web_Code/AuthSign/phpunit.xml.dist).
  *
  * Needs a MySQL test database (it is wiped!) and optionally Redis:
  *   AUTH_TEST_DB_DSN, AUTH_TEST_DB_USER, AUTH_TEST_DB_PASSWORD
  *   AUTH_TEST_REDIS_HOST [, AUTH_TEST_REDIS_PORT]   (Redis-backed tests are skipped without it)
- * server/tests/run-docker.sh provides both and runs the suites on PHP 7.4 and 8.4.
+ * Web_Code/AuthSign/tests/run-docker.sh provides both and runs the suites on PHP 7.4 and 8.4.
  */
 
 ini_set('zend.exception_ignore_args', '1');

@@ -20,12 +20,12 @@ final class TestEnv
 
     public static function root(): string
     {
-        return dirname(__DIR__, 3); // server/
+        return dirname(__DIR__, 3); // Web_Code/AuthSign/
     }
 
     public static function repo(): string
     {
-        return dirname(self::root()); // the AuthSign package
+        return dirname(self::root(), 2); // the AuthSign package (repository root)
     }
 
     public static function tmp(): string

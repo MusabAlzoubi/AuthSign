@@ -46,7 +46,7 @@ dc restart lb >/dev/null 2>&1
 for _ in $(seq 1 30); do curl -fs "$API/.well-known/jwks.json" >/dev/null 2>&1 && break; sleep 1; done
 
 ADMIN_PASSWORD="$(head -c 18 /dev/urandom | od -An -tx1 | tr -d ' \n')"
-dc exec -T -e ADMIN_PASSWORD="$ADMIN_PASSWORD" backend1 php /repo/server/yii admin/add demo-admin --interactive=0 >/dev/null \
+dc exec -T -e ADMIN_PASSWORD="$ADMIN_PASSWORD" backend1 php /repo/Web_Code/AuthSign/yii admin/add demo-admin --interactive=0 >/dev/null \
   && ok "first admin created (./yii admin/add)" || bad "admin/add"
 
 code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }

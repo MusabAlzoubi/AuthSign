@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "2cc5d1b722fc2cdb481ba88a7030ece5",
+    "content-hash": "d81cbde792fabe7342cb7fabf7fc282e",
     "packages": [
         {
             "name": "cebe/markdown",
@@ -133,33 +133,26 @@
         },
         {
             "name": "musab/authsign",
-            "version": "dev-worktree-agent-ad354243716595f0a",
+            "version": "dev-main",
             "dist": {
                 "type": "path",
-                "url": "..",
-                "reference": "06547d6eee97392219499fcf39241f2d8076e85b"
+                "url": "../..",
+                "reference": "62eddf07e31b55a2bafe9d529dbd3c122789bf31"
             },
             "require": {
                 "ext-json": "*",
                 "ext-openssl": "*",
                 "php": ">=7.4"
             },
-            "require-dev": {
-                "phpunit/phpunit": "^9.5"
-            },
             "suggest": {
                 "ext-apcu": "Fast shared token cache for the client",
+                "ext-mbstring": "Needed by the service side only (AuthSign\\Admin, AuthSign\\Scope\\Catalog), which the AuthSign server uses",
                 "yiisoft/yii2": "Thin Yii2 adapters (AuthClient component, ClientTokenFilter) live under AuthSign\\Yii"
             },
             "type": "library",
             "autoload": {
                 "psr-4": {
                     "AuthSign\\": "src/"
-                }
-            },
-            "autoload-dev": {
-                "psr-4": {
-                    "AuthSign\\Tests\\": "tests/"
                 }
             },
             "license": [
