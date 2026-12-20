@@ -138,3 +138,26 @@ test('catalog stores keep the route map and overrides (array, file); a catalog i
     @unlink($dir . '/c.json');
     @rmdir($dir);
 });
+
+test('catalog: endpoint scopes cover exactly the endpoints of their linked route (all versions)', function (): void {
+    [$svc] = overrideService();
+    $map = UrlRuleRouteMap::fromDirectory(__DIR__ . '/fixtures/sample-api');
+    $svc->importRouteMap($map['rows'], 'console:sample-api', 'ops');
+    $catalog = $svc->catalog();
+    $e = overrideEndpoints($svc);
+    assertSame('orders/item/remove-item', \AuthSign\Scope\Catalog\ScopeCatalog::endpointScope($e['GET /v1/index.php/Orders/removeItem']));
+    assertSame(null, \AuthSign\Scope\Catalog\ScopeCatalog::endpointScope($e['GET /v1/index.php/Orders/removeUnmapped']), 'no URL rule, no endpoint scope');
+
+    $cov = $catalog->coverage(Scope::fromArray(['orders/item/remove-item', 'ghost/x/y']));
+    assertSame(2, $cov['endpoints'], 'v1 + v1_0_1 share the route');
+    assertSame(['orders'], array_keys($cov['modules']));
+    assertSame(['ghost/x/y'], $cov['unknown'], 'a valid endpoint scope whose route is not in the catalog');
+    assertTrue($catalog->knows('orders/item/remove-item'));
+    assertFalse($catalog->knows('orders/item'));
+
+    // With an override the GET needs orders:write; orders:read + the endpoint scope still reaches it.
+    $svc->setOverride('orders/item/remove-item', 'orders:write', 'test', 'alice');
+    $cov = $svc->catalog()->coverage(Scope::fromArray(['orders:read', 'orders/item/remove-item']));
+    $read = $svc->catalog()->coverage(Scope::fromArray(['orders:read']));
+    assertSame($read['endpoints'] + 2, $cov['endpoints']);
+});

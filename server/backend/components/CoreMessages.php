@@ -26,8 +26,10 @@ final class CoreMessages
         "/^Unknown client '(.+)'\\.$/u" => 'تطبيق غير معروف «$1».',
         '/^Client id must be 2–100 chars: a letter then letters, digits, dot, dash or underscore\\.$/u' => 'معرّف التطبيق من 2 إلى 100 حرف: يبدأ بحرف لاتيني ثم حروف أو أرقام أو نقطة أو شرطة أو شرطة سفلية.',
         '/^A client name \\(1–190 chars\\) is required\\.$/u' => 'اسم التطبيق مطلوب (من 1 إلى 190 حرفاً).',
+        "/^Invalid scope '(.+)'\\. Use module:read, module:write or an endpoint route module\\/controller\\/action\\.$/u" => 'صلاحية غير صالحة «$1». استخدم module:read أو module:write أو مسار نقطة وصول module/controller/action.',
         "/^Invalid scope '(.+)'\\. Use module:read or module:write\\.$/u" => 'صلاحية غير صالحة «$1». استخدم module:read أو module:write.',
-        '/^At least one scope \\(module:read or module:write\\) is required\\.$/u' => 'صلاحية واحدة على الأقل مطلوبة (module:read أو module:write).',
+        '/^At least one scope \\(module:read, module:write or an endpoint route\\) is required\\.$/u' => 'صلاحية واحدة على الأقل مطلوبة (module:read أو module:write أو مسار نقطة وصول).',
+        '/^The scopes are too long together \\((\\d+) characters\\); the limit is (\\d+)\\.$/u' => 'الصلاحيات معاً أطول من اللازم ($1 حرفاً)؛ الحد الأقصى $2.',
         '/^Too many scopes \\((\\d+)\\); the limit is (\\d+)\\.$/u' => 'عدد الصلاحيات كبير جداً ($1)؛ الحد الأقصى $2.',
         "/^Token TTL must be between 60 and (\\d+) seconds \\(the issuer's AUTH_MAX_TTL\\)\\.$/u" => 'مدة صلاحية الرمز يجب أن تكون بين 60 و$1 ثانية (AUTH_MAX_TTL لدى المُصدِر).',
         // Route overrides (AuthSign\Scope\ScopeOverrides, ScopeCatalogService).

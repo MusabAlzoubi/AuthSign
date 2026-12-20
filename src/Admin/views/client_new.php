@@ -13,7 +13,7 @@
 <input id="owner" type="text" name="owner" value="<?= $E($old['owner'] ?? '') ?>" placeholder="Web team">
 <label for="scopes">Allowed scopes</label>
 <textarea id="scopes" name="scopes" placeholder="hakeemi:read hakeemi:write certificate:read"><?= $E($old['scopes'] ?? '') ?></textarea>
-<small class="hint">Space- or newline-separated, each <code>module:read</code> or <code>module:write</code>.</small>
+<small class="hint">Space- or newline-separated, each <code>module:read</code>, <code>module:write</code>, or an endpoint route <code>module/controller/action</code> (that one action only).</small>
 <label for="ttl">Token TTL (seconds)</label>
 <input id="ttl" type="number" name="token_ttl" value="<?= $E($old['token_ttl'] ?? '600') ?>" min="60" max="86400" required>
 <div style="margin-top:18px" class="row">

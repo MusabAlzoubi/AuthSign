@@ -183,3 +183,24 @@ test('admin: scopes are normalised and capped at MAX_SCOPES', function (): void 
     $svc->updateClient('capped', 'Capped', null, array_slice($many, 0, \AuthSign\Admin\AdminService::MAX_SCOPES), 600, 't');
     assertSame(\AuthSign\Admin\AdminService::MAX_SCOPES, count($svc->clientDetail('capped')['scopes']));
 });
+
+test('admin: endpoint scopes are accepted, lowercased and validated; the joined list is capped', function (): void {
+    $svc = new \AuthSign\Admin\AdminService(new \AuthSign\Admin\ArrayAdminStore());
+    $svc->createClient('one-ep', 'One', null, [' Orders/Item/Remove-Item ', 'orders/item/remove-item', 'stock:read'], 600, 't');
+    assertSame(['orders/item/remove-item', 'stock:read'], $svc->clientDetail('one-ep')['scopes']);
+    foreach (['orders/', 'a//b', 'a/b:read', 'a/b.c', '/a/b', 'a/' . str_repeat('b', 189)] as $bad) {
+        assertThrows(\AuthSign\Admin\Exception\AdminException::class, function () use ($svc, $bad): void {
+            $svc->updateClient('one-ep', 'One', null, [$bad], 600, 't');
+        }, $bad);
+    }
+    $long = array_map(static function (int $i): string {
+        return 'module-' . $i . '/controller/' . str_repeat('a', 150);
+    }, range(1, 30));
+    try {
+        $svc->updateClient('one-ep', 'One', null, $long, 600, 't');
+        throw new \RuntimeException('expected the length cap');
+    } catch (\AuthSign\Admin\Exception\AdminException $e) {
+        assertTrue(strpos($e->getMessage(), 'the limit is ' . \AuthSign\Admin\AdminService::MAX_SCOPE_CHARS) !== false, $e->getMessage());
+    }
+    assertSame(['orders/item/remove-item', 'stock:read'], $svc->clientDetail('one-ep')['scopes'], 'unchanged');
+});

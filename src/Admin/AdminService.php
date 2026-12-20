@@ -7,6 +7,7 @@ namespace AuthSign\Admin;
 use AuthSign\Admin\Exception\AdminException;
 use AuthSign\Issuer\Secret;
 use AuthSign\Jwt\KeyPair;
+use AuthSign\Scope\Scope;
 use AuthSign\Support\Clock;
 use AuthSign\Support\SystemClock;
 
@@ -26,6 +27,13 @@ final class AdminService
 
     /** Most scopes one client may hold (a picker typo or a paste must not store thousands). */
     public const MAX_SCOPES = 200;
+
+    /**
+     * Longest space-joined scope list a client may hold. The list goes into the token's
+     * "scope" claim, and the token travels in an HTTP header: 4096 characters of scopes
+     * keep the whole token near 6 KB, under the usual 8 KB header limit (nginx, Apache).
+     */
+    public const MAX_SCOPE_CHARS = 4096;
 
     private AdminStore $store;
     private Clock $clock;
@@ -365,13 +373,13 @@ final class AdminService
             if ($scope === '') {
                 continue;
             }
-            if (preg_match('/^[a-z0-9][a-z0-9_-]*:(read|write)$/', $scope) !== 1) {
-                throw new AdminException("Invalid scope '{$scope}'. Use module:read or module:write.");
+            if (!Scope::isValid($scope)) {
+                throw new AdminException("Invalid scope '{$scope}'. Use module:read, module:write or an endpoint route module/controller/action.");
             }
             $clean[$scope] = true;
         }
         if ($clean === []) {
-            throw new AdminException('At least one scope (module:read or module:write) is required.');
+            throw new AdminException('At least one scope (module:read, module:write or an endpoint route) is required.');
         }
         if (count($clean) > self::MAX_SCOPES) {
             throw new AdminException(sprintf('Too many scopes (%d); the limit is %d.', count($clean), self::MAX_SCOPES));
@@ -379,6 +387,10 @@ final class AdminService
 
         $out = array_keys($clean);
         sort($out);
+        $chars = strlen(implode(' ', $out));
+        if ($chars > self::MAX_SCOPE_CHARS) {
+            throw new AdminException(sprintf('The scopes are too long together (%d characters); the limit is %d.', $chars, self::MAX_SCOPE_CHARS));
+        }
 
         return $out;
     }
