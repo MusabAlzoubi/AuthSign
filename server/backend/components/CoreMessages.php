@@ -30,6 +30,17 @@ final class CoreMessages
         '/^At least one scope \\(module:read or module:write\\) is required\\.$/u' => 'صلاحية واحدة على الأقل مطلوبة (module:read أو module:write).',
         '/^Too many scopes \\((\\d+)\\); the limit is (\\d+)\\.$/u' => 'عدد الصلاحيات كبير جداً ($1)؛ الحد الأقصى $2.',
         "/^Token TTL must be between 60 and (\\d+) seconds \\(the issuer's AUTH_MAX_TTL\\)\\.$/u" => 'مدة صلاحية الرمز يجب أن تكون بين 60 و$1 ثانية (AUTH_MAX_TTL لدى المُصدِر).',
+        // Scope catalog import (AuthSign\Scope\Catalog\OpenApiCatalogParser).
+        '/^The file is too large \\(limit (\\d+) KB\\)\\.$/u' => 'الملف كبير جداً (الحد $1 كيلوبايت).',
+        '/^The file is empty\\.$/u' => 'الملف فارغ.',
+        '/^The JSON is nested too deeply \\(limit (\\d+) levels\\)\\.$/u' => 'تداخل JSON عميق جداً (الحد $1 مستوى).',
+        '/^The file is not valid JSON\\.$/u' => 'الملف ليس JSON صالحاً.',
+        '/^The file is not an OpenAPI document \\(expected a JSON object\\)\\.$/u' => 'الملف ليس مستند OpenAPI (المتوقع كائن JSON).',
+        '/^The file is not an OpenAPI 3\\.x or Swagger 2\\.0 document \\(no "openapi"\\/"swagger" version\\)\\.$/u' => 'الملف ليس مستند OpenAPI 3.x أو Swagger 2.0 (لا يوجد إصدار "openapi"/"swagger").',
+        '/^The document has no "paths" object\\.$/u' => 'المستند لا يحتوي على كائن "paths".',
+        '/^Too many operations \\(limit (\\d+)\\)\\.$/u' => 'عدد العمليات كبير جداً (الحد $1).',
+        '/^Too many modules \\(limit (\\d+)\\)\\.$/u' => 'عدد الوحدات كبير جداً (الحد $1).',
+        '/^No usable operations were found in the document\\.$/u' => 'لم يُعثر على أي عملية صالحة في المستند.',
     ];
 
     public static function translate(string $message): string

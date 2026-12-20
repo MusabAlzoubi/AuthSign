@@ -1,0 +1,166 @@
+<?php
+
+declare(strict_types=1);
+
+namespace console\controllers;
+
+use AuthSign\Scope\Catalog\CatalogImportException;
+use common\components\AuthSign;
+use common\components\Env;
+use Yii;
+use yii\console\Controller;
+use yii\console\ExitCode;
+
+/**
+ * The scope catalog the dashboard's scope picker shows (modules and endpoints of the
+ * Hakeem API, from its OpenAPI document).
+ *
+ *   ./yii scope-catalog/import /path/to/swagger.json
+ *       Import a local OpenAPI 3.x / Swagger 2.0 JSON file (replaces the catalog).
+ *   ./yii scope-catalog/import
+ *       Without a file: fetch AUTH_SCOPE_CATALOG_URL (http/https, set by ops; the
+ *       dashboard never fetches URLs). Timeout AUTH_SCOPE_CATALOG_TIMEOUT (10 s), no
+ *       redirects, at most AUTH_SCOPE_CATALOG_MAX_BYTES.
+ *   ./yii scope-catalog/show
+ *       Modules, endpoint counts and the scopes they need.
+ */
+final class ScopeCatalogController extends Controller
+{
+    public function actionImport(string $file = ''): int
+    {
+        $max = AuthSign::scopeCatalogMaxBytes();
+        if ($file !== '') {
+            if (!is_file($file) || !is_readable($file)) {
+                $this->stderr("Cannot read {$file}.\n");
+
+                return ExitCode::NOINPUT;
+            }
+            $json = (string) file_get_contents($file, false, null, 0, $max + 1);
+            $source = 'console:' . basename($file);
+        } else {
+            $url = Env::get('AUTH_SCOPE_CATALOG_URL');
+            if ($url === null) {
+                $this->stderr("Give a file, or set AUTH_SCOPE_CATALOG_URL.\n");
+
+                return ExitCode::USAGE;
+            }
+            try {
+                $json = self::fetch($url, $max, max(1, Env::int('AUTH_SCOPE_CATALOG_TIMEOUT', 10)));
+            } catch (\RuntimeException $e) {
+                $this->stderr($e->getMessage() . "\n");
+
+                return ExitCode::UNAVAILABLE;
+            }
+            $source = 'url:' . $url;
+        }
+
+        try {
+            $r = $this->authsign()->scopeCatalogService()->import($json, $source, 'console');
+        } catch (CatalogImportException $e) {
+            $this->stderr('Not imported: ' . $e->getMessage() . "\n");
+
+            return ExitCode::DATAERR;
+        }
+
+        $this->stdout(sprintf(
+            "Imported %s: %d modules, %d endpoints; %d skipped, %d warnings.\n",
+            $r['source'],
+            $r['modules'],
+            $r['endpoints'],
+            $r['skipped_count'],
+            $r['warning_count']
+        ));
+        $versions = [];
+        foreach ($r['versions'] as $v => $n) {
+            $versions[] = ($v === '' ? '(none)' : $v) . '=' . $n;
+        }
+        $this->stdout('Versions: ' . implode(' ', $versions) . "\n");
+        if ($r['added'] !== []) {
+            $this->stdout('New modules: ' . implode(' ', $r['added']) . "\n");
+        }
+        if ($r['removed'] !== []) {
+            $this->stdout('Removed modules: ' . implode(' ', $r['removed']) . "\n");
+        }
+        foreach ($r['skipped'] as $s) {
+            $this->stdout(sprintf("  skipped %-7s %s — %s\n", $s['method'] === '' ? '-' : $s['method'], $s['path'], $s['reason']));
+        }
+        foreach ($r['clients_outside'] as $client => $scopes) {
+            $this->stdout(sprintf("  client %s has scopes outside the catalog: %s\n", $client, implode(' ', $scopes)));
+        }
+
+        return ExitCode::OK;
+    }
+
+    public function actionShow(): int
+    {
+        $catalog = $this->authsign()->scopeCatalogService()->catalog();
+        if ($catalog->isEmpty()) {
+            $this->stdout("The scope catalog is empty. Import one: ./yii scope-catalog/import <file>\n");
+
+            return ExitCode::OK;
+        }
+        $this->stdout(sprintf("%s, imported %s UTC\n", (string) $catalog->source(), gmdate('Y-m-d H:i', (int) $catalog->importedAt())));
+        foreach ($catalog->modules() as $m) {
+            $reads = 0;
+            foreach ($m['endpoints'] as $e) {
+                $reads += substr((string) $e['scope'], -5) === ':read' ? 1 : 0;
+            }
+            $this->stdout(sprintf("%-22s %4d endpoints  %s:read %d, %s:write %d\n", $m['module'], count($m['endpoints']), $m['module'], $reads, $m['module'], count($m['endpoints']) - $reads));
+        }
+
+        return ExitCode::OK;
+    }
+
+    /**
+     * GET $url (http/https only, no redirects, timeout, size limit).
+     *
+     * @throws \RuntimeException with a message safe to print (no credentials)
+     */
+    private static function fetch(string $url, int $max, int $timeout): string
+    {
+        $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+        if (!in_array($scheme, ['http', 'https'], true)) {
+            throw new \RuntimeException('AUTH_SCOPE_CATALOG_URL must be an http or https URL.');
+        }
+        $context = stream_context_create([
+            'http' => [
+                'method' => 'GET',
+                'timeout' => $timeout,
+                'follow_location' => 0,
+                'max_redirects' => 0,
+                'ignore_errors' => true,
+                'header' => "Accept: application/json\r\n",
+            ],
+            'ssl' => ['verify_peer' => true, 'verify_peer_name' => true],
+        ]);
+        $fh = @fopen($url, 'rb', false, $context);
+        if ($fh === false) {
+            throw new \RuntimeException('Could not fetch AUTH_SCOPE_CATALOG_URL.');
+        }
+        stream_set_timeout($fh, $timeout);
+        $meta = stream_get_meta_data($fh);
+        $status = 0;
+        foreach ((array) ($meta['wrapper_data'] ?? []) as $line) {
+            if (preg_match('#^HTTP/\S+\s+(\d{3})#', (string) $line, $m) === 1) {
+                $status = (int) $m[1];
+            }
+        }
+        if ($status !== 200) {
+            fclose($fh);
+            throw new \RuntimeException("AUTH_SCOPE_CATALOG_URL answered HTTP {$status} (expected 200; redirects are not followed).");
+        }
+        $body = (string) stream_get_contents($fh, $max + 1);
+        $timedOut = (bool) (stream_get_meta_data($fh)['timed_out'] ?? false);
+        fclose($fh);
+        if ($timedOut) {
+            throw new \RuntimeException('AUTH_SCOPE_CATALOG_URL timed out.');
+        }
+
+        return $body; // the parser enforces the size limit (it gets max + 1 bytes at most)
+    }
+
+    private function authsign(): AuthSign
+    {
+        return Yii::$app->get('authsign');
+    }
+}

@@ -1,0 +1,28 @@
+<?php
+/** @var yii\web\View $this @var AuthSign\Scope\Catalog\ScopeCatalog $catalog */
+
+use backend\components\Ui;
+
+$this->title = Ui::t('Scope catalog');
+$canWrite = $this->context->canWrite();
+?>
+<div class="row between">
+<div>
+<h1><?= Ui::e(Ui::t('Scope catalog')) ?></h1>
+<p class="sub"><?= Ui::e(Ui::t('Modules and endpoints of the API, and the scope each endpoint needs. A module:write scope also grants module:read.')) ?></p>
+</div>
+<?php if ($canWrite): ?>
+<a class="btn" href="<?= Ui::e(Ui::url('/scopes/import')) ?>"><?= Ui::e(Ui::t('Import')) ?></a>
+<?php endif; ?>
+</div>
+<?php if ($catalog->isEmpty()): ?>
+<div class="card">
+<p><?= Ui::e(Ui::t('The scope catalog is empty.')) ?></p>
+<p class="muted small"><?= Ui::e(Ui::t('An admin imports it from the API\'s OpenAPI file (swagger.json) on the Import page, or with ./yii scope-catalog/import.')) ?></p>
+</div>
+<?php else: ?>
+<p class="muted small sc-meta"><?= Ui::e(Ui::t('{m} modules, {n} endpoints.', ['m' => count($catalog->modules()), 'n' => $catalog->endpointCount()])) ?>
+<?= Ui::e(Ui::t('Source:')) ?> <code dir="ltr"><?= Ui::e($catalog->source()) ?></code>
+<?= Ui::e(Ui::t('Imported:')) ?> <span dir="ltr"><?= Ui::e(gmdate('Y-m-d H:i', (int) $catalog->importedAt())) ?> UTC</span></p>
+<?= $this->render('_catalog', ['catalog' => $catalog, 'mode' => 'browse', 'granted' => null, 'prefix' => 'cat']) ?>
+<?php endif; ?>

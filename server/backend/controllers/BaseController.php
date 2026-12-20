@@ -6,6 +6,8 @@ namespace backend\controllers;
 
 use AuthSign\Admin\AdminRoles;
 use AuthSign\Admin\AdminService;
+use AuthSign\Scope\Catalog\ScopeCatalog;
+use AuthSign\Scope\Scope;
 use backend\components\SecurityHeaders;
 use backend\components\Ui;
 use common\components\AuthSign;
@@ -81,6 +83,29 @@ abstract class BaseController extends Controller
         return $this->role === AdminRoles::ADMIN;
     }
 
+    /** For GET pages that only admins may open (forms that lead to a change). */
+    protected function requireAdmin(): void
+    {
+        if (!$this->canWrite()) {
+            throw new ForbiddenHttpException(Ui::t('Your account is read-only (viewer).'));
+        }
+    }
+
+    /**
+     * The imported scope catalog, or an empty one when it cannot be read (e.g. migration
+     * 005 not applied yet): the client pages then fall back to the plain scopes field.
+     */
+    protected function catalog(): ScopeCatalog
+    {
+        try {
+            return $this->authsign()->scopeCatalogService()->catalog();
+        } catch (\Throwable $e) {
+            Yii::warning('scope catalog unavailable: ' . get_class($e), __METHOD__);
+
+            return ScopeCatalog::empty();
+        }
+    }
+
     public function me(): ?string
     {
         return $this->me;
@@ -118,9 +143,12 @@ abstract class BaseController extends Controller
         return $this->authsign()->adminService();
     }
 
-    /** @return string[] scopes typed space/newline separated */
+    /**
+     * @return string[] scopes typed (or set by the scope picker) space/newline separated,
+     *   de-duplicated; AdminService validates and normalises them (pattern, count, case)
+     */
     protected static function scopes(string $raw): array
     {
-        return preg_split('/\s+/', trim($raw)) ?: [];
+        return Scope::fromString($raw)->toArray();
     }
 }

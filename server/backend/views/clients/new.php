@@ -1,5 +1,5 @@
 <?php
-/** @var yii\web\View $this @var array $old */
+/** @var yii\web\View $this @var array $old @var AuthSign\Scope\Catalog\ScopeCatalog $catalog */
 
 use backend\components\Ui;
 
@@ -7,7 +7,7 @@ $this->title = Ui::t('New client');
 ?>
 <h1><?= Ui::e(Ui::t('New client')) ?></h1>
 <p class="sub"><?= Ui::e(Ui::t('A secret is generated and shown once after you create the client.')) ?></p>
-<div class="card medium">
+<div class="card<?= $catalog->isEmpty() ? ' medium' : '' ?>">
 <form method="post" action="<?= Ui::e(Ui::url('/clients')) ?>">
 <?= Ui::csrf() ?>
 <label for="id"><?= Ui::e(Ui::t('Client id')) ?></label>
@@ -17,9 +17,7 @@ $this->title = Ui::t('New client');
 <input id="name" type="text" name="name" value="<?= Ui::e($old['name'] ?? '') ?>" placeholder="My Hakeem Web" required>
 <label for="owner"><?= Ui::e(Ui::t('Owner')) ?> <span class="muted">(<?= Ui::e(Ui::t('optional')) ?>)</span></label>
 <input id="owner" type="text" name="owner" value="<?= Ui::e($old['owner'] ?? '') ?>">
-<label for="scopes"><?= Ui::e(Ui::t('Allowed scopes')) ?></label>
-<textarea id="scopes" name="scopes" placeholder="hakeemi:read hakeemi:write certificate:read" dir="ltr"><?= Ui::e($old['scopes'] ?? '') ?></textarea>
-<small class="hint"><?= Ui::e(Ui::t('Space- or newline-separated, each module:read or module:write.')) ?></small>
+<?= $this->render('_scopes', ['value' => (string) ($old['scopes'] ?? ''), 'catalog' => $catalog]) ?>
 <label for="ttl"><?= Ui::e(Ui::t('Token TTL (seconds)')) ?></label>
 <input id="ttl" type="number" name="token_ttl" value="<?= Ui::e($old['token_ttl'] ?? '600') ?>" min="60" required dir="ltr">
 <div class="actions row">

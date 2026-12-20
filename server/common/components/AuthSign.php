@@ -19,6 +19,11 @@ use AuthSign\Issuer\Repository\PdoClientRepository;
 use AuthSign\Issuer\Repository\PdoKeyStore;
 use AuthSign\Issuer\TokenEndpoint;
 use AuthSign\Jwt\Exception\JwtException;
+use AuthSign\Scope\Catalog\FileScopeCatalogStore;
+use AuthSign\Scope\Catalog\OpenApiCatalogParser;
+use AuthSign\Scope\Catalog\PdoScopeCatalogStore;
+use AuthSign\Scope\Catalog\ScopeCatalogService;
+use AuthSign\Scope\Catalog\ScopeCatalogStore;
 use AuthSign\Support\ClientIp;
 use PDO;
 use Yii;
@@ -44,6 +49,7 @@ final class AuthSign extends Component
     /** @var (AdminStore&AdminRoles)|null */
     private $adminStore = null;
     private ?AdminService $adminService = null;
+    private ?ScopeCatalogService $scopeCatalog = null;
 
     /** Shared PDO for the issuer and the PDO admin store. @throws \RuntimeException */
     public function pdo(): PDO
@@ -192,6 +198,40 @@ final class AuthSign extends Component
         }
 
         return $this->adminService;
+    }
+
+    /**
+     * Where the scope catalog (dashboard scope picker) is kept: the same driver as the
+     * admin store — table scope_catalog (migration 005) or a JSON file next to the
+     * admin file (AUTH_SCOPE_CATALOG_FILE).
+     */
+    public function scopeCatalogStore(): ScopeCatalogStore
+    {
+        $driver = Env::get('AUTH_ADMIN_STORE', Env::get('AUTH_DB_DSN') !== null ? 'pdo' : 'file');
+        if ($driver === 'pdo') {
+            return new PdoScopeCatalogStore($this->pdo());
+        }
+
+        return new FileScopeCatalogStore((string) Env::get('AUTH_SCOPE_CATALOG_FILE', self::adminDataDir() . '/authsign-scope-catalog.json'));
+    }
+
+    /** Import/read the scope catalog. Imports are limited to AUTH_SCOPE_CATALOG_MAX_BYTES (default 5 MiB). */
+    public function scopeCatalogService(): ScopeCatalogService
+    {
+        if ($this->scopeCatalog === null) {
+            $this->scopeCatalog = new ScopeCatalogService(
+                $this->scopeCatalogStore(),
+                $this->adminStore(),
+                new OpenApiCatalogParser(null, self::scopeCatalogMaxBytes())
+            );
+        }
+
+        return $this->scopeCatalog;
+    }
+
+    public static function scopeCatalogMaxBytes(): int
+    {
+        return max(1024, Env::int('AUTH_SCOPE_CATALOG_MAX_BYTES', 5 * 1024 * 1024));
     }
 
     public function sessionPolicy(): SessionPolicy

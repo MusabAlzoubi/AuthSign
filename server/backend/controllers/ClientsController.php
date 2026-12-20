@@ -25,7 +25,7 @@ final class ClientsController extends BaseController
     {
         $old = Yii::$app->getSession()->getFlash('old', [], true);
 
-        return $this->render('new', ['old' => is_array($old) ? $old : []]);
+        return $this->render('new', ['old' => is_array($old) ? $old : [], 'catalog' => $this->catalog()]);
     }
 
     public function actionCreate(): Response
@@ -70,6 +70,7 @@ final class ClientsController extends BaseController
             'client' => $detail,
             'graceHours' => intdiv(Env::int('AUTH_SECRET_ROTATION_GRACE', 86400) + 3599, 3600),
             'maxTtl' => Env::int('AUTH_MAX_TTL', 3600),
+            'catalog' => $this->catalog(),
         ]);
     }
 

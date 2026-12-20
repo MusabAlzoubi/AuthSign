@@ -1,6 +1,7 @@
 <?php
-/** @var yii\web\View $this @var array $client @var int $graceHours @var int $maxTtl */
+/** @var yii\web\View $this @var array $client @var int $graceHours @var int $maxTtl @var AuthSign\Scope\Catalog\ScopeCatalog $catalog */
 
+use AuthSign\Scope\Scope;
 use backend\components\Ui;
 
 $id = (string) $client['id'];
@@ -30,8 +31,7 @@ $post = static function (string $path, string $label, string $class = 'btn', str
 <input id="name" type="text" name="name" value="<?= Ui::e($client['name']) ?>" required>
 <label for="owner"><?= Ui::e(Ui::t('Owner')) ?></label>
 <input id="owner" type="text" name="owner" value="<?= Ui::e($client['owner'] ?? '') ?>">
-<label for="scopes"><?= Ui::e(Ui::t('Allowed scopes')) ?></label>
-<textarea id="scopes" name="scopes" dir="ltr"><?= Ui::e(implode(' ', $client['scopes'])) ?></textarea>
+<?= $this->render('_scopes', ['value' => implode(' ', $client['scopes']), 'catalog' => $catalog]) ?>
 <label for="ttl"><?= Ui::e(Ui::t('Token TTL (seconds)')) ?></label>
 <input id="ttl" type="number" name="token_ttl" value="<?= (int) $client['token_ttl'] ?>" min="60" max="<?= (int) $maxTtl ?>" required dir="ltr">
 <div class="actions"><button class="btn" type="submit"><?= Ui::e(Ui::t('Save changes')) ?></button></div>
@@ -43,6 +43,24 @@ $post = static function (string $path, string $label, string $class = 'btn', str
 </dl>
 <?php endif; ?>
 </div>
+
+<?php if (!$catalog->isEmpty()):
+    $granted = Scope::fromArray($client['scopes']);
+    $cov = $catalog->coverage($granted);
+?>
+<div class="card">
+<h2><?= Ui::e(Ui::t('What this client can reach')) ?></h2>
+<p class="muted small"><?= Ui::e(Ui::t('Endpoints of the scope catalog covered by the saved scopes ({n} endpoints in {m} modules).', ['n' => $cov['endpoints'], 'm' => count($cov['modules'])])) ?></p>
+<?php if ($cov['unknown'] !== []): ?>
+<p class="sc-warn"><?= Ui::e(Ui::t('Scopes not in the catalog (kept as they are):')) ?> <span dir="ltr"><?php foreach ($cov['unknown'] as $s): ?><code class="chip warn"><?= Ui::e($s) ?></code> <?php endforeach; ?></span></p>
+<?php endif; ?>
+<?php if ($cov['endpoints'] === 0): ?>
+<p class="muted"><?= Ui::e(Ui::t('None of the catalog\'s endpoints.')) ?></p>
+<?php else: ?>
+<?= $this->render('//scopes/_catalog', ['catalog' => $catalog, 'mode' => 'reach', 'granted' => $granted, 'prefix' => 'rc']) ?>
+<?php endif; ?>
+</div>
+<?php endif; ?>
 
 <div class="card">
 <div class="row between">

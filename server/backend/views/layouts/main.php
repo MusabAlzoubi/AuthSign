@@ -31,6 +31,7 @@ $nav = static function (string $key, string $label, string $href) use ($active):
 <title><?= Ui::e($this->title ?? 'AuthSign') ?> · <?= Ui::e(Ui::t('AuthSign admin')) ?></title>
 <link rel="stylesheet" href="<?= Ui::e(Ui::url('/css/admin.css')) ?>">
 <script src="<?= Ui::e(Ui::url('/js/admin.js')) ?>" defer></script>
+<script src="<?= Ui::e(Ui::url('/js/scope-picker.js')) ?>" defer></script>
 </head>
 <body>
 <header><div class="in">
@@ -38,6 +39,7 @@ $nav = static function (string $key, string $label, string $href) use ($active):
 <?php if ($me !== null): ?>
 <nav>
 <?= $nav('clients', Ui::t('Clients'), '/') ?>
+<?= $nav('scopes', Ui::t('Scope catalog'), '/scopes') ?>
 <?= $nav('keys', Ui::t('Signing keys'), '/keys') ?>
 <?= $nav('audit', Ui::t('Audit log'), '/audit') ?>
 </nav>
