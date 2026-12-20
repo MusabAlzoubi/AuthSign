@@ -63,8 +63,9 @@ abstract class DashboardTestCase extends TestCase
 
     protected static function flashText(HttpResponse $r): string
     {
-        preg_match_all('#<div class="alert alert-(success|danger)"[^>]*>(.*?)</div>#s', $r->body, $m);
+        // backend\widgets\Alert: <div class="alert alert-… as-flash"><svg…/><span>message</span><button…></button></div>
+        preg_match_all('#<div class="alert alert-(?:success|danger) as-flash"[^>]*>.*?<span>(.*?)</span>#s', $r->body, $m);
 
-        return html_entity_decode(implode(' | ', $m[2]), ENT_QUOTES);
+        return html_entity_decode(implode(' | ', $m[1]), ENT_QUOTES);
     }
 }
