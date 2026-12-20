@@ -13,7 +13,7 @@ namespace common\components;
  *  - The path is normalised the way the legacy issuer does it: trailing slashes are
  *    dropped, anything up to a `/index.php` segment is removed, and the path is NOT
  *    percent-decoded (`/oauth/%74oken` is not `/oauth/token`). The dashboard decodes
- *    the segments it needs (client ids, kids) itself, like public/admin did.
+ *    the segments it needs (client ids, kids) itself, like the legacy panel did.
  *  - $stripPrefix removes a mount prefix (the dashboard's AUTH_ADMIN_BASE).
  */
 class Request extends \yii\web\Request
