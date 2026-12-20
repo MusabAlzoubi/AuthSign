@@ -11,7 +11,7 @@ use yii\console\Controller;
 use yii\console\ExitCode;
 
 /**
- * Dashboard accounts (replaces bin/authsign-admin add-admin).
+ * Dashboard accounts (replaced the former bin/authsign-admin add-admin).
  *
  *   ./yii admin/add <username> [--role=admin|viewer]   create, or reset the password
  *       A new account is an admin unless --role says otherwise. A reset keeps the
