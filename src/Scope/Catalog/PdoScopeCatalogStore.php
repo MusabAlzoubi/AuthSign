@@ -20,7 +20,11 @@ final class PdoScopeCatalogStore implements ScopeCatalogStore
         $this->pdo = $pdo;
     }
 
-    public function replace(array $modules, string $source, int $importedAt): void
+    /**
+     * The catalog rows and $inTransaction (the audit row, when the admin store uses the
+     * same PDO connection, as AuthSign wires it) commit or roll back together.
+     */
+    public function replace(array $modules, string $source, int $importedAt, ?callable $inTransaction = null): void
     {
         $this->pdo->beginTransaction();
         try {
@@ -43,6 +47,9 @@ final class PdoScopeCatalogStore implements ScopeCatalogStore
                     ':source' => mb_substr($source, 0, 255),
                     ':imported_at' => $importedAt,
                 ]);
+            }
+            if ($inTransaction !== null) {
+                $inTransaction();
             }
             $this->pdo->commit();
         } catch (\Throwable $e) {

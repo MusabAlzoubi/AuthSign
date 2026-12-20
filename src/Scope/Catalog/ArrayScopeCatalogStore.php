@@ -16,8 +16,11 @@ final class ArrayScopeCatalogStore implements ScopeCatalogStore
     /** @var array<string,array<string,mixed>> */
     private array $overrides = [];
 
-    public function replace(array $modules, string $source, int $importedAt): void
+    public function replace(array $modules, string $source, int $importedAt, ?callable $inTransaction = null): void
     {
+        if ($inTransaction !== null) {
+            $inTransaction();
+        }
         $this->modules = array_values($modules);
         $this->source = $source;
         $this->importedAt = $importedAt;

@@ -222,7 +222,9 @@ test('scope catalog service: import replaces the catalog, reports changes and is
         $service->import('{"openapi":"3.0.0","paths":{}}', 'bad', 'alice');
     });
     assertSame(7, count($service->catalog()->modules()), 'a failed import changes nothing');
-    assertSame(1, count($admin->recentAudit(10)), 'and is not audited as an import');
+    $rows = $admin->recentAudit(10);
+    assertSame(['scope_catalog_import_refused', 'scope_catalog_imported'], array_column($rows, 'event'), 'refused imports are audited too (QA-SP-06)');
+    assertSame('bad No usable operations were found in the document.', $rows[0]['reason']);
 });
 
 test('catalog source label: credentials are removed before truncation, up to the last @ (QA-SP-03)', function (): void {
@@ -275,4 +277,26 @@ test('catalog parser: hostile files within the size limit are refused, not fatal
         unlink($f);
     }
     rmdir($dir);
+});
+
+test('catalog stores: the in-transaction callback (audit row) failing leaves the catalog unchanged (QA-SP-06)', function (): void {
+    $dir = sys_get_temp_dir() . '/authsign-tx-' . bin2hex(random_bytes(4));
+    foreach ([new ArrayScopeCatalogStore(), new FileScopeCatalogStore($dir . '/c.json')] as $store) {
+        $store->replace([['module' => 'old', 'name' => 'Old', 'endpoints' => []]], 'first', 1);
+        assertThrows(\RuntimeException::class, static function () use ($store): void {
+            $store->replace([['module' => 'new', 'name' => 'New', 'endpoints' => []]], 'second', 2, static function (): void {
+                throw new \RuntimeException('audit failed');
+            });
+        });
+        assertSame(['old'], array_column($store->load()->modules(), 'module'), get_class($store));
+        $called = false;
+        $store->replace([['module' => 'new', 'name' => 'New', 'endpoints' => []]], 'third', 3, static function () use (&$called): void {
+            $called = true;
+        });
+        assertTrue($called);
+        assertSame(['new'], array_column($store->load()->modules(), 'module'));
+    }
+    assertSame([], glob($dir . '/*.tmp') ?: [], 'no temp file left behind');
+    @unlink($dir . '/c.json');
+    @rmdir($dir);
 });

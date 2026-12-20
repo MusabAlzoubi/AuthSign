@@ -44,16 +44,22 @@ final class ScopesController extends BaseController
         $max = AuthSign::scopeCatalogMaxBytes();
         $file = $_FILES[self::FIELD] ?? null;
         $error = null;
+        $why = null; // English reason for the audit log (QA-SP-06)
         if (!is_array($file) || !is_string($file['name'] ?? null) || !is_string($file['tmp_name'] ?? null)) {
             $error = Ui::t('Choose an OpenAPI JSON file to import.');
         } elseif (in_array((int) $file['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || (int) $file['size'] > $max) {
             $error = Ui::t('The file is too large (limit {n} KB).', ['n' => intdiv($max, 1024)]);
+            $why = 'The file is too large (upload).';
         } elseif ((int) $file['error'] === UPLOAD_ERR_NO_FILE) {
             $error = Ui::t('Choose an OpenAPI JSON file to import.');
         } elseif ((int) $file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
             $error = Ui::t('The upload failed. Try again.');
+            $why = 'The upload failed (error ' . (int) $file['error'] . ').';
         }
         if ($error !== null) {
+            if ($why !== null) {
+                $this->authsign()->scopeCatalogService()->refused('upload:' . self::fileLabel((string) $file['name']), $why, (string) $this->me);
+            }
             $this->flash('err', $error);
 
             return $this->seeOther('/scopes/import');
@@ -61,9 +67,8 @@ final class ScopesController extends BaseController
 
         $json = (string) file_get_contents($file['tmp_name'], false, null, 0, $max + 1);
         @unlink($file['tmp_name']);
-        $name = (string) preg_replace('/[^A-Za-z0-9._-]+/', '_', basename(str_replace('\\', '/', $file['name'])));
         try {
-            $report = $this->authsign()->scopeCatalogService()->import($json, 'upload:' . substr($name, 0, 80), (string) $this->me);
+            $report = $this->authsign()->scopeCatalogService()->import($json, 'upload:' . self::fileLabel($file['name']), (string) $this->me);
         } catch (CatalogImportException $e) {
             $this->flash('err', Ui::t('Not imported: {reason}', ['reason' => CoreMessages::translate($e->getMessage())]));
 
@@ -73,6 +78,12 @@ final class ScopesController extends BaseController
         Yii::$app->getSession()->setFlash(self::REPORT_FLASH, $report);
 
         return $this->seeOther('/scopes/import');
+    }
+
+    /** The uploaded file's name reduced to safe characters (it is shown and audited). */
+    private static function fileLabel(string $name): string
+    {
+        return substr((string) preg_replace('/[^A-Za-z0-9._-]+/', '_', basename(str_replace('\\', '/', $name))), 0, 80);
     }
 
     public function actionOverrides(): string

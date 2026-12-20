@@ -22,11 +22,11 @@ final class FileScopeCatalogStore implements ScopeCatalogStore
         SecurePath::file($path);
     }
 
-    public function replace(array $modules, string $source, int $importedAt): void
+    public function replace(array $modules, string $source, int $importedAt, ?callable $inTransaction = null): void
     {
         $inner = $this->inner();
         $inner->replace($modules, $source, $importedAt);
-        $this->write($inner);
+        $this->write($inner, $inTransaction);
     }
 
     public function replaceRouteMap(array $rows): void
@@ -60,7 +60,8 @@ final class FileScopeCatalogStore implements ScopeCatalogStore
         $this->write($inner);
     }
 
-    private function write(ArrayScopeCatalogStore $inner): void
+    /** Write a temp file, run $beforeCommit, then rename (a throw leaves the old file). */
+    private function write(ArrayScopeCatalogStore $inner, ?callable $beforeCommit = null): void
     {
         $json = json_encode($inner->export(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if ($json === false) {
@@ -72,6 +73,14 @@ final class FileScopeCatalogStore implements ScopeCatalogStore
             throw new \RuntimeException('Scope catalog: could not write ' . $this->path);
         }
         @chmod($tmp, 0600);
+        if ($beforeCommit !== null) {
+            try {
+                $beforeCommit();
+            } catch (\Throwable $e) {
+                @unlink($tmp);
+                throw $e;
+            }
+        }
         if (!@rename($tmp, $this->path)) {
             @unlink($tmp);
             throw new \RuntimeException('Scope catalog: could not replace ' . $this->path);

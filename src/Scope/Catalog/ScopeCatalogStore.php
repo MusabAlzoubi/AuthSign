@@ -13,8 +13,10 @@ interface ScopeCatalogStore
 {
     /**
      * @param array<int,array<string,mixed>> $modules as returned by {@see CatalogParseResult::modules()}
+     * @param callable|null $inTransaction runs inside the replace (PDO: same transaction, before
+     *        the commit); if it throws, the catalog is not changed (QA-SP-06: the audit row)
      */
-    public function replace(array $modules, string $source, int $importedAt): void;
+    public function replace(array $modules, string $source, int $importedAt, ?callable $inTransaction = null): void;
 
     public function load(): ScopeCatalog;
 

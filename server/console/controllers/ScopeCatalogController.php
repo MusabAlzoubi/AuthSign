@@ -103,6 +103,7 @@ final class ScopeCatalogController extends Controller
             try {
                 $json = self::fetch($url, $max, max(1, Env::int('AUTH_SCOPE_CATALOG_TIMEOUT', 10)));
             } catch (\RuntimeException $e) {
+                $this->authsign()->scopeCatalogService()->refused('url:' . self::safeUrl($url), $e->getMessage(), 'console');
                 $this->stderr($e->getMessage() . "\n");
 
                 return ExitCode::UNAVAILABLE;

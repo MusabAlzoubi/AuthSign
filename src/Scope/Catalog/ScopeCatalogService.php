@@ -245,13 +245,27 @@ final class ScopeCatalogService
     public function import(string $json, string $source, string $actor): array
     {
         $source = self::source($source);
-        $result = $this->parser->parseJson($json);
+        try {
+            $result = $this->parser->parseJson($json);
+        } catch (CatalogImportException $e) {
+            $this->refused($source, $e->getMessage(), $actor);
+            throw $e;
+        }
         $before = [];
         foreach ($this->store->load()->modules() as $m) {
             $before[(string) $m['module']] = true;
         }
 
-        $this->store->replace($result->modules(), $source, $this->clock->now());
+        // The audit row is written in the same transaction as the catalog (QA-SP-06).
+        $this->store->replace($result->modules(), $source, $this->clock->now(), function () use ($source, $result, $actor): void {
+            $this->audit->audit('scope_catalog_imported', $actor, null, mb_substr(sprintf(
+                '%s modules=%d endpoints=%d skipped=%d',
+                $source,
+                count($result->modules()),
+                $result->endpointCount(),
+                $result->skippedCount()
+            ), 0, 190));
+        });
         $catalog = $this->catalog();
         $suggestions = $this->suggestions($catalog);
 
@@ -282,15 +296,14 @@ final class ScopeCatalogService
             'suggestion_count' => count($suggestions),
             'suggestions' => array_slice($suggestions, 0, 50),
         ];
-        $this->audit->audit('scope_catalog_imported', $actor, null, mb_substr(sprintf(
-            '%s modules=%d endpoints=%d skipped=%d',
-            $source,
-            $report['modules'],
-            $report['endpoints'],
-            $report['skipped_count']
-        ), 0, 190));
 
         return $report;
+    }
+
+    /** Audit an import that was refused (bad file, too large …): who tried what, and why. */
+    public function refused(string $source, string $reason, string $actor): void
+    {
+        $this->audit->audit('scope_catalog_import_refused', $actor, null, mb_substr(self::source($source) . ' ' . $reason, 0, 190));
     }
 
     /**

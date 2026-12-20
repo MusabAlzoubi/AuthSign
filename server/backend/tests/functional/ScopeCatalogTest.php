@@ -115,6 +115,10 @@ final class ScopeCatalogTest extends DashboardTestCase
         $this->assertSeeOther($r, '/scopes/import');
         $this->assertStringContainsString('Choose an OpenAPI JSON file to import.', self::flashText($admin->get('/scopes/import')));
         $this->assertSame($before, self::catalogRows(), 'refused imports change nothing');
+        $refused = TestEnv::pdo()->query("SELECT actor, reason FROM audit_log WHERE event = 'scope_catalog_import_refused' ORDER BY id")->fetchAll();
+        $this->assertCount(count($cases), $refused, 'every refused file is audited (QA-SP-06); an empty form is not');
+        $this->assertSame('root', $refused[0]['actor']);
+        $this->assertSame('upload:swagger.json The file is not valid JSON.', $refused[0]['reason']);
     }
 
     public function testImportShowsAReportAndIsAudited(): void

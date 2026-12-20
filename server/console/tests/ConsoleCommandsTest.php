@@ -273,4 +273,36 @@ final class ConsoleCommandsTest extends TestCase
             $web->stop();
         }
     }
+
+    /** QA-SP-06: the catalog and its audit row commit or roll back together; refusals are audited. */
+    public function testCatalogReplaceAndAuditShareOneTransaction(): void
+    {
+        TestEnv::wipe();
+        $pdo = TestEnv::pdo();
+        $store = new \AuthSign\Scope\Catalog\PdoScopeCatalogStore($pdo);
+        $audit = new \AuthSign\Admin\PdoAdminStore($pdo);
+        $store->replace([['module' => 'old', 'name' => 'Old', 'endpoints' => []]], 'first', 1);
+        try {
+            $store->replace([['module' => 'new', 'name' => 'New', 'endpoints' => []]], 'second', 2, static function () use ($audit): void {
+                $audit->audit('scope_catalog_imported', 't', null, 'second');
+                throw new \RuntimeException('simulated failure after the audit row');
+            });
+            $this->fail('expected the failure');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('simulated failure after the audit row', $e->getMessage());
+        }
+        $this->assertSame(['old'], $pdo->query('SELECT module FROM scope_catalog')->fetchAll(\PDO::FETCH_COLUMN));
+        $this->assertSame('0', (string) $pdo->query("SELECT COUNT(*) FROM audit_log WHERE event = 'scope_catalog_imported'")->fetchColumn(), 'the audit row rolled back with the catalog');
+
+        $bad = TestEnv::newDir('refused') . '/bad.json';
+        file_put_contents($bad, '{not json');
+        $this->assertSame(65, Console::run(['scope-catalog/import', $bad])[0]);
+        [$code] = Console::run(['scope-catalog/import'], ['AUTH_SCOPE_CATALOG_URL' => 'https://user:secret@127.0.0.1:1/x.json?t=1', 'AUTH_SCOPE_CATALOG_TIMEOUT' => '2']);
+        $this->assertSame(69, $code);
+        $rows = $pdo->query("SELECT actor, reason FROM audit_log WHERE event = 'scope_catalog_import_refused' ORDER BY id")->fetchAll();
+        $this->assertCount(2, $rows);
+        $this->assertSame('console:bad.json The file is not valid JSON.', $rows[0]['reason']);
+        $this->assertStringStartsWith('url:https://127.0.0.1:1/x.json Could not fetch', $rows[1]['reason']);
+        $this->assertStringNotContainsString('secret', $rows[1]['reason']);
+    }
 }
