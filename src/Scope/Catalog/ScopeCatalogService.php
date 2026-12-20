@@ -115,6 +115,11 @@ final class ScopeCatalogService
         return array_values($out);
     }
 
+    public function routeMapSize(): int
+    {
+        return count($this->store->routeMap());
+    }
+
     /** @return array<string,array<string,mixed>> */
     public function overrides(): array
     {

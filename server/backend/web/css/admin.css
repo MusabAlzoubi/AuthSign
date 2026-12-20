@@ -142,3 +142,14 @@ code.chip{padding:3px 10px}
   .sc-cover{flex:1 1 auto;font-size:12.5px}
   .sc-quick .btn.sm{padding:4px 8px;font-size:12.5px}
 }
+/* Route overrides. */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.nowrap{white-space:nowrap}
+.op-mini{margin:2px 0}.op-mini code{font-size:12px}
+.bdg{font:700 11px/1.2 system-ui,sans-serif;border-radius:3px;padding:3px 6px;flex:none}
+.bdg.ovr{background:var(--next);color:#fff}
+.bdg.sus{background:#fff3cd;color:#7a5200;border:1px solid #c98a00}
+.op.sus{outline:2px dashed #c98a00;outline-offset:1px}
+.chip.ovr{border-color:var(--next);background:rgba(44,93,143,.12)}
+textarea.code{font-size:12.5px;min-height:90px}
+table.ovr td{vertical-align:middle}

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace console\controllers;
 
 use AuthSign\Scope\Catalog\CatalogImportException;
+use AuthSign\Scope\Catalog\UrlRuleRouteMap;
+use AuthSign\Scope\ScopeOverrides;
 use common\components\AuthSign;
 use common\components\Env;
 use Yii;
@@ -23,9 +25,63 @@ use yii\console\ExitCode;
  *       redirects, at most AUTH_SCOPE_CATALOG_MAX_BYTES.
  *   ./yii scope-catalog/show
  *       Modules, endpoint counts and the scopes they need.
+ *   ./yii scope-catalog/routes /path/to/HakeemAPIs
+ *       Read the API's urlManager rules (<version>/modules/<M>/config/main.php, as TEXT,
+ *       never executed) so catalog URLs are linked to the guard's Yii routes.
+ *   ./yii scope-catalog/overrides --format=php|json
+ *       Print the route overrides for ClientTokenFilter (scopeOverrides / scopeOverridesFile).
  */
 final class ScopeCatalogController extends Controller
 {
+    /** @var string php | json (scope-catalog/overrides) */
+    public $format = 'php';
+
+    public function options($actionID)
+    {
+        return array_merge(parent::options($actionID), $actionID === 'overrides' ? ['format'] : []);
+    }
+
+    public function actionRoutes(string $dir): int
+    {
+        try {
+            $map = UrlRuleRouteMap::fromDirectory($dir);
+        } catch (\RuntimeException $e) {
+            $this->stderr('Not imported: ' . $e->getMessage() . "\n");
+
+            return ExitCode::DATAERR;
+        }
+        $r = $this->authsign()->scopeCatalogService()->importRouteMap($map['rows'], 'console:' . basename(rtrim($dir, '/')), 'console');
+        $this->stdout(sprintf(
+            "Route map: %d rules from %d files (%d skipped: <params> or invalid route). Catalog endpoints linked: %d of %d.\n",
+            $r['rules'],
+            $map['files'],
+            $map['skipped'],
+            $r['linked'],
+            $r['endpoints']
+        ));
+        $n = count($this->authsign()->scopeCatalogService()->suggestions());
+        if ($n > 0) {
+            $this->stdout("{$n} GET operation(s) look like writes and have no override: review them in the dashboard (Scope catalog → Overrides).\n");
+        }
+
+        return ExitCode::OK;
+    }
+
+    public function actionOverrides(): int
+    {
+        $map = $this->authsign()->scopeCatalogService()->exportOverrides();
+        if ($this->format === 'json') {
+            $this->stdout(ScopeOverrides::toJson($map));
+        } elseif ($this->format === 'php') {
+            $this->stdout(ScopeOverrides::toPhp($map));
+        } else {
+            $this->stderr("--format must be php or json.\n");
+
+            return ExitCode::USAGE;
+        }
+
+        return ExitCode::OK;
+    }
     public function actionImport(string $file = ''): int
     {
         $max = AuthSign::scopeCatalogMaxBytes();

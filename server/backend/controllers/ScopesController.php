@@ -74,4 +74,69 @@ final class ScopesController extends BaseController
 
         return $this->seeOther('/scopes/import');
     }
+
+    public function actionOverrides(): string
+    {
+        $catalog = $this->catalog();
+        $service = $this->authsign()->scopeCatalogService();
+
+        return $this->render('overrides', [
+            'catalog' => $catalog,
+            'suggestions' => $catalog->isEmpty() ? [] : $service->suggestions($catalog),
+            'overrides' => $service->overrides(),
+            'export' => $service->exportOverrides(),
+            'routesKnown' => $service->routeMapSize(),
+        ]);
+    }
+
+    public function actionOverrideSet(): Response
+    {
+        $this->requireAdmin();
+        $post = $this->request->post();
+        $scope = trim((string) ($post['scope'] ?? ''));
+        try {
+            $this->authsign()->scopeCatalogService()->setOverride(
+                (string) ($post['route'] ?? ''),
+                $scope === '' ? null : $scope,
+                (string) ($post['reason'] ?? ''),
+                (string) $this->me
+            );
+            $this->flash('ok', Ui::t('Override saved. Export the map to the API for the guard to apply it.'));
+        } catch (\InvalidArgumentException $e) {
+            $this->flash('err', CoreMessages::translate($e->getMessage()));
+        }
+
+        return $this->seeOther('/scopes/overrides');
+    }
+
+    public function actionOverrideDelete(): Response
+    {
+        $this->requireAdmin();
+        try {
+            $this->authsign()->scopeCatalogService()->removeOverride((string) $this->request->post('route', ''), (string) $this->me);
+            $this->flash('ok', Ui::t('Override removed. Export the map to the API again.'));
+        } catch (\InvalidArgumentException $e) {
+            $this->flash('err', CoreMessages::translate($e->getMessage()));
+        }
+
+        return $this->seeOther('/scopes/overrides');
+    }
+
+    public function actionOverrideAccept(): Response
+    {
+        $this->requireAdmin();
+        $routes = $this->request->post('routes', []);
+        $routes = is_array($routes) ? array_filter($routes, 'is_string') : [];
+        $write = $this->request->post('as') !== 'reviewed';
+        $n = $this->authsign()->scopeCatalogService()->acceptSuggestions($routes, $write, (string) $this->me);
+        if ($n === 0) {
+            $this->flash('err', Ui::t('Select at least one suggestion.'));
+        } else {
+            $this->flash('ok', $write
+                ? Ui::t('{n} route(s) now require write. Export the map to the API.', ['n' => $n])
+                : Ui::t('{n} route(s) marked as reviewed (read-only).', ['n' => $n]));
+        }
+
+        return $this->seeOther('/scopes/overrides');
+    }
 }

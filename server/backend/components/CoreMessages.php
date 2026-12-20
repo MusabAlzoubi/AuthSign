@@ -30,6 +30,9 @@ final class CoreMessages
         '/^At least one scope \\(module:read or module:write\\) is required\\.$/u' => 'صلاحية واحدة على الأقل مطلوبة (module:read أو module:write).',
         '/^Too many scopes \\((\\d+)\\); the limit is (\\d+)\\.$/u' => 'عدد الصلاحيات كبير جداً ($1)؛ الحد الأقصى $2.',
         "/^Token TTL must be between 60 and (\\d+) seconds \\(the issuer's AUTH_MAX_TTL\\)\\.$/u" => 'مدة صلاحية الرمز يجب أن تكون بين 60 و$1 ثانية (AUTH_MAX_TTL لدى المُصدِر).',
+        // Route overrides (AuthSign\Scope\ScopeOverrides, ScopeCatalogService).
+        '/^A route is "module\\/controller\\/action" \\(Yii ids: lowercase letters, digits, dot, dash, underscore\\)\\.$/u' => 'المسار بصيغة "module/controller/action" (معرّفات Yii: حروف لاتينية صغيرة أو أرقام أو نقطة أو شرطة أو شرطة سفلية).',
+        '/^No override for this route\\.$/u' => 'لا يوجد تجاوز لهذا المسار.',
         // Scope catalog import (AuthSign\Scope\Catalog\OpenApiCatalogParser).
         '/^The file is too large \\(limit (\\d+) KB\\)\\.$/u' => 'الملف كبير جداً (الحد $1 كيلوبايت).',
         '/^The file is empty\\.$/u' => 'الملف فارغ.',

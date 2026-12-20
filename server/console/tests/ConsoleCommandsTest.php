@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
 /** ./yii migrate (schema parity with migrations/*.sql), admin/*, key/*, cleanup/*. */
 final class ConsoleCommandsTest extends TestCase
 {
-    private const TABLES = ['clients', 'client_secrets', 'signing_keys', 'audit_log', 'admin_users', 'scope_catalog'];
+    private const TABLES = ['clients', 'client_secrets', 'signing_keys', 'audit_log', 'admin_users', 'scope_catalog', 'scope_overrides', 'scope_route_map'];
 
     private static function dropAll(): void
     {
@@ -56,13 +56,13 @@ final class ConsoleCommandsTest extends TestCase
     public function testYiiMigrationsBuildExactlyTheSqlFileSchema(): void
     {
         self::dropAll();
-        self::applySqlFiles(['001_init.sql', '002_admin.sql', '003_key_retired_at.sql', '004_admin_role.sql', '005_scope_catalog.sql']);
+        self::applySqlFiles(['001_init.sql', '002_admin.sql', '003_key_retired_at.sql', '004_admin_role.sql', '005_scope_catalog.sql', '006_scope_overrides.sql']);
         $bySql = self::schema();
 
         self::dropAll();
         [$code, $out, $err] = Console::run(['migrate']);
         $this->assertSame(0, $code, $out . $err);
-        $this->assertStringContainsString('5 migrations were applied', $out);
+        $this->assertStringContainsString('6 migrations were applied', $out);
         $this->assertSame($bySql, self::schema());
     }
 
@@ -219,5 +219,31 @@ final class ConsoleCommandsTest extends TestCase
         } finally {
             $web->stop();
         }
+    }
+
+    public function testRouteMapAndOverridesExport(): void
+    {
+        TestEnv::wipe();
+        $fixtures = TestEnv::repo() . '/tests/Scope/fixtures';
+        $this->assertSame(0, Console::run(['scope-catalog/import', $fixtures . '/openapi-overrides.json'])[0]);
+        [$code, $out, $err] = Console::run(['scope-catalog/routes', $fixtures . '/hakeem-api']);
+        $this->assertSame(0, $code, $out . $err);
+        $this->assertStringContainsString('Route map: 10 rules from 3 files (2 skipped', $out);
+        $this->assertStringContainsString('Catalog endpoints linked: 8 of 9.', $out);
+        $this->assertStringContainsString('5 GET operation(s) look like writes', $out);
+        $this->assertStringNotContainsString('fixture config was executed', $out . $err, 'configs are read as text');
+        $this->assertSame(65, Console::run(['scope-catalog/routes', $fixtures])[0], 'no config files');
+
+        (new \AuthSign\Scope\Catalog\PdoScopeCatalogStore(TestEnv::pdo()))->putOverride('orders/item/remove-item', 'adt:write', 'test', 't', 1);
+        (new \AuthSign\Scope\Catalog\PdoScopeCatalogStore(TestEnv::pdo()))->putOverride('adt/main/get-settings', null, 'reviewed', 't', 1);
+        [$code, $php] = Console::run(['scope-catalog/overrides']);
+        $this->assertSame(0, $code);
+        $file = TestEnv::newDir('ovr') . '/o.php';
+        file_put_contents($file, $php);
+        $this->assertSame(['orders/item/remove-item' => 'adt:write'], require $file, 'reviewed rows are not exported');
+        [$code, $json] = Console::run(['scope-catalog/overrides', '--format=json']);
+        $this->assertSame(0, $code);
+        $this->assertSame(['orders/item/remove-item' => 'adt:write'], \AuthSign\Scope\ScopeOverrides::fromJson($json), 'what ClientTokenFilter::$scopeOverridesFile reads');
+        $this->assertSame(64, Console::run(['scope-catalog/overrides', '--format=xml'])[0]);
     }
 }

@@ -60,6 +60,9 @@ $reason = static function (string $r): string {
 <?php endforeach; ?>
 </ul>
 <?php endif; ?>
+<?php if (!empty($report['suggestion_count'])): ?>
+<p class="sc-warn"><?= Ui::e(Ui::t('{n} GET operation(s) look like writes and have no override.', ['n' => (int) $report['suggestion_count']])) ?> <a href="<?= Ui::e(Ui::url('/scopes/overrides')) ?>"><?= Ui::e(Ui::t('Review route overrides')) ?></a></p>
+<?php endif; ?>
 <?php foreach (['skipped' => Ui::t('Skipped paths (not imported)'), 'warnings' => Ui::t('Imported with warnings')] as $list => $title): if ($report[$list] === []) { continue; } ?>
 <h3><?= Ui::e($title) ?><?php if ((int) $report[$list === 'skipped' ? 'skipped_count' : 'warning_count'] > count($report[$list])): ?> <span class="muted small">(<?= Ui::e(Ui::t('first {n} shown', ['n' => count($report[$list])])) ?>)</span><?php endif; ?></h3>
 <div class="scroll">

@@ -11,9 +11,12 @@ $canWrite = $this->context->canWrite();
 <h1><?= Ui::e(Ui::t('Scope catalog')) ?></h1>
 <p class="sub"><?= Ui::e(Ui::t('Modules and endpoints of the API, and the scope each endpoint needs. A module:write scope also grants module:read.')) ?></p>
 </div>
+<div class="row">
+<a class="btn ghost" href="<?= Ui::e(Ui::url('/scopes/overrides')) ?>"><?= Ui::e(Ui::t('Route overrides')) ?></a>
 <?php if ($canWrite): ?>
 <a class="btn" href="<?= Ui::e(Ui::url('/scopes/import')) ?>"><?= Ui::e(Ui::t('Import')) ?></a>
 <?php endif; ?>
+</div>
 </div>
 <?php if ($catalog->isEmpty()): ?>
 <div class="card">
@@ -24,5 +27,9 @@ $canWrite = $this->context->canWrite();
 <p class="muted small sc-meta"><?= Ui::e(Ui::t('{m} modules, {n} endpoints.', ['m' => count($catalog->modules()), 'n' => $catalog->endpointCount()])) ?>
 <?= Ui::e(Ui::t('Source:')) ?> <code dir="ltr"><?= Ui::e($catalog->source()) ?></code>
 <?= Ui::e(Ui::t('Imported:')) ?> <span dir="ltr"><?= Ui::e(gmdate('Y-m-d H:i', (int) $catalog->importedAt())) ?> UTC</span></p>
+<?php $suspects = 0; foreach ($catalog->modules() as $m) { foreach ($m['endpoints'] as $e) { $suspects += !empty($e['suspect']) ? 1 : 0; } } ?>
+<?php if ($suspects > 0): ?>
+<p class="sc-warn small"><?= Ui::e(Ui::t('{n} GET endpoint(s) look like they change data but need only :read.', ['n' => $suspects])) ?> <a href="<?= Ui::e(Ui::url('/scopes/overrides')) ?>"><?= Ui::e(Ui::t('Review route overrides')) ?></a></p>
+<?php endif; ?>
 <?= $this->render('_catalog', ['catalog' => $catalog, 'mode' => 'browse', 'granted' => null, 'prefix' => 'cat']) ?>
 <?php endif; ?>
