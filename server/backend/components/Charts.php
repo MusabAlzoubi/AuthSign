@@ -16,7 +16,7 @@ namespace backend\components;
 final class Charts
 {
     /**
-     * Grouped bars per day: tokens issued vs denied.
+     * Grouped bars per day (or per hour when 'day' is "Y-m-d H:00"): tokens issued vs denied.
      *
      * @param array<int,array{day:string,issued:int,denied:int}> $days oldest first
      */
@@ -29,6 +29,8 @@ final class Charts
         $padT = 12;
         $padB = 34;
         $n = max(1, count($days));
+        $hourly = $days !== [] && strlen((string) $days[0]['day']) > 10;
+        $step = $n <= 14 ? 2 : (int) ceil($n / 8);
         $max = 0;
         $tIssued = 0;
         $tDenied = 0;
@@ -68,11 +70,13 @@ final class Charts
                     . ($val > 0 ? '<path class="c-' . $series . '" d="' . self::bar($bx, $padT + $plotH, $barW, $bh) . '"/>' : '')
                     . '</g>';
             }
-            if ($i % 2 === ($n - 1) % 2) { // label every other day, always the latest
-                $svg[] = sprintf('<text class="ax" x="%.1f" y="%.1f" text-anchor="middle">%s</text>', $cx, $h - $padB + 18, Ui::e(substr($d['day'], 5)));
+            if (($n - 1 - $i) % $step === 0) { // every $step-th bucket, always the latest
+                $svg[] = sprintf('<text class="ax" x="%.1f" y="%.1f" text-anchor="middle">%s</text>', $cx, $h - $padB + 18, Ui::e($hourly ? substr($d['day'], 11, 5) : substr($d['day'], 5)));
             }
         }
-        $summary = Ui::t('Tokens issued vs denied per day, last {n} days: {i} issued, {d} denied.', ['n' => count($days), 'i' => number_format($tIssued), 'd' => number_format($tDenied)]);
+        $summary = $hourly
+            ? Ui::t('Tokens issued vs denied per hour, last {n} hours: {i} issued, {d} denied.', ['n' => count($days), 'i' => number_format($tIssued), 'd' => number_format($tDenied)])
+            : Ui::t('Tokens issued vs denied per day, last {n} days: {i} issued, {d} denied.', ['n' => count($days), 'i' => number_format($tIssued), 'd' => number_format($tDenied)]);
 
         $rows = '';
         foreach (array_reverse($days) as $d) {
@@ -83,7 +87,7 @@ final class Charts
             . '<div class="legend"><span class="key k-issued"></span>' . Ui::e(Ui::t('Issued')) . ' <span class="key k-denied"></span>' . Ui::e(Ui::t('Denied')) . '</div>'
             . '<svg id="' . Ui::e($id) . '" class="viz" viewBox="0 0 ' . $w . ' ' . $h . '" role="img" aria-label="' . Ui::e($summary) . '" preserveAspectRatio="xMidYMid meet">'
             . implode('', $svg) . '</svg>'
-            . '<details class="tbl"><summary>' . Ui::e(Ui::t('Show as table')) . '</summary><table class="mini"><thead><tr><th>' . Ui::e(Ui::t('Day (UTC)')) . '</th><th>' . Ui::e(Ui::t('Issued')) . '</th><th>' . Ui::e(Ui::t('Denied')) . '</th></tr></thead><tbody>' . $rows . '</tbody></table></details>'
+            . '<details class="tbl"><summary>' . Ui::e(Ui::t('Show as table')) . '</summary><table class="mini"><thead><tr><th>' . Ui::e(Ui::t($hourly ? 'Hour (UTC)' : 'Day (UTC)')) . '</th><th>' . Ui::e(Ui::t('Issued')) . '</th><th>' . Ui::e(Ui::t('Denied')) . '</th></tr></thead><tbody>' . $rows . '</tbody></table></details>'
             . '</figure>';
     }
 

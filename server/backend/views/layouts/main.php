@@ -42,6 +42,7 @@ $nav = static function (string $key, string $label, string $href) use ($active):
 <?= $nav('clients', Ui::t('Clients'), '/clients') ?>
 <?= $nav('tokens', Ui::t('Tokens'), '/tokens') ?>
 <?= $nav('failures', Ui::t('Failures'), '/failures') ?>
+<?= $nav('denials', Ui::t('Access denied (API)'), '/denials') ?>
 <?= $nav('scopes', Ui::t('Scope catalog'), '/scopes') ?>
 <?= $nav('keys', Ui::t('Signing keys'), '/keys') ?>
 <?= $nav('audit', Ui::t('Audit log'), '/audit') ?>

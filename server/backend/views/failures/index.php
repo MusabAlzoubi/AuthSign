@@ -7,7 +7,7 @@ use common\components\Insights;
 $this->title = Ui::t('Failures');
 $base = [
     'client' => $f['client'], 'reason' => $f['reason'], 'ip' => $f['ip'], 'event' => $f['event'],
-    'from' => gmdate('Y-m-d', $f['from']), 'to' => gmdate('Y-m-d', $f['to'] - 1),
+    'from' => gmdate('Y-m-d', $f['from']), 'to' => gmdate('Y-m-d', $f['to'] - 1), 'per' => $f['per'] === 50 ? '' : $f['per'],
 ];
 $q = static function (array $over) use ($base): string {
     $all = array_filter(array_merge($base, $over), static function ($v) { return $v !== '' && $v !== null; });
@@ -21,12 +21,14 @@ $labels = [
     'admin_login_failed' => Ui::t('Dashboard sign-in failed'),
     'admin_login_rate_limited' => Ui::t('Dashboard sign-in limited'),
     'admin_forbidden' => Ui::t('Dashboard action not permitted'),
+    'guard_events_denied' => Ui::t('Guard report refused'),
 ];
 ?>
 <h1><?= Ui::e(Ui::t('Failures')) ?></h1>
 <p class="sub"><?= Ui::e(Ui::t('Refused token requests and other security events. Secrets, tokens and request headers are never recorded.')) ?></p>
 
 <form class="card filters" method="get" action="<?= Ui::e(Ui::url('/failures')) ?>" role="search">
+<?php if ($f['per'] !== 50): ?><input type="hidden" name="per" value="<?= (int) $f['per'] ?>"><?php endif; ?>
 <div class="fgrid">
 <div><label for="f-event"><?= Ui::e(Ui::t('Event')) ?></label>
 <select id="f-event" name="event"><option value=""><?= Ui::e(Ui::t('All security events')) ?></option>
@@ -88,6 +90,6 @@ $labels = [
 </tbody>
 </table>
 </div>
-<?= $this->render('/site/_pager', ['page' => $f['page'], 'total' => $result['total'], 'per' => 50, 'href' => static function (int $p) use ($q): string { return $q(['page' => $p]); }]) ?>
+<?= $this->render('/site/_pager', ['page' => $f['page'], 'total' => $result['total'], 'capped' => $result['capped'], 'per' => $f['per'], 'q' => $q]) ?>
 <?php endif; ?>
 <?php endif; ?>

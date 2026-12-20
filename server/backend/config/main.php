@@ -109,6 +109,7 @@ return [
                 'GET tokens/<jti:[A-Za-z0-9_-]{1,64}>' => 'tokens/view',
                 'POST tokens/<jti:[A-Za-z0-9_-]{1,64}>/revoke' => 'tokens/revoke',
                 'GET failures' => 'failures/index',
+                'GET denials' => 'denials/index',
                 'GET admins' => 'admins/index',
                 'POST admins' => 'admins/create',
                 'POST admins/<op:role|enable|disable|reset-password|unlock>' => 'admins/op',

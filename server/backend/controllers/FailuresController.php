@@ -22,7 +22,7 @@ final class FailuresController extends BaseController
         $result = null;
         if ($insights !== null) {
             try {
-                $result = $insights->failures($f, 50);
+                $result = $insights->failures($f, $f['per']);
             } catch (\Throwable $e) {
                 Yii::warning('failures unavailable: ' . get_class($e), __METHOD__);
             }

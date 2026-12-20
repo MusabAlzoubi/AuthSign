@@ -30,20 +30,25 @@ final class DashboardController extends BaseController
         }
         $rotationDays = max(1, Env::int('AUTH_KEY_ROTATION_DAYS', 90));
 
+        $rangeKey = Insights::rangeKey($this->request->get('range'));
+        $range = Insights::RANGES[$rangeKey];
         $data = null;
         $insights = $this->authsign()->insights();
         if ($insights !== null) {
             try {
                 $data = [
                     'counters' => $insights->counters($now),
-                    'daily' => $insights->daily($now, 14),
-                    'topClients' => $insights->topClients($now - 7 * 86400, 8),
-                    'topReasons' => $insights->topDenialReasons($now - 7 * 86400, 6),
-                    'denials' => $insights->recentEvents(['token_denied', 'introspect_denied', 'rate_limited', 'admin_login_failed', 'admin_login_rate_limited'], $now, 8, 7),
+                    'summary' => $insights->summary($now, $range),
+                    'series' => $insights->series($now, $rangeKey),
+                    'topClients' => $insights->topClients($now - $range, 8),
+                    'topReasons' => $insights->topDenialReasons($now - $range, 6),
+                    'unauthorized' => $insights->unauthorized($now - $range),
+                    'offenders' => $insights->offenders($now - $range, 8),
+                    'denials' => $insights->recentEvents(Insights::FAILURE_EVENTS, $now, 8, max(1, intdiv($range, 86400))),
                     'actions' => $insights->recentEvents(Insights::ADMIN_EVENTS, $now, 8, 30),
                 ];
             } catch (\Throwable $e) {
-                // e.g. migration 007 not applied yet: show what the store can tell.
+                // e.g. migrations 007/008 not applied yet: show what the store can tell.
                 Yii::warning('dashboard insights unavailable: ' . get_class($e), __METHOD__);
             }
         }
@@ -56,6 +61,7 @@ final class DashboardController extends BaseController
             'admins' => $admins,
             'catalog' => $catalog,
             'data' => $data,
+            'rangeKey' => $rangeKey,
         ]);
     }
 }

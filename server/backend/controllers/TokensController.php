@@ -29,7 +29,7 @@ final class TokensController extends BaseController
         $result = null;
         if ($insights !== null) {
             try {
-                $result = $insights->tokens($filters, $now, 50);
+                $result = $insights->tokens($filters, $now, $filters['per']);
             } catch (\Throwable $e) {
                 Yii::warning('token list unavailable: ' . get_class($e), __METHOD__);
             }

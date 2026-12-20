@@ -114,4 +114,4 @@ $post = static function (string $path, string $label, string $class = 'btn', str
 <p class="muted small" dir="ltr"><?= Ui::e(Ui::t('revoked before {t} UTC', ['t' => gmdate('Y-m-d H:i', (int) $client['revoked_before'])])) ?></p>
 <?php endif; ?>
 
-<p class="row"><a href="<?= Ui::e(Ui::url('/clients')) ?>"><?= Ui::e(Ui::t('Back to clients')) ?></a> · <a href="<?= Ui::e(Ui::url('/tokens?client=' . rawurlencode($id))) ?>"><?= Ui::e(Ui::t('Tokens of this client')) ?></a> · <a href="<?= Ui::e(Ui::url('/failures?client=' . rawurlencode($id))) ?>"><?= Ui::e(Ui::t('Failures of this client')) ?></a></p>
+<p class="row"><a href="<?= Ui::e(Ui::url('/clients')) ?>"><?= Ui::e(Ui::t('Back to clients')) ?></a> · <a href="<?= Ui::e(Ui::url('/tokens?client=' . rawurlencode($id))) ?>"><?= Ui::e(Ui::t('Tokens of this client')) ?></a> · <a href="<?= Ui::e(Ui::url('/failures?client=' . rawurlencode($id))) ?>"><?= Ui::e(Ui::t('Failures of this client')) ?></a> · <a href="<?= Ui::e(Ui::url('/denials?client=' . rawurlencode($id))) ?>"><?= Ui::e(Ui::t('API requests denied for this client')) ?></a></p>

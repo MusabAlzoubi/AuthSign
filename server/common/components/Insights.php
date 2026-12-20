@@ -23,7 +23,18 @@ final class Insights
     public const EXPORT_MAX = 50000;
 
     /** Refused requests and other security events (the Failures page). */
-    public const FAILURE_EVENTS = ['token_denied', 'introspect_denied', 'rate_limited', 'admin_login_failed', 'admin_login_rate_limited', 'admin_forbidden'];
+    public const FAILURE_EVENTS = ['token_denied', 'introspect_denied', 'rate_limited', 'admin_login_failed', 'admin_login_rate_limited', 'admin_forbidden', 'guard_events_denied'];
+
+    /** Attempts without (valid) permission: counted as "unauthorized attempts" on the dashboard. */
+    public const UNAUTHORIZED_EVENTS = ['token_denied', 'introspect_denied', 'admin_login_failed', 'admin_login_rate_limited', 'admin_forbidden', 'guard_events_denied'];
+
+    /** Dashboard time ranges (seconds); the trend compares with the period before. */
+    public const RANGES = ['24h' => 86400, '7d' => 604800, '30d' => 2592000];
+
+    public const PAGE_SIZES = [25, 50, 100];
+
+    /** Reason codes a guard reports (DenyReporter::REASONS). */
+    public const DENIAL_REASONS = \AuthSign\Guard\DenyReporter::REASONS;
 
     /** Changes made by people (dashboard or console), for "recent admin actions". */
     public const ADMIN_EVENTS = [
@@ -138,6 +149,171 @@ final class Insights
         return array_map([self::class, 'auditRow'], $st->fetchAll(PDO::FETCH_ASSOC) ?: []);
     }
 
+    /** The dashboard range key from the query string (24h, 7d or 30d; default 7d). */
+    public static function rangeKey($v): string
+    {
+        return is_string($v) && isset(self::RANGES[$v]) ? $v : '7d';
+    }
+
+    /**
+     * Headline numbers for [now - range, now) and the period before it, for the trend.
+     *
+     * @return array<string,array{cur:int,prev:int}> issued, denied, unauthorized, api_denied
+     */
+    public function summary(int $now, int $range): array
+    {
+        $mid = $now - $range;
+        $start = $now - 2 * $range;
+        $t = $this->one(
+            'SELECT COALESCE(SUM(issued_at >= :mid), 0) AS cur, COALESCE(SUM(issued_at < :mid2), 0) AS prev FROM issued_tokens WHERE issued_at >= :s',
+            [':mid' => $mid, ':mid2' => $mid, ':s' => $start]
+        );
+        [$in, $p] = self::in('u', self::UNAUTHORIZED_EVENTS);
+        $st = $this->pdo->prepare(
+            "SELECT event, COALESCE(SUM(at >= :mid), 0) AS cur, COALESCE(SUM(at < :mid2), 0) AS prev FROM audit_log WHERE event IN ({$in}) AND at >= :s GROUP BY event"
+        );
+        $st->execute($p + [':mid' => self::dt($mid), ':mid2' => self::dt($mid), ':s' => self::dt($start)]);
+        $denied = ['cur' => 0, 'prev' => 0];
+        $unauth = ['cur' => 0, 'prev' => 0];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) {
+            $unauth['cur'] += (int) $r['cur'];
+            $unauth['prev'] += (int) $r['prev'];
+            if ($r['event'] === 'token_denied') {
+                $denied = ['cur' => (int) $r['cur'], 'prev' => (int) $r['prev']];
+            }
+        }
+        $g = $this->one(
+            'SELECT COALESCE(SUM(at >= :mid), 0) AS cur, COALESCE(SUM(at < :mid2), 0) AS prev FROM guard_denials WHERE at >= :s',
+            [':mid' => $mid, ':mid2' => $mid, ':s' => $start]
+        );
+
+        return [
+            'issued' => ['cur' => (int) ($t['cur'] ?? 0), 'prev' => (int) ($t['prev'] ?? 0)],
+            'denied' => $denied,
+            'unauthorized' => $unauth,
+            'api_denied' => ['cur' => (int) ($g['cur'] ?? 0), 'prev' => (int) ($g['prev'] ?? 0)],
+        ];
+    }
+
+    /**
+     * Change versus the previous period, in whole percent; null when there is nothing
+     * to compare with (previous period empty).
+     */
+    public static function trend(int $cur, int $prev): ?int
+    {
+        if ($prev === 0) {
+            return null;
+        }
+
+        return (int) round(($cur - $prev) * 100 / $prev);
+    }
+
+    /**
+     * Issued vs denied token requests in buckets over the range: hourly for 24h, daily
+     * otherwise (UTC). Shape of {@see daily()}: 'day' is "Y-m-d" or "Y-m-d H:00".
+     *
+     * @return array<int,array{day:string,issued:int,denied:int}>
+     */
+    public function series(int $now, string $rangeKey): array
+    {
+        if ($rangeKey !== '24h') {
+            return $this->daily($now, intdiv(self::RANGES[$rangeKey] ?? 604800, 86400));
+        }
+        $start = intdiv($now, 3600) * 3600 - 23 * 3600;
+        $out = [];
+        for ($i = 0; $i < 24; $i++) {
+            $out[gmdate('Y-m-d H:00', $start + $i * 3600)] = ['day' => gmdate('Y-m-d H:00', $start + $i * 3600), 'issued' => 0, 'denied' => 0];
+        }
+        $st = $this->pdo->prepare('SELECT FLOOR(issued_at / 3600) AS h, COUNT(*) AS n FROM issued_tokens WHERE issued_at >= :s GROUP BY h');
+        $st->execute([':s' => $start]);
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+            $key = gmdate('Y-m-d H:00', (int) $row['h'] * 3600);
+            if (isset($out[$key])) {
+                $out[$key]['issued'] = (int) $row['n'];
+            }
+        }
+        $st = $this->pdo->prepare("SELECT DATE_FORMAT(at, '%Y-%m-%d %H:00') AS h, COUNT(*) AS n FROM audit_log WHERE event = 'token_denied' AND at >= :s GROUP BY h");
+        $st->execute([':s' => self::dt($start)]);
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+            $key = (string) $row['h'];
+            if (isset($out[$key])) {
+                $out[$key]['denied'] = (int) $row['n'];
+            }
+        }
+
+        return array_values($out);
+    }
+
+    /**
+     * Attempts without permission since $since, by kind, each with the filter that
+     * lists them (Failures or Access denied (API) page).
+     *
+     * @return array<int,array{key:string,n:int,page:string,query:array<string,string>}>
+     */
+    public function unauthorized(int $since): array
+    {
+        [$in, $p] = self::in('u', self::UNAUTHORIZED_EVENTS);
+        $st = $this->pdo->prepare(
+            "SELECT event, CASE WHEN event = 'token_denied' THEN SUBSTRING_INDEX(COALESCE(reason, ''), ':', 1) ELSE '' END AS k, COUNT(*) AS n
+             FROM audit_log WHERE event IN ({$in}) AND at >= :s GROUP BY event, k"
+        );
+        $st->execute($p + [':s' => self::dt($since)]);
+        $counts = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) {
+            $key = $r['event'] === 'token_denied' ? 'token_denied:' . ($r['k'] === 'invalid_scope' ? 'invalid_scope' : ($r['k'] === 'invalid_client' ? 'invalid_client' : 'other')) : (string) $r['event'];
+            $counts[$key] = ($counts[$key] ?? 0) + (int) $r['n'];
+        }
+        $from = gmdate('Y-m-d', $since);
+        $kinds = [
+            'token_denied:invalid_client' => ['failures', ['event' => 'token_denied', 'reason' => 'invalid_client']],
+            'token_denied:invalid_scope' => ['failures', ['event' => 'token_denied', 'reason' => 'invalid_scope']],
+            'token_denied:other' => ['failures', ['event' => 'token_denied']],
+            'introspect_denied' => ['failures', ['event' => 'introspect_denied']],
+            'admin_login_failed' => ['failures', ['event' => 'admin_login_failed']],
+            'admin_login_rate_limited' => ['failures', ['event' => 'admin_login_rate_limited']],
+            'admin_forbidden' => ['failures', ['event' => 'admin_forbidden']],
+            'guard_events_denied' => ['failures', ['event' => 'guard_events_denied']],
+        ];
+        $out = [];
+        foreach ($kinds as $key => [$page, $query]) {
+            $out[] = ['key' => $key, 'n' => $counts[$key] ?? 0, 'page' => $page, 'query' => $query + ['from' => $from]];
+        }
+        $g = $this->one('SELECT COUNT(*) AS n FROM guard_denials WHERE at >= :s', [':s' => $since]);
+        $out[] = ['key' => 'api_denied', 'n' => (int) ($g['n'] ?? 0), 'page' => 'denials', 'query' => ['from' => $from]];
+
+        return $out;
+    }
+
+    /**
+     * The IPs and clients behind most attempts without permission since $since
+     * (audit log rows with an ip / a registered client id), and the clients the guards
+     * denied most.
+     *
+     * @return array{ips:array<int,array{label:string,n:int}>,clients:array<int,array{label:string,n:int}>,api_clients:array<int,array{label:string,n:int}>}
+     */
+    public function offenders(int $since, int $limit = 8): array
+    {
+        $limit = max(1, min(50, $limit));
+        [$in, $p] = self::in('u', self::UNAUTHORIZED_EVENTS);
+        $p[':s'] = self::dt($since);
+        $map = static function (array $rows, string $col): array {
+            return array_map(static function (array $r) use ($col): array {
+                return ['label' => (string) $r[$col], 'n' => (int) $r['n']];
+            }, $rows);
+        };
+        $st = $this->pdo->prepare("SELECT ip, COUNT(*) AS n FROM audit_log WHERE event IN ({$in}) AND at >= :s AND ip IS NOT NULL GROUP BY ip ORDER BY n DESC, ip LIMIT {$limit}");
+        $st->execute($p);
+        $ips = $map($st->fetchAll(PDO::FETCH_ASSOC) ?: [], 'ip');
+        $st = $this->pdo->prepare("SELECT client_id, COUNT(*) AS n FROM audit_log WHERE event IN ({$in}) AND at >= :s AND client_id IS NOT NULL AND client_id <> '(unknown client)' GROUP BY client_id ORDER BY n DESC, client_id LIMIT {$limit}");
+        $st->execute($p);
+        $clients = $map($st->fetchAll(PDO::FETCH_ASSOC) ?: [], 'client_id');
+        $st = $this->pdo->prepare("SELECT client_id, COUNT(*) AS n FROM guard_denials WHERE at >= :s AND client_id IS NOT NULL GROUP BY client_id ORDER BY n DESC, client_id LIMIT {$limit}");
+        $st->execute([':s' => $since]);
+        $api = $map($st->fetchAll(PDO::FETCH_ASSOC) ?: [], 'client_id');
+
+        return ['ips' => $ips, 'clients' => $clients, 'api_clients' => $api];
+    }
+
     // ---- tokens ----------------------------------------------------------------
 
     /**
@@ -163,8 +339,7 @@ final class Insights
             'to' => $to,
             'sort' => in_array($sort, self::TOKEN_SORTS, true) ? $sort : 'issued_at',
             'dir' => $dir === 'asc' ? 'asc' : 'desc',
-            'page' => max(1, min(10000, (int) self::str($q['page'] ?? '1'))),
-        ];
+        ] + self::paging($q);
     }
 
     /**
@@ -241,8 +416,7 @@ final class Insights
             'event' => in_array($event, self::FAILURE_EVENTS, true) ? $event : '',
             'from' => $from,
             'to' => $to,
-            'page' => max(1, min(10000, (int) self::str($q['page'] ?? '1'))),
-        ];
+        ] + self::paging($q);
     }
 
     /**
@@ -280,7 +454,7 @@ final class Insights
         $st = $this->pdo->prepare("SELECT COUNT(*) FROM (SELECT 1 FROM audit_log WHERE {$where} LIMIT {$cap}) t");
         $st->execute($p);
         $total = (int) $st->fetchColumn();
-        $st = $this->pdo->prepare("SELECT event, COALESCE(reason, '') AS reason, COUNT(*) AS n FROM audit_log WHERE {$where} AND event IN ('token_denied','introspect_denied','rate_limited') GROUP BY event, reason ORDER BY n DESC LIMIT 20");
+        $st = $this->pdo->prepare("SELECT event, COALESCE(reason, '') AS reason, COUNT(*) AS n FROM audit_log WHERE {$where} AND event IN ('token_denied','introspect_denied','rate_limited','guard_events_denied') GROUP BY event, reason ORDER BY n DESC LIMIT 20");
         $st->execute($p);
         $reasons = $st->fetchAll(PDO::FETCH_ASSOC) ?: [];
         $st = $this->pdo->prepare("SELECT ip, COUNT(*) AS n, MAX(at) AS last_at FROM audit_log WHERE {$where} AND ip IS NOT NULL GROUP BY ip ORDER BY n DESC LIMIT 20");
@@ -300,7 +474,169 @@ final class Insights
         ];
     }
 
+    // ---- audit log ----------------------------------------------------------------
+
+    /** @param array<string,mixed> $q @return array<string,mixed> */
+    public static function auditFilters(array $q, int $now): array
+    {
+        [$from, $to] = self::range($q, $now, 30);
+        $event = trim(self::str($q['event'] ?? ''));
+
+        return [
+            'event' => preg_match('/^[a-z_]{1,60}$/', $event) === 1 ? $event : '',
+            'client' => mb_substr(trim(self::str($q['client'] ?? '')), 0, 100),
+            'ip' => mb_substr(trim(self::str($q['ip'] ?? '')), 0, 45),
+            'q' => mb_substr(trim(self::str($q['q'] ?? '')), 0, 100),
+            'from' => $from,
+            'to' => $to,
+        ] + self::paging($q);
+    }
+
+    /**
+     * One page of the audit log, newest first. The window (at most MAX_RANGE_DAYS) is on
+     * the indexed `at` column, an event filter uses (event, at); the offset never goes past
+     * COUNT_CAP rows (narrow the filters to see older rows).
+     *
+     * @param array<string,mixed> $f from auditFilters()
+     * @return array{rows:array<int,array<string,mixed>>,total:int,capped:bool}
+     */
+    public function audit(array $f): array
+    {
+        $w = ['at >= :from', 'at < :to'];
+        $p = [':from' => self::dt($f['from']), ':to' => self::dt($f['to'])];
+        if ($f['event'] !== '') {
+            $w[] = 'event = :event';
+            $p[':event'] = $f['event'];
+        }
+        if ($f['client'] !== '') {
+            $w[] = 'client_id = :client';
+            $p[':client'] = $f['client'];
+        }
+        if ($f['q'] !== '') {
+            $w[] = '(reason LIKE :q OR actor LIKE :q2)';
+            $p[':q'] = '%' . self::like($f['q']) . '%';
+            $p[':q2'] = '%' . self::like($f['q']) . '%';
+        }
+        if ($f['ip'] !== '') {
+            $w[] = '(ip = :ip OR reason = :ipr OR reason LIKE :ipr2)';
+            $p[':ip'] = $f['ip'];
+            $p[':ipr'] = 'ip=' . $f['ip'];
+            $p[':ipr2'] = 'ip=' . self::like($f['ip']) . ' %';
+        }
+
+        return $this->page('audit_log', 'id, event, actor, client_id, ip, reason, at', implode(' AND ', $w), $p, 'at DESC, id DESC', $f, [self::class, 'auditRow']);
+    }
+
+    /** @return string[] distinct event names seen in the window (for the filter list) */
+    public function auditEventNames(int $since): array
+    {
+        $st = $this->pdo->prepare('SELECT DISTINCT event FROM audit_log WHERE at >= :s ORDER BY event LIMIT 200');
+        $st->execute([':s' => self::dt($since)]);
+
+        return array_map('strval', $st->fetchAll(PDO::FETCH_COLUMN) ?: []);
+    }
+
+    // ---- access denied (API) -------------------------------------------------------
+
+    /** @param array<string,mixed> $q @return array<string,mixed> */
+    public static function denialFilters(array $q, int $now): array
+    {
+        [$from, $to] = self::range($q, $now, 7);
+        $reason = self::str($q['reason'] ?? '');
+        $route = strtolower(trim(self::str($q['route'] ?? '')));
+
+        return [
+            'client' => mb_substr(trim(self::str($q['client'] ?? '')), 0, 100),
+            'reason' => in_array($reason, self::DENIAL_REASONS, true) ? $reason : '',
+            'route' => preg_match('#^[a-z0-9/_.*-]{1,190}$#', $route) === 1 ? $route : '',
+            'ip' => mb_substr(trim(self::str($q['ip'] ?? '')), 0, 45),
+            'from' => $from,
+            'to' => $to,
+        ] + self::paging($q);
+    }
+
+    /**
+     * @param array<string,mixed> $f from denialFilters()
+     * @return array{rows:array<int,array<string,mixed>>,total:int,capped:bool,routes:array,clients:array,reasons:array}
+     */
+    public function denials(array $f): array
+    {
+        $w = ['at >= :from', 'at < :to'];
+        $p = [':from' => $f['from'], ':to' => $f['to']];
+        if ($f['client'] !== '') {
+            $w[] = 'client_id = :client';
+            $p[':client'] = $f['client'];
+        }
+        if ($f['reason'] !== '') {
+            $w[] = 'reason = :reason';
+            $p[':reason'] = $f['reason'];
+        }
+        if ($f['route'] !== '') {
+            $w[] = 'route LIKE :route';
+            $p[':route'] = self::like($f['route']) . '%';
+        }
+        if ($f['ip'] !== '') {
+            $w[] = 'ip = :ip';
+            $p[':ip'] = $f['ip'];
+        }
+        $where = implode(' AND ', $w);
+        $result = $this->page('guard_denials', 'id, at, reporter, api, api_version, client_id, reason, route, method, required_scope, ip, jti', $where, $p, 'at DESC, id DESC', $f, static function (array $r): array {
+            $r['id'] = (int) $r['id'];
+            $r['at'] = (int) $r['at'];
+
+            return $r;
+        });
+        $group = function (string $col) use ($where, $p): array {
+            $st = $this->pdo->prepare("SELECT {$col} AS label, COUNT(*) AS n, MAX(at) AS last_at FROM guard_denials WHERE {$where} GROUP BY {$col} ORDER BY n DESC, label LIMIT 10");
+            $st->execute($p);
+
+            return array_map(static function (array $r): array {
+                return ['label' => $r['label'] !== null ? (string) $r['label'] : '', 'n' => (int) $r['n'], 'last_at' => (int) $r['last_at']];
+            }, $st->fetchAll(PDO::FETCH_ASSOC) ?: []);
+        };
+
+        return $result + ['routes' => $group('route'), 'clients' => $group('client_id'), 'reasons' => $group('reason')];
+    }
+
     // ---- helpers -------------------------------------------------------------------
+
+    /**
+     * page and per (25/50/100, default 50) from the query string. The page is capped so
+     * that the offset stays below COUNT_CAP: deep pages cost like the first ones.
+     *
+     * @param array<string,mixed> $q
+     * @return array{page:int,per:int}
+     */
+    public static function paging(array $q): array
+    {
+        $per = (int) self::str($q['per'] ?? '50');
+        $per = in_array($per, self::PAGE_SIZES, true) ? $per : 50;
+        $maxPage = (int) ceil(self::COUNT_CAP / $per);
+
+        return ['page' => max(1, min($maxPage, (int) self::str($q['page'] ?? '1'))), 'per' => $per];
+    }
+
+    /**
+     * @param array<string,mixed> $params
+     * @param array<string,mixed> $f with page and per
+     * @return array{rows:array<int,array<string,mixed>>,total:int,capped:bool}
+     */
+    private function page(string $table, string $cols, string $where, array $params, string $order, array $f, callable $map): array
+    {
+        $limit = (int) $f['per'];
+        $offset = ((int) $f['page'] - 1) * $limit;
+        $st = $this->pdo->prepare("SELECT {$cols} FROM {$table} WHERE {$where} ORDER BY {$order} LIMIT {$limit} OFFSET {$offset}");
+        $st->execute($params);
+        $rows = array_map($map, $st->fetchAll(PDO::FETCH_ASSOC) ?: []);
+        $cap = self::COUNT_CAP + 1;
+        $st = $this->pdo->prepare("SELECT COUNT(*) FROM (SELECT 1 FROM {$table} WHERE {$where} LIMIT {$cap}) t");
+        $st->execute($params);
+        $total = (int) $st->fetchColumn();
+
+        return ['rows' => $rows, 'total' => min($total, self::COUNT_CAP), 'capped' => $total > self::COUNT_CAP];
+    }
+
+    // ----
 
     /**
      * A [from, to) window in unix time from from=YYYY-MM-DD / to=YYYY-MM-DD (UTC, both

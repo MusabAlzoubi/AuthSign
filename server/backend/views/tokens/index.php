@@ -14,7 +14,7 @@ $this->title = Ui::t('Tokens');
 $isAdmin = $this->context->canWrite();
 $base = [
     'client' => $f['client'], 'status' => $f['status'], 'scope' => $f['scope'], 'jti' => $f['jti'],
-    'from' => gmdate('Y-m-d', $f['from']), 'to' => gmdate('Y-m-d', $f['to'] - 1), 'sort' => $f['sort'], 'dir' => $f['dir'],
+    'from' => gmdate('Y-m-d', $f['from']), 'to' => gmdate('Y-m-d', $f['to'] - 1), 'per' => $f['per'] === 50 ? '' : $f['per'], 'sort' => $f['sort'], 'dir' => $f['dir'],
 ];
 $q = static function (array $over) use ($base): string {
     $all = array_filter(array_merge($base, $over), static function ($v) { return $v !== '' && $v !== null; });
@@ -36,6 +36,7 @@ $sortLink = static function (string $col, string $label) use ($f, $q): string {
 </div>
 
 <form class="card filters" method="get" action="<?= Ui::e(Ui::url('/tokens')) ?>" role="search">
+<?php if ($f['per'] !== 50): ?><input type="hidden" name="per" value="<?= (int) $f['per'] ?>"><?php endif; ?>
 <div class="fgrid">
 <div><label for="f-client"><?= Ui::e(Ui::t('Client')) ?></label>
 <select id="f-client" name="client"><option value=""><?= Ui::e(Ui::t('All clients')) ?></option>
@@ -90,5 +91,5 @@ $sortLink = static function (string $col, string $label) use ($f, $q): string {
 </tbody>
 </table>
 </div>
-<?= $this->render('/site/_pager', ['page' => $f['page'], 'total' => $result['total'], 'per' => 50, 'href' => static function (int $p) use ($q): string { return $q(['page' => $p]); }]) ?>
+<?= $this->render('/site/_pager', ['page' => $f['page'], 'total' => $result['total'], 'capped' => $result['capped'], 'per' => $f['per'], 'q' => $q]) ?>
 <?php endif; ?>
