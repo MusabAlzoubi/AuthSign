@@ -12,8 +12,8 @@ use yii\db\Migration;
  * the package's migrations/*.sql — the single source of truth for the schema —
  * so a database built by Yii and one built by running the SQL files by hand are
  * identical. Statements are made idempotent: CREATE TABLE uses IF NOT EXISTS
- * (as in the files), and an ALTER TABLE … ADD COLUMN is skipped when the column
- * already exists. So `./yii migrate` on a database already migrated with the SQL
+ * (as in the files), an ALTER TABLE … ADD COLUMN is skipped when the column
+ * already exists, and an ALTER TABLE … ADD INDEX when the index already exists. So `./yii migrate` on a database already migrated with the SQL
  * files only records the history.
  */
 abstract class SqlFileMigration extends Migration
@@ -28,6 +28,16 @@ abstract class SqlFileMigration extends Migration
                 $schema = $this->db->getTableSchema($m[1], true);
                 if ($schema !== null && $schema->getColumn($m[2]) !== null) {
                     echo "    > column {$m[1]}.{$m[2]} already exists, skipped\n";
+                    continue;
+                }
+            }
+            if (preg_match('/^ALTER\s+TABLE\s+`?(\w+)`?\s+ADD\s+(?:INDEX|KEY)\s+`?(\w+)`?/i', $sql, $m) === 1) {
+                $exists = $this->db->createCommand(
+                    'SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :t AND INDEX_NAME = :i',
+                    [':t' => $m[1], ':i' => $m[2]]
+                )->queryScalar();
+                if ((int) $exists > 0) {
+                    echo "    > index {$m[1]}.{$m[2]} already exists, skipped\n";
                     continue;
                 }
             }

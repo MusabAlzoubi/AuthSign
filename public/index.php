@@ -29,7 +29,9 @@ use AuthSign\Issuer\Issuer;
 use AuthSign\Issuer\RateLimiter;
 use AuthSign\Issuer\TokenEndpoint;
 use AuthSign\Issuer\Repository\PdoClientRepository;
+use AuthSign\Issuer\Repository\PdoIssuedTokenStore;
 use AuthSign\Issuer\Repository\PdoKeyStore;
+use AuthSign\Issuer\Repository\PdoSecurityEventLog;
 use AuthSign\Support\ClientIp;
 
 header('Content-Type: application/json; charset=utf-8');
@@ -38,7 +40,7 @@ header('Pragma: no-cache');
 header('X-Content-Type-Options: nosniff');
 
 try {
-    $issuer = buildIssuer();
+    [$issuer, $pdo] = buildIssuer();
 } catch (\Throwable $e) {
     // Log only the exception class and our own messages: never the PDO message,
     // the trace, or any config value (AS-22).
@@ -72,10 +74,14 @@ $clientLimiter = new RateLimiter($rlCache, (int) (getenv('AUTH_RL_CLIENT') ?: 60
 $failLimiter = new RateLimiter($rlCache, (int) (getenv('AUTH_RL_CLIENT_FAIL') ?: 20), $rlWindow, null, 'authsign.rl.fail.');
 // Security events (SEC-13) as one JSON line each in the PHP error log, for the SIEM.
 // Context is limited to client_id / jti / scope / ip / error — never secrets or tokens.
-$securityLog = static function (string $event, array $context): void {
+// Refused requests also go to audit_log (dashboard Failures page; migration 007).
+$dbEvents = new PdoSecurityEventLog($pdo, new RateLimiter($rlCache, 1, $rlWindow, null, 'authsign.rl.logged.'));
+$securityLog = static function (string $event, array $context) use ($dbEvents): void {
     error_log('authsign.security ' . json_encode(['event' => $event, 'at' => gmdate('c')] + $context, JSON_UNESCAPED_SLASHES));
+    $dbEvents($event, $context);
 };
-$endpoint = new TokenEndpoint($issuer, $ipLimiter, $clientLimiter, $failLimiter, $securityLog);
+// Every issued token is recorded (jti, never the token) before it is returned; fail closed.
+$endpoint = new TokenEndpoint($issuer, $ipLimiter, $clientLimiter, $failLimiter, $securityLog, new PdoIssuedTokenStore($pdo));
 $clientIp = ClientIp::resolve($_SERVER, ClientIp::parseList((string) getenv('AUTH_TRUSTED_PROXIES')));
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -161,7 +167,8 @@ function resolveClientCredentials(): array
  * appear in the frames of a stack trace; a DB connection error is replaced by a
  * generic exception (the PDOException, with its DSN/user details, is dropped).
  */
-function buildIssuer(): Issuer
+/** @return array{0:Issuer,1:PDO} */
+function buildIssuer(): array
 {
     $env = static function (string $name): string {
         $value = getenv($name);
@@ -190,12 +197,14 @@ function buildIssuer(): Issuer
         throw new \RuntimeException('AUTH_SIGNING_KEY is not a usable EC P-256 private key.');
     }
 
-    return new Issuer(
+    return [new Issuer(
         new PdoClientRepository($pdo),
         $keys,
         $env('AUTH_ISSUER_URL'),
         $env('AUTH_AUDIENCE'),
         (int) (getenv('AUTH_DEFAULT_TTL') ?: 600),
-        (int) (getenv('AUTH_MAX_TTL') ?: 3600)
-    );
+        (int) (getenv('AUTH_MAX_TTL') ?: 3600),
+        null,
+        new PdoIssuedTokenStore($pdo) // per-token revocation: introspection + revocation document
+    ), $pdo];
 }

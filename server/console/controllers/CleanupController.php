@@ -18,15 +18,39 @@ use yii\console\ExitCode;
  *       and the fallback while Redis is down. Run it from cron on every node, e.g.
  *       every 10 minutes. Redis counters expire by themselves (TTL).
  *       Must run as the same user as the web server (the directory is 0700).
+ *
+ *   ./yii cleanup/tokens [--days=N]
+ *       Deletes issued-token rows (migration 007) that expired more than N days ago
+ *       (default AUTH_TOKEN_RETENTION_DAYS, 30; at least 1), in small batches. Run it
+ *       daily from cron on ONE node. Revoked tokens are never needed after they expire
+ *       (the guards drop them by themselves); the audit log keeps who revoked what.
  */
 final class CleanupController extends Controller
 {
     /** @var string counter directory (default: AUTH_CACHE_DIR or the api runtime dir) */
     public $dir = '';
 
+    /** @var int|null retention in days for cleanup/tokens */
+    public $days;
+
     public function options($actionID)
     {
-        return array_merge(parent::options($actionID), ['dir']);
+        return array_merge(parent::options($actionID), $actionID === 'tokens' ? ['days'] : ['dir']);
+    }
+
+    public function actionTokens(): int
+    {
+        $days = $this->days !== null ? (int) $this->days : Env::int('AUTH_TOKEN_RETENTION_DAYS', 30);
+        if ($days < 1) {
+            $this->stderr("Retention must be at least 1 day.\n");
+
+            return ExitCode::USAGE;
+        }
+        $before = time() - $days * 86400;
+        $removed = \Yii::$app->get('authsign')->issuedTokens()->purgeExpired($before);
+        $this->stdout("{$removed} issued-token row(s) that expired before " . gmdate('Y-m-d H:i', $before) . " UTC removed (retention {$days} days).\n");
+
+        return ExitCode::OK;
     }
 
     public function actionRateLimits(): int

@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AuthSign\Issuer\Repository;
+
+use AuthSign\Issuer\RateLimiter;
+use PDO;
+
+/**
+ * Writes the issuer's refused requests to the audit log (table audit_log), for the
+ * dashboard's Failures page and its counters. Used as (part of) the TokenEndpoint's
+ * security-event callable, next to the error-log line.
+ *
+ * Recorded: token_denied, introspect_denied (reason = the OAuth error code, e.g.
+ * invalid_client) and rate_limited (reason = limit=…, at most once per limit and IP
+ * per window when a $dedupe limiter is given, so a flood is one row, not millions).
+ *
+ * Never recorded: secrets, tokens, headers or request bodies. The client id is stored
+ * only when it names a registered client; anything else is stored as "(unknown client)"
+ * (a caller may paste a secret into the id field).
+ *
+ * Best effort: a failed write is swallowed (the TokenEndpoint already ignores logger
+ * errors); the error-log line remains the source of truth for the SIEM.
+ */
+final class PdoSecurityEventLog
+{
+    public const UNKNOWN_CLIENT = '(unknown client)';
+    private const EVENTS = ['token_denied', 'introspect_denied', 'rate_limited'];
+
+    private PDO $pdo;
+    private ?RateLimiter $dedupe;
+
+    public function __construct(PDO $pdo, ?RateLimiter $dedupe = null)
+    {
+        $this->pdo = $pdo;
+        $this->dedupe = $dedupe;
+    }
+
+    /** @param array<string,mixed> $context */
+    public function __invoke(string $event, array $context): void
+    {
+        if (!in_array($event, self::EVENTS, true)) {
+            return;
+        }
+        $ip = isset($context['ip']) ? substr((string) $context['ip'], 0, 45) : null;
+        if ($event === 'rate_limited') {
+            $reason = 'limit=' . substr((string) ($context['limit'] ?? ''), 0, 40);
+            if ($this->dedupe !== null && !$this->dedupe->hit($reason . '|' . $ip)) {
+                return;
+            }
+        } else {
+            $reason = substr((string) ($context['error'] ?? 'denied'), 0, 60);
+        }
+        try {
+            $this->pdo->prepare(
+                'INSERT INTO audit_log (event, actor, client_id, ip, reason, at) VALUES (:e, NULL, :c, :ip, :r, :at)'
+            )->execute([
+                ':e' => $event,
+                ':c' => $this->knownClient(isset($context['client_id']) ? (string) $context['client_id'] : null),
+                ':ip' => $ip,
+                ':r' => $reason,
+                ':at' => gmdate('Y-m-d H:i:s'),
+            ]);
+        } catch (\Throwable $e) {
+            // best effort
+        }
+    }
+
+    private function knownClient(?string $id): ?string
+    {
+        if ($id === null || $id === '') {
+            return null;
+        }
+        $id = strtolower(trim($id));
+        if (preg_match('/^[a-z][a-z0-9._-]{1,99}$/', $id) !== 1) {
+            return self::UNKNOWN_CLIENT;
+        }
+        try {
+            $stmt = $this->pdo->prepare('SELECT id FROM clients WHERE id = :id');
+            $stmt->execute([':id' => $id]);
+            $found = $stmt->fetchColumn();
+        } catch (\Throwable $e) {
+            return self::UNKNOWN_CLIENT;
+        }
+
+        return $found === false ? self::UNKNOWN_CLIENT : (string) $found;
+    }
+}

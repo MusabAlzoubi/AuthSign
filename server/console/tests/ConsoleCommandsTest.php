@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
 /** ./yii migrate (schema parity with migrations/*.sql), admin/*, key/*, cleanup/*. */
 final class ConsoleCommandsTest extends TestCase
 {
-    private const TABLES = ['clients', 'client_secrets', 'signing_keys', 'audit_log', 'admin_users', 'scope_catalog', 'scope_overrides', 'scope_route_map'];
+    private const TABLES = ['clients', 'client_secrets', 'signing_keys', 'audit_log', 'admin_users', 'scope_catalog', 'scope_overrides', 'scope_route_map', 'issued_tokens'];
 
     private static function dropAll(): void
     {
@@ -56,13 +56,13 @@ final class ConsoleCommandsTest extends TestCase
     public function testYiiMigrationsBuildExactlyTheSqlFileSchema(): void
     {
         self::dropAll();
-        self::applySqlFiles(['001_init.sql', '002_admin.sql', '003_key_retired_at.sql', '004_admin_role.sql', '005_scope_catalog.sql', '006_scope_overrides.sql']);
+        self::applySqlFiles(['001_init.sql', '002_admin.sql', '003_key_retired_at.sql', '004_admin_role.sql', '005_scope_catalog.sql', '006_scope_overrides.sql', '007_tokens_dashboard.sql']);
         $bySql = self::schema();
 
         self::dropAll();
         [$code, $out, $err] = Console::run(['migrate']);
         $this->assertSame(0, $code, $out . $err);
-        $this->assertStringContainsString('6 migrations were applied', $out);
+        $this->assertStringContainsString('7 migrations were applied', $out);
         $this->assertSame($bySql, self::schema());
     }
 
@@ -174,6 +174,50 @@ final class ConsoleCommandsTest extends TestCase
         $this->assertSame(0, $code, $out);
         $this->assertStringContainsString('1 expired file(s) removed', $out);
         $this->assertFileExists($dir . '/' . sha1('live') . '.cache');
+    }
+
+    public function testMigration007OnASqlFileDatabaseSkipsExistingIndexAndColumn(): void
+    {
+        self::dropAll();
+        self::applySqlFiles(['001_init.sql', '002_admin.sql', '003_key_retired_at.sql', '004_admin_role.sql', '005_scope_catalog.sql', '006_scope_overrides.sql', '007_tokens_dashboard.sql']);
+        [$code, $out, $err] = Console::run(['migrate']);
+        $this->assertSame(0, $code, $out . $err);
+        $this->assertStringContainsString('index audit_log.idx_audit_event_at already exists, skipped', $out);
+        $this->assertStringContainsString('column admin_users.last_login_at already exists, skipped', $out);
+    }
+
+    public function testCleanupTokensKeepsRowsInsideTheRetention(): void
+    {
+        TestEnv::wipe();
+        $pdo = TestEnv::pdo();
+        $now = time();
+        foreach (['old' => $now - 40 * 86400, 'recent' => $now - 5 * 86400, 'live' => $now + 600] as $jti => $exp) {
+            $pdo->exec("INSERT INTO issued_tokens (jti, client_id, scope, issued_at, expires_at) VALUES ('{$jti}', 'a', 'x:read', " . ($exp - 600) . ", {$exp})");
+        }
+        [$code, $out] = Console::run(['cleanup/tokens'], ['AUTH_TOKEN_RETENTION_DAYS' => '30']);
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('1 issued-token row(s)', $out);
+        [$code, $out] = Console::run(['cleanup/tokens', '--days=1']);
+        $this->assertSame(0, $code, $out);
+        $this->assertSame(['live'], $pdo->query('SELECT jti FROM issued_tokens')->fetchAll(\PDO::FETCH_COLUMN));
+        $this->assertNotSame(0, Console::run(['cleanup/tokens', '--days=0'])[0]);
+    }
+
+    public function testAdminUnlockClearsThePerUsernameLock(): void
+    {
+        TestEnv::wipe();
+        TestEnv::seedAdmin('locked-out', 'some-password-123456');
+        $cacheDir = TestEnv::newDir('unlock-cache');
+        $env = ['AUTH_CACHE_DIR' => $cacheDir, 'AUTH_ADMIN_USER_LOGIN_LIMIT' => '1'];
+        $limiter = new \AuthSign\Issuer\RateLimiter(new FileCache($cacheDir), 1, 900, null, 'authsign.admin.login.user.');
+        $limiter->hit('locked-out');
+        $this->assertTrue($limiter->exceeded('locked-out'));
+        [$code, $out] = Console::run(['admin/unlock', 'locked-out'], $env);
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString("Sign-in for 'locked-out' unlocked.", $out);
+        $this->assertFalse($limiter->exceeded('locked-out'));
+        $this->assertSame(1, (int) TestEnv::pdo()->query("SELECT COUNT(*) FROM audit_log WHERE event = 'admin_unlocked' AND actor = 'console'")->fetchColumn());
+        $this->assertNotSame(0, Console::run(['admin/unlock', 'ghost'], $env)[0]);
     }
 
     public function testScopeCatalogImportFromFileAndUrl(): void

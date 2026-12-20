@@ -16,7 +16,9 @@ use AuthSign\Client\Cache\FileCache;
 use AuthSign\Issuer\Issuer;
 use AuthSign\Issuer\RateLimiter;
 use AuthSign\Issuer\Repository\PdoClientRepository;
+use AuthSign\Issuer\Repository\PdoIssuedTokenStore;
 use AuthSign\Issuer\Repository\PdoKeyStore;
+use AuthSign\Issuer\Repository\PdoSecurityEventLog;
 use AuthSign\Issuer\TokenEndpoint;
 use AuthSign\Jwt\Exception\JwtException;
 use AuthSign\Scope\Catalog\FileScopeCatalogStore;
@@ -88,11 +90,45 @@ final class AuthSign extends Component
                 self::required('AUTH_ISSUER_URL'),
                 self::required('AUTH_AUDIENCE'),
                 Env::int('AUTH_DEFAULT_TTL', 600),
-                Env::int('AUTH_MAX_TTL', 3600)
+                Env::int('AUTH_MAX_TTL', 3600),
+                null,
+                $this->issuedTokens()
             );
         }
 
         return $this->issuer;
+    }
+
+    /** The issued-token register (migration 007): written by the issuer, read by the dashboard. */
+    public function issuedTokens(): PdoIssuedTokenStore
+    {
+        return new PdoIssuedTokenStore($this->pdo());
+    }
+
+    /** Dashboard queries over the issuer database, or null with the file store (no database). */
+    public function insights(): ?Insights
+    {
+        if (Env::get('AUTH_ADMIN_STORE', Env::get('AUTH_DB_DSN') !== null ? 'pdo' : 'file') !== 'pdo') {
+            return null;
+        }
+
+        return new Insights($this->pdo());
+    }
+
+    /** Per-token revocation, capped at AUTH_REVOKED_JTI_MAX (default 1000, at most 5000). */
+    public function tokenAdmin(): \AuthSign\Admin\TokenAdmin
+    {
+        return new \AuthSign\Admin\TokenAdmin($this->issuedTokens(), $this->adminStore(), Env::int('AUTH_REVOKED_JTI_MAX', 1000));
+    }
+
+    public function tokenAdminCap(): int
+    {
+        return \AuthSign\Admin\TokenAdmin::clampCap(Env::int('AUTH_REVOKED_JTI_MAX', 1000));
+    }
+
+    public function adminUsers(): \AuthSign\Admin\AdminUsers
+    {
+        return new \AuthSign\Admin\AdminUsers($this->adminStore());
     }
 
     /**
@@ -140,11 +176,30 @@ final class AuthSign extends Component
                 new RateLimiter($cache, Env::int('AUTH_RL_IP', 120), $window, null, 'authsign.rl.ip.'),
                 new RateLimiter($cache, Env::int('AUTH_RL_CLIENT', 60), $window, null, 'authsign.rl.cli.'),
                 new RateLimiter($cache, Env::int('AUTH_RL_CLIENT_FAIL', 20), $window, null, 'authsign.rl.fail.'),
-                [self::class, 'securityLog']
+                $this->securityEvents(),
+                $this->issuedTokens()
             );
         }
 
         return $this->endpoint;
+    }
+
+    /**
+     * The token endpoint's security-event sink: the error-log line (SIEM) and, for refused
+     * requests, a row in audit_log (Failures page). Rate-limit events are written at most
+     * once per limit and IP per window.
+     */
+    private function securityEvents(): callable
+    {
+        $db = new PdoSecurityEventLog(
+            $this->pdo(),
+            new RateLimiter($this->counters(), 1, Env::int('AUTH_RL_WINDOW', 60), null, 'authsign.rl.logged.')
+        );
+
+        return static function (string $event, array $context) use ($db): void {
+            self::securityLog($event, $context);
+            $db($event, $context);
+        };
     }
 
     /**
