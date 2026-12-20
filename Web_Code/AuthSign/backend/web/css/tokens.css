@@ -12,13 +12,13 @@
   --as-primary-container:#d2e4ff;
   --as-tertiary-container:#bde9ff;
   --as-error-container:#ffdad6;
-  --as-surface:#f8f9ff;
-  --as-surface-container:#eceef4;
-  --as-surface-container-low:#f2f3fa;
+  --as-surface:#f4f6f9;          /* page background: cool neutral */
+  --as-surface-container:#e9edf2;
+  --as-surface-container-low:#f0f3f7;
   --as-outline:#73777f;
   --as-outline-variant:#c3c6cf;
-  --as-text:#191c20;
-  --as-text-muted:#43474e;
+  --as-text:#151a21;
+  --as-text-muted:#4a525e;
   --as-warn:#8a5a00;
 
   --bs-primary:var(--as-primary);
@@ -36,7 +36,7 @@
   --bs-body-color-rgb:25,28,32;
   --bs-secondary-color:rgba(67,71,78,.9);
   --bs-tertiary-bg:var(--as-surface-container-low);
-  --bs-border-color:#d6dae3;
+  --bs-border-color:#dfe4eb;
   --bs-link-color:var(--as-primary);
   --bs-link-color-rgb:var(--as-primary-rgb);
   --bs-link-hover-color:var(--as-primary-darker);
@@ -44,7 +44,7 @@
   --bs-focus-ring-color:rgba(var(--as-tertiary-rgb),.35);
   --bs-body-font-family:"Roboto","Almarai",system-ui,"Segoe UI",Arial,sans-serif;
   --bs-font-monospace:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
-  --bs-body-font-size:.9375rem;
+  --bs-body-font-size:.875rem;
   --bs-border-radius:.5rem;
   --bs-border-radius-sm:.375rem;
   --bs-border-radius-lg:.75rem;
@@ -63,5 +63,3 @@ html[lang=ar]{--bs-body-font-family:"Almarai","Roboto",system-ui,"Segoe UI",Taho
 .pagination{--bs-pagination-color:var(--as-primary);--bs-pagination-hover-color:var(--as-primary-darker);--bs-pagination-active-bg:var(--as-primary);--bs-pagination-active-border-color:var(--as-primary);--bs-pagination-focus-box-shadow:0 0 0 .2rem rgba(var(--as-tertiary-rgb),.25)}
 .nav-pills{--bs-nav-pills-link-active-bg:var(--as-primary)}
 .text-bg-primary{background-color:var(--as-primary)!important}
-.navbar-as{--bs-navbar-color:rgba(255,255,255,.86);--bs-navbar-hover-color:#fff;--bs-navbar-active-color:#fff;--bs-navbar-brand-color:#fff;--bs-navbar-brand-hover-color:#fff;--bs-navbar-toggler-border-color:rgba(255,255,255,.35);background:linear-gradient(90deg,var(--as-primary),var(--as-primary-darker))}
-[dir=rtl] .navbar-as{background:linear-gradient(-90deg,var(--as-primary),var(--as-primary-darker))}

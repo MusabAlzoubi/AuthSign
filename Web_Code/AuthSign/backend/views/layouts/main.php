@@ -1,8 +1,9 @@
 <?php
 /**
- * Signed-in pages: top navbar (sections with an active state, a mobile menu that
- * works without JavaScript), flashes, content, footer. No logos: the AuthSign
- * wordmark only.
+ * Signed-in pages: a grouped sidebar (collapsible on wide screens with script, an
+ * off-canvas drawer on small screens that works without script), a top bar with
+ * breadcrumbs, theme, language and the account menu, then flashes, content, footer.
+ * No logos: the AuthSign wordmark only. No inline style or script (CSP).
  *
  * @var yii\web\View $this
  * @var string $content
@@ -18,6 +19,7 @@ $me = method_exists($ctl, 'me') ? $ctl->me() : null;
 $role = method_exists($ctl, 'role') ? $ctl->role() : '';
 $ar = LanguageSelector::isArabic();
 $active = $ctl->id;
+$action = $ctl->action !== null ? $ctl->action->id : 'index';
 $flashes = Yii::$app->getSession()->getAllFlashes(true);
 $here = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
 $base = Ui::url('');
@@ -25,30 +27,50 @@ $back = ($base !== '' && strpos($here, $base) === 0) ? substr($here, strlen($bas
 if (strpos($back, '/reveal/') === 0) {
     $back = '/';
 }
-$icon = static function (string $codepoint): string {
-    return '<span class="msi" aria-hidden="true">&#x' . $codepoint . ';</span>';
-};
-/** [controller id, label, path, icon code point] */
-$item = static function (string $key, string $label, string $href, string $cp, bool $inMenu = false) use ($active, $icon): string {
-    $on = $active === $key;
 
-    return '<a class="' . ($inMenu ? 'dropdown-item' : 'nav-link') . ($on ? ' active' : '') . '"' . ($on ? ' aria-current="page"' : '')
-        . ' href="' . Ui::e(Ui::url($href)) . '">' . $icon($cp) . '<span>' . Ui::e($label) . '</span></a>';
-};
-/** A section: a details/summary menu (no Bootstrap JS). @param array<int,array{0:string,1:string,2:string,3:string}> $items */
-$section = static function (string $label, string $cp, array $items) use ($active, $item, $icon): string {
-    $on = in_array($active, array_column($items, 0), true);
-    $html = '<li class="nav-item"><details class="as-dd"><summary class="nav-link' . ($on ? ' active' : '') . '">' . $icon($cp) . '<span>' . Ui::e($label) . '</span></summary><ul class="dropdown-menu shadow">';
-    foreach ($items as [$key, $text, $href, $code]) {
-        $html .= '<li>' . $item($key, $text, $href, $code, true) . '</li>';
+/** Navigation: group label => [controller id, label, path, icon]. */
+$groups = [
+    Ui::t('Overview') => [['dashboard', Ui::t('Dashboard'), '/', 'dashboard']],
+    Ui::t('Access') => [
+        ['clients', Ui::t('Clients'), '/clients', 'clients'],
+        ['tokens', Ui::t('Tokens'), '/tokens', 'tokens'],
+    ],
+    Ui::t('Security') => [
+        ['failures', Ui::t('Failures'), '/failures', 'failures'],
+        ['denials', Ui::t('Access denied (API)'), '/denials', 'denials'],
+        ['audit', Ui::t('Audit log'), '/audit', 'audit'],
+    ],
+    Ui::t('Configuration') => array_values(array_filter([
+        ['scopes', Ui::t('Scope catalog'), '/scopes', 'scopes'],
+        ['keys', Ui::t('Signing keys'), '/keys', 'keys'],
+        $role === 'admin' ? ['admins', Ui::t('Admin users'), '/admins', 'admins'] : null,
+    ])),
+];
+
+/** Breadcrumbs: group › section (linked when deeper) › this page. */
+$crumbs = [];
+foreach ($groups as $groupLabel => $items) {
+    foreach ($items as [$key, $label, $href]) {
+        if ($key !== $active) {
+            continue;
+        }
+        if ($key !== 'dashboard') {
+            $crumbs[] = [$groupLabel, null];
+        }
+        $title = (string) ($this->title ?? $label);
+        if ($action !== 'index' && $title !== $label) {
+            $crumbs[] = [$label, $href];
+            $crumbs[] = [$title, null];
+        } else {
+            $crumbs[] = [$label, null];
+        }
     }
-
-    return $html . '</ul></details></li>';
-};
-$settings = [['scopes', Ui::t('Scope catalog'), '/scopes', 'e574'], ['keys', Ui::t('Signing keys'), '/keys', 'e0da']];
-if ($role === 'admin') {
-    $settings[] = ['admins', Ui::t('Admin users'), '/admins', 'f02e'];
 }
+
+$initial = $me !== null ? mb_strtoupper(mb_substr((string) $me, 0, 1)) : '';
+$langHref = Ui::url('/lang/' . ($ar ? 'en' : 'ar') . '?r=' . rawurlencode($back));
+$themeButton = '<button class="as-iconbtn as-theme" type="button" data-theme-toggle hidden data-l-system="' . Ui::e(Ui::t('Theme: system')) . '" data-l-light="' . Ui::e(Ui::t('Theme: light')) . '" data-l-dark="' . Ui::e(Ui::t('Theme: dark')) . '" aria-label="' . Ui::e(Ui::t('Theme: system')) . '" title="' . Ui::e(Ui::t('Theme: system')) . '">'
+    . Ui::icon('monitor', 'ic t-system') . Ui::icon('sun', 'ic t-light') . Ui::icon('moon', 'ic t-dark') . '</button>';
 ?><!doctype html>
 <html lang="<?= $ar ? 'ar' : 'en' ?>" dir="<?= $ar ? 'rtl' : 'ltr' ?>">
 <head>
@@ -66,44 +88,63 @@ if ($role === 'admin') {
 <script src="<?= Ui::e(Ui::url('/js/admin.js')) ?>" defer></script>
 <script src="<?= Ui::e(Ui::url('/js/scope-picker.js')) ?>" defer></script>
 </head>
-<body>
-<a class="visually-hidden-focusable btn btn-light m-2 position-absolute" href="#main"><?= Ui::e(Ui::t('Skip to content')) ?></a>
-<nav class="navbar navbar-expand-lg navbar-dark navbar-as shadow-sm" aria-label="<?= Ui::e(Ui::t('Main menu')) ?>">
-<div class="container-xl">
-<a class="navbar-brand as-brand" href="<?= Ui::e(Ui::url('/')) ?>"><span class="as-brand-mark" aria-hidden="true">A</span><span>AuthSign <small><?= Ui::e(Ui::t('admin')) ?></small></span></a>
+<body class="as-app">
+<a class="visually-hidden-focusable btn btn-light m-2 position-absolute as-skip" href="#main"><?= Ui::e(Ui::t('Skip to content')) ?></a>
 <?php if ($me !== null): ?>
-<input type="checkbox" id="as-nav-toggle" class="as-nav-toggle" aria-controls="as-nav">
-<label for="as-nav-toggle" class="navbar-toggler" title="<?= Ui::e(Ui::t('Menu')) ?>"><span class="navbar-toggler-icon"></span><span class="visually-hidden"><?= Ui::e(Ui::t('Menu')) ?></span></label>
+<input type="checkbox" id="as-nav-toggle" class="as-nav-toggle" aria-controls="as-side" aria-label="<?= Ui::e(Ui::t('Menu')) ?>">
 <label for="as-nav-toggle" class="as-scrim" aria-hidden="true"></label>
-<div class="collapse navbar-collapse" id="as-nav">
-<ul class="navbar-nav me-auto mb-2 mb-lg-0">
-<li class="nav-item"><?= $item('dashboard', Ui::t('Dashboard'), '/', 'e871') ?></li>
-<li class="nav-item"><?= $item('clients', Ui::t('Clients'), '/clients', 'e5c3') ?></li>
-<li class="nav-item"><?= $item('tokens', Ui::t('Tokens'), '/tokens', 'ea25') ?></li>
-<?= $section(Ui::t('Security'), 'f012', [
-    ['failures', Ui::t('Failures'), '/failures', 'f012'],
-    ['denials', Ui::t('Access denied (API)'), '/denials', 'e14b'],
-    ['audit', Ui::t('Audit log'), '/audit', 'e889'],
-]) ?>
-<?= $section(Ui::t('Configuration'), 'e574', $settings) ?>
+<aside class="as-side" id="as-side" aria-label="<?= Ui::e(Ui::t('Main menu')) ?>">
+<div class="as-side-head">
+<a class="as-brand" href="<?= Ui::e(Ui::url('/')) ?>"><span class="as-brand-mark" aria-hidden="true">A</span><span class="as-brand-t">AuthSign <small><?= Ui::e(Ui::t('admin')) ?></small></span></a>
+<label for="as-nav-toggle" class="as-iconbtn as-side-close" title="<?= Ui::e(Ui::t('Close menu')) ?>"><?= Ui::icon('close') ?><span class="visually-hidden"><?= Ui::e(Ui::t('Close menu')) ?></span></label>
+</div>
+<nav class="as-nav" aria-label="<?= Ui::e(Ui::t('Main menu')) ?>">
+<?php foreach ($groups as $groupLabel => $items): ?>
+<div class="as-nav-group">
+<p class="as-nav-h"><?= Ui::e($groupLabel) ?></p>
+<ul>
+<?php foreach ($items as [$key, $label, $href, $icon]): $on = $active === $key; ?>
+<li><a class="as-nav-link<?= $on ? ' active' : '' ?>"<?= $on ? ' aria-current="page"' : '' ?> href="<?= Ui::e(Ui::url($href)) ?>" title="<?= Ui::e($label) ?>"><?= Ui::icon($icon) ?><span class="as-nav-t"><?= Ui::e($label) ?></span></a></li>
+<?php endforeach; ?>
 </ul>
-<div class="as-user">
-<button class="btn btn-sm as-theme" type="button" data-theme-toggle hidden data-l-system="<?= Ui::e(Ui::t('Theme: system')) ?>" data-l-light="<?= Ui::e(Ui::t('Theme: light')) ?>" data-l-dark="<?= Ui::e(Ui::t('Theme: dark')) ?>" aria-label="<?= Ui::e(Ui::t('Theme: system')) ?>" title="<?= Ui::e(Ui::t('Theme: system')) ?>"><?= Ui::icon('monitor', 'ic t-system') ?><?= Ui::icon('sun', 'ic t-light') ?><?= Ui::icon('moon', 'ic t-dark') ?></button>
-<a class="nav-link text-white" href="<?= Ui::e(Ui::url('/lang/' . ($ar ? 'en' : 'ar') . '?r=' . rawurlencode($back))) ?>" lang="<?= $ar ? 'en' : 'ar' ?>"><?= $icon('e894') ?> <?= $ar ? 'English' : 'العربية' ?></a>
-<span class="d-inline-flex align-items-center gap-1"><?= $icon('e7fd') ?><?= Ui::e($me) ?> <span class="role"><?= Ui::e(Ui::t($role === 'admin' ? 'admin' : 'viewer')) ?></span></span>
-<form method="post" action="<?= Ui::e(Ui::url('/logout')) ?>"><?= Ui::csrf() ?><button class="btn btn-sm btn-outline-light" type="submit"><?= $icon('e9ba') ?> <?= Ui::e(Ui::t('Sign out')) ?></button></form>
 </div>
-</div>
+<?php endforeach; ?>
+</nav>
+<div class="as-side-foot"><span class="as-env" title="<?= Ui::e(Ui::t('Times are UTC')) ?>"><?= Ui::icon('clock') ?><span class="as-nav-t" dir="ltr">UTC</span></span></div>
+</aside>
+<?php endif; ?>
+<div class="as-frame">
+<header class="as-top">
+<?php if ($me !== null): ?>
+<label for="as-nav-toggle" class="as-iconbtn as-menu-btn" title="<?= Ui::e(Ui::t('Menu')) ?>"><?= Ui::icon('menu') ?><span class="visually-hidden"><?= Ui::e(Ui::t('Menu')) ?></span></label>
+<button class="as-iconbtn as-collapse-btn" type="button" data-side-collapse hidden data-l-collapse="<?= Ui::e(Ui::t('Collapse menu')) ?>" data-l-expand="<?= Ui::e(Ui::t('Expand menu')) ?>" aria-label="<?= Ui::e(Ui::t('Collapse menu')) ?>" title="<?= Ui::e(Ui::t('Collapse menu')) ?>"><?= Ui::icon('sidebar') ?></button>
+<nav class="as-crumbs" aria-label="<?= Ui::e(Ui::t('Breadcrumb')) ?>"><ol>
+<?php foreach ($crumbs as $i => [$label, $href]): $last = $i === count($crumbs) - 1; ?>
+<li<?= $last ? ' aria-current="page"' : '' ?>><?php if ($href !== null && !$last): ?><a href="<?= Ui::e(Ui::url($href)) ?>"><?= Ui::e($label) ?></a><?php else: ?><span><?= Ui::e($label) ?></span><?php endif; ?></li>
+<?php endforeach; ?>
+</ol></nav>
 <?php else: ?>
-<span class="ms-auto d-inline-flex align-items-center gap-1"><button class="btn btn-sm as-theme" type="button" data-theme-toggle hidden data-l-system="<?= Ui::e(Ui::t('Theme: system')) ?>" data-l-light="<?= Ui::e(Ui::t('Theme: light')) ?>" data-l-dark="<?= Ui::e(Ui::t('Theme: dark')) ?>" aria-label="<?= Ui::e(Ui::t('Theme: system')) ?>" title="<?= Ui::e(Ui::t('Theme: system')) ?>"><?= Ui::icon('monitor', 'ic t-system') ?><?= Ui::icon('sun', 'ic t-light') ?><?= Ui::icon('moon', 'ic t-dark') ?></button>
-<a class="nav-link text-white" href="<?= Ui::e(Ui::url('/lang/' . ($ar ? 'en' : 'ar') . '?r=' . rawurlencode($back))) ?>" lang="<?= $ar ? 'en' : 'ar' ?>"><?= $icon('e894') ?> <?= $ar ? 'English' : 'العربية' ?></a></span>
+<a class="as-brand as-brand-top" href="<?= Ui::e(Ui::url('/')) ?>"><span class="as-brand-mark" aria-hidden="true">A</span><span class="as-brand-t">AuthSign <small><?= Ui::e(Ui::t('admin')) ?></small></span></a>
+<?php endif; ?>
+<div class="as-top-tools">
+<?= $themeButton ?>
+<a class="as-iconbtn as-lang" href="<?= Ui::e($langHref) ?>" lang="<?= $ar ? 'en' : 'ar' ?>" title="<?= $ar ? 'English' : 'العربية' ?>"><?= Ui::icon('globe') ?><span class="as-lang-t"><?= $ar ? 'EN' : 'ع' ?></span><span class="visually-hidden"><?= $ar ? 'English' : 'العربية' ?></span></a>
+<?php if ($me !== null): ?>
+<details class="as-dd as-account">
+<summary class="as-account-btn" title="<?= Ui::e(Ui::t('Account')) ?>"><span class="as-avatar" aria-hidden="true"><?= Ui::e($initial) ?></span><span class="as-account-name"><?= Ui::e($me) ?></span><?= Ui::icon('chevron-down', 'ic as-caret') ?></summary>
+<div class="as-menu" role="group" aria-label="<?= Ui::e(Ui::t('Account')) ?>">
+<div class="as-menu-head"><span class="as-avatar lg" aria-hidden="true"><?= Ui::e($initial) ?></span><span><span class="as-menu-name"><?= Ui::e($me) ?></span> <span class="role"><?= Ui::e(Ui::t($role === 'admin' ? 'admin' : 'viewer')) ?></span></span></div>
+<form method="post" action="<?= Ui::e(Ui::url('/logout')) ?>"><?= Ui::csrf() ?><button class="as-menu-item" type="submit"><?= Ui::icon('logout') ?><span><?= Ui::e(Ui::t('Sign out')) ?></span></button></form>
+</div>
+</details>
 <?php endif; ?>
 </div>
-</nav>
-<main id="main" class="as-main container-xl">
+</header>
+<main id="main" class="as-main">
 <?= Alert::render($flashes) ?>
 <?= $content ?>
 </main>
-<footer class="as-footer"><div class="container-xl d-flex flex-wrap justify-content-between gap-2"><span>AuthSign · <?= Ui::e(Ui::t('internal administration')) ?></span><span dir="ltr"><?= Ui::e(Ui::t('Times are UTC')) ?></span></div></footer>
+<footer class="as-footer"><span>AuthSign · <?= Ui::e(Ui::t('internal administration')) ?></span><span dir="ltr"><?= Ui::e(Ui::t('Times are UTC')) ?></span></footer>
+</div>
 </body>
 </html>

@@ -18,7 +18,7 @@ final class ClientsController extends BaseController
 {
     public function actionIndex(): string
     {
-        return $this->render('index', ['clients' => $this->service()->listClients()]);
+        return $this->render('index', ['clients' => $this->service()->listClients(), 'catalog' => $this->catalog()]);
     }
 
     public function actionNew(): string

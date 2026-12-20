@@ -97,7 +97,7 @@ final class AuditDenialsTest extends DashboardTestCase
         $http = $this->viewer();
         $page = $http->get('/denials');
         $this->assertSame(200, $page->status);
-        $this->assertStringContainsString('class="dropdown-item active" aria-current="page" href="/denials"', $page->body);
+        $this->assertStringContainsString('class="as-nav-link active" aria-current="page" href="/denials"', $page->body);
         $this->assertStringContainsString('32 denied request(s) match.', $page->body);
         $this->assertStringContainsString('<h2>By route</h2>', $page->body);
         $this->assertStringContainsString('href="/denials?route=orders%2Fitem%2Fview&amp;from=', $page->body);

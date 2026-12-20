@@ -48,7 +48,7 @@ $post = static function (string $path, string $label, string $class = 'btn btn-p
     $granted = Scope::fromArray($client['scopes']);
     $cov = $catalog->coverage($granted);
 ?>
-<div class="card card-body mb-3">
+<div class="card card-body mb-3" id="reach">
 <h2><?= Ui::e(Ui::t('What this client can reach')) ?></h2>
 <p class="muted small"><?= Ui::e(Ui::t('Endpoints of the scope catalog covered by the saved scopes ({n} endpoints in {m} modules).', ['n' => $cov['endpoints'], 'm' => count($cov['modules'])])) ?></p>
 <?php if ($cov['unknown'] !== []): ?>

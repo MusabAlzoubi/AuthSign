@@ -29,7 +29,7 @@ document.addEventListener('submit', function (event) {
   });
 }());
 
-// Navbar section menus are <details> (they open and close without script). With
+// Menus in the top bar are <details> (they open and close without script). With
 // script: only one open at a time, and a click elsewhere or Escape closes them.
 (function () {
   var menus = document.querySelectorAll('details.as-dd');
@@ -50,6 +50,28 @@ document.addEventListener('submit', function (event) {
       closeAll(null);
       if (open) { open.querySelector('summary').focus(); }
     }
+  });
+}());
+
+// Sidebar collapse (wide screens): icons only, remembered in localStorage; theme.js
+// restores it before the first paint. Without script the sidebar stays expanded.
+(function () {
+  var btn = document.querySelector('[data-side-collapse]');
+  if (!btn) { return; }
+  var root = document.documentElement;
+  var label = function () {
+    var collapsed = root.classList.contains('side-collapsed');
+    var text = btn.getAttribute(collapsed ? 'data-l-expand' : 'data-l-collapse') || '';
+    btn.setAttribute('aria-label', text);
+    btn.setAttribute('title', text);
+    btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  };
+  btn.hidden = false;
+  label();
+  btn.addEventListener('click', function () {
+    var collapsed = root.classList.toggle('side-collapsed');
+    try { if (collapsed) { window.localStorage.setItem('authsign-side', 'collapsed'); } else { window.localStorage.removeItem('authsign-side'); } } catch (e) { /* not persisted */ }
+    label();
   });
 }());
 
@@ -95,18 +117,26 @@ window.addEventListener('pageshow', function () {
   });
 }());
 
-// Mobile drawer: the menu is a CSS-only side drawer driven by a checkbox (works without
-// script). With script: Escape closes it, focus moves into it on open and back to the
-// menu button on close, and following a link closes it.
+// Mobile drawer: the sidebar slides in, driven by a checkbox (works without script).
+// With script: Escape closes it, focus moves into it on open and back on close, and
+// following a link closes it.
 (function () {
   var box = document.getElementById('as-nav-toggle');
-  var nav = document.getElementById('as-nav');
+  var nav = document.getElementById('as-side');
   if (!box || !nav) { return; }
-  var button = document.querySelector('label[for=as-nav-toggle].navbar-toggler');
+  var opener = document.querySelector('label[for=as-nav-toggle].as-menu-btn');
+  if (opener) {
+    opener.setAttribute('role', 'button');
+    opener.setAttribute('tabindex', '0');
+    opener.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); box.checked = !box.checked; box.dispatchEvent(new Event('change')); }
+    });
+  }
   box.addEventListener('change', function () {
     box.setAttribute('aria-expanded', box.checked ? 'true' : 'false');
+    if (opener) { opener.setAttribute('aria-expanded', box.checked ? 'true' : 'false'); }
     if (box.checked) {
-      var first = nav.querySelector('.nav-link.active,.dropdown-item.active') || nav.querySelector('a,summary');
+      var first = nav.querySelector('.as-nav-link.active') || nav.querySelector('a');
       if (first) { first.focus(); }
     }
   });
@@ -114,7 +144,7 @@ window.addEventListener('pageshow', function () {
     if (!box.checked) { return; }
     box.checked = false;
     box.setAttribute('aria-expanded', 'false');
-    if (button) { box.focus(); }
+    if (opener) { opener.setAttribute('aria-expanded', 'false'); opener.focus(); }
   };
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { close(); } });
   nav.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a[href]')) { close(); } });
@@ -226,4 +256,23 @@ window.addEventListener('pageshow', function () {
       if (mk) { live.textContent = mk.getAttribute('data-title') || ''; }
     });
   });
+}());
+
+// Card filter: <input data-filter="#grid"> hides children whose data-q lacks the text.
+(function () {
+    document.querySelectorAll('input[data-filter]').forEach(function (input) {
+        var grid = document.querySelector(input.getAttribute('data-filter'));
+        if (!grid) { return; }
+        var empty = input.parentNode.querySelector('[data-filter-empty]');
+        input.addEventListener('input', function () {
+            var q = input.value.trim().toLowerCase();
+            var shown = 0;
+            Array.prototype.forEach.call(grid.children, function (el) {
+                var hit = q === '' || (el.getAttribute('data-q') || '').indexOf(q) !== -1;
+                el.hidden = !hit;
+                if (hit) { shown++; }
+            });
+            if (empty) { empty.hidden = shown !== 0; }
+        });
+    });
 }());

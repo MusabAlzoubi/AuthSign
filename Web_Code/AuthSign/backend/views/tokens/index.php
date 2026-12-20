@@ -64,7 +64,7 @@ $sortLink = static function (string $col, string $label) use ($f, $q): string {
 <div class="card card-body mb-3 text-body-secondary"><?= Ui::e(Ui::t('No tokens match these filters.')) ?></div>
 <?php else: ?>
 <p class="muted small"><?= Ui::e(Ui::t('{n} token(s) match.', ['n' => number_format($result['total']) . ($result['capped'] ? '+' : '')])) ?>
-<?= Ui::e(Ui::t('Single-token revocations still listed for the guards: limit {cap}.', ['cap' => $cap])) ?></p>
+ <?= Ui::e(Ui::t('Single-token revocations still listed for the guards: limit {cap}.', ['cap' => $cap])) ?></p>
 <div class="table-responsive">
 <table class="table table-hover align-middle grid">
 <thead><tr>

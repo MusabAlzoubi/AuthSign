@@ -1,7 +1,7 @@
 <?php
 /**
- * Pages without the menu: sign-in and errors. Same stylesheets and wordmark as
- * main.php, no logos.
+ * Pages without the menu: sign-in and errors. Same stylesheets, wordmark and top tools
+ * as main.php, no logos.
  *
  * @var yii\web\View $this
  * @var string $content
@@ -34,18 +34,18 @@ $back = ($base !== '' && strpos($here, $base) === 0) ? substr($here, strlen($bas
 <link rel="stylesheet" href="<?= Ui::e(Ui::url('/css/admin.css')) ?>">
 <script src="<?= Ui::e(Ui::url('/js/admin.js')) ?>" defer></script>
 </head>
-<body>
-<nav class="navbar navbar-dark navbar-as shadow-sm" aria-label="AuthSign">
-<div class="container-xl">
-<a class="navbar-brand as-brand" href="<?= Ui::e(Ui::url('/')) ?>"><span class="as-brand-mark" aria-hidden="true">A</span><span>AuthSign <small><?= Ui::e(Ui::t('admin')) ?></small></span></a>
-<span class="d-inline-flex align-items-center gap-1"><button class="btn btn-sm as-theme" type="button" data-theme-toggle hidden data-l-system="<?= Ui::e(Ui::t('Theme: system')) ?>" data-l-light="<?= Ui::e(Ui::t('Theme: light')) ?>" data-l-dark="<?= Ui::e(Ui::t('Theme: dark')) ?>" aria-label="<?= Ui::e(Ui::t('Theme: system')) ?>" title="<?= Ui::e(Ui::t('Theme: system')) ?>"><?= Ui::icon('monitor', 'ic t-system') ?><?= Ui::icon('sun', 'ic t-light') ?><?= Ui::icon('moon', 'ic t-dark') ?></button>
-<a class="nav-link text-white" href="<?= Ui::e(Ui::url('/lang/' . ($ar ? 'en' : 'ar') . '?r=' . rawurlencode($back === '' ? '/' : $back))) ?>" lang="<?= $ar ? 'en' : 'ar' ?>"><span class="msi" aria-hidden="true">&#xe894;</span> <?= $ar ? 'English' : 'العربية' ?></a></span>
+<body class="as-blank">
+<header class="as-blank-top">
+<a class="as-brand" href="<?= Ui::e(Ui::url('/')) ?>"><span class="as-brand-mark" aria-hidden="true">A</span><span class="as-brand-t">AuthSign <small><?= Ui::e(Ui::t('admin')) ?></small></span></a>
+<div class="as-top-tools">
+<button class="as-iconbtn as-theme" type="button" data-theme-toggle hidden data-l-system="<?= Ui::e(Ui::t('Theme: system')) ?>" data-l-light="<?= Ui::e(Ui::t('Theme: light')) ?>" data-l-dark="<?= Ui::e(Ui::t('Theme: dark')) ?>" aria-label="<?= Ui::e(Ui::t('Theme: system')) ?>" title="<?= Ui::e(Ui::t('Theme: system')) ?>"><?= Ui::icon('monitor', 'ic t-system') ?><?= Ui::icon('sun', 'ic t-light') ?><?= Ui::icon('moon', 'ic t-dark') ?></button>
+<a class="as-iconbtn as-lang" href="<?= Ui::e(Ui::url('/lang/' . ($ar ? 'en' : 'ar') . '?r=' . rawurlencode($back === '' ? '/' : $back))) ?>" lang="<?= $ar ? 'en' : 'ar' ?>" title="<?= $ar ? 'English' : 'العربية' ?>"><?= Ui::icon('globe') ?><span class="as-lang-t"><?= $ar ? 'EN' : 'ع' ?></span><span class="visually-hidden"><?= $ar ? 'English' : 'العربية' ?></span></a>
 </div>
-</nav>
-<main id="main" class="as-main container-xl">
+</header>
+<main id="main" class="as-blank-main">
 <?= Alert::render($flashes) ?>
 <?= $content ?>
 </main>
-<footer class="as-footer"><div class="container-xl"><span>AuthSign · <?= Ui::e(Ui::t('internal administration')) ?></span></div></footer>
+<footer class="as-footer as-blank-foot"><span>AuthSign · <?= Ui::e(Ui::t('internal administration')) ?></span></footer>
 </body>
 </html>

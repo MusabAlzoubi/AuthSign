@@ -134,6 +134,140 @@ final class Charts
         return $out . $table . '</tbody></table></details>';
     }
 
+    /**
+     * A donut with a legend (label, value, share). Slices keep their order; zero slices
+     * are listed in the legend but not drawn. Colours come from classes ("d-1".."d-6",
+     * or semantic "d-ok", "d-bad", "d-idle", "d-warn"), never from inline style.
+     *
+     * @param array<int,array{label:string,n:int,cls:string,href?:string}> $slices
+     */
+    public static function donut(array $slices, string $centerValue, string $centerLabel, string $summary, string $empty = ''): string
+    {
+        $total = array_sum(array_column($slices, 'n'));
+        if ($total === 0 && $empty !== '') {
+            return '<p class="empty-inline">' . Ui::icon('check') . '<span>' . Ui::e($empty) . '</span></p>';
+        }
+        $r = 15.915; // circumference 100
+        $svg = '<svg class="donut" viewBox="0 0 42 42" role="img" aria-label="' . Ui::e($summary) . '">'
+            . '<circle class="dn-trk" cx="21" cy="21" r="' . $r . '" fill="none" stroke-width="5"/>';
+        $offset = 25.0; // start at 12 o'clock
+        $gap = count(array_filter($slices, static function ($x) { return $x['n'] > 0; })) > 1 ? 0.6 : 0.0;
+        foreach ($slices as $sl) {
+            if ($sl['n'] <= 0 || $total === 0) {
+                continue;
+            }
+            $len = 100 * $sl['n'] / $total;
+            $svg .= sprintf(
+                '<circle class="dn %s" cx="21" cy="21" r="%s" fill="none" stroke-width="5" stroke-dasharray="%.3f %.3f" stroke-dashoffset="%.3f"><title>%s</title></circle>',
+                Ui::e($sl['cls']), $r, max(0.01, $len - $gap), 100 - max(0.01, $len - $gap), $offset, Ui::e($sl['label'] . ': ' . number_format($sl['n']))
+            );
+            $offset -= $len;
+        }
+        $svg .= '<text class="dn-v" x="21" y="21.2" text-anchor="middle" dominant-baseline="middle">' . Ui::e($centerValue) . '</text>'
+            . '<text class="dn-l" x="21" y="27" text-anchor="middle">' . Ui::e($centerLabel) . '</text></svg>';
+        $legend = '<ul class="dn-legend">';
+        foreach ($slices as $sl) {
+            $pct = $total > 0 ? round(100 * $sl['n'] / $total) : 0;
+            $label = isset($sl['href']) ? '<a href="' . Ui::e($sl['href']) . '">' . Ui::e($sl['label']) . '</a>' : Ui::e($sl['label']);
+            $legend .= '<li' . ($sl['n'] === 0 ? ' class="zero"' : '') . '><span class="dn-key ' . Ui::e($sl['cls']) . '" aria-hidden="true"></span><span class="dn-name">' . $label . '</span>'
+                . '<span class="dn-n">' . number_format($sl['n']) . '</span><span class="dn-p">' . $pct . '%</span></li>';
+        }
+
+        return '<div class="donut-wrap">' . $svg . $legend . '</ul></div>';
+    }
+
+    /**
+     * Denial rate per bucket (denied / (issued + denied)) as a line with a soft area,
+     * plus its average. Buckets without requests break the line.
+     *
+     * @param array<int,array{day:string,issued:int,denied:int}> $days oldest first
+     */
+    public static function rate(array $days, bool $rtl, string $id): string
+    {
+        $w = 720;
+        $h = 180;
+        $padS = 44;
+        $padE = 10;
+        $padT = 12;
+        $padB = 30;
+        $n = max(1, count($days));
+        $hourly = $days !== [] && strlen((string) $days[0]['day']) > 10;
+        $plotW = $w - $padS - $padE;
+        $plotH = $h - $padT - $padB;
+        $x0 = $rtl ? $padE : $padS;
+        $rates = [];
+        $sumI = 0;
+        $sumD = 0;
+        foreach ($days as $d) {
+            $all = $d['issued'] + $d['denied'];
+            $rates[] = $all > 0 ? 100 * $d['denied'] / $all : null;
+            $sumI += $d['issued'];
+            $sumD += $d['denied'];
+        }
+        $peak = max(array_merge([0.0], array_filter($rates, static function ($v) { return $v !== null; })));
+        $top = $peak <= 10 ? 10 : ($peak <= 25 ? 25 : ($peak <= 50 ? 50 : 100));
+        $avg = ($sumI + $sumD) > 0 ? 100 * $sumD / ($sumI + $sumD) : null;
+        $xAt = static function (int $i) use ($n, $plotW, $x0, $rtl): float {
+            $t = $n === 1 ? 0.5 : $i / ($n - 1);
+
+            return $rtl ? $x0 + $plotW - $t * $plotW : $x0 + $t * $plotW;
+        };
+        $yAt = static function (float $v) use ($top, $plotH, $padT): float {
+            return $padT + $plotH - ($v / $top) * $plotH;
+        };
+        $svg = [];
+        foreach ([0, 0.5, 1] as $f) {
+            $v = $top * $f;
+            $y = $yAt($v);
+            $svg[] = sprintf('<line class="grid%s" x1="%.1f" x2="%.1f" y1="%.1f" y2="%.1f"/>', $f === 0 ? ' base' : '', $x0, $x0 + $plotW, $y, $y);
+            $svg[] = sprintf('<text class="ax" x="%.1f" y="%.1f" text-anchor="%s">%s%%</text>', $rtl ? $x0 + $plotW + 6 : $x0 - 6, $y + 4, $rtl ? 'start' : 'end', Ui::e((string) round($v)));
+        }
+        if ($avg !== null && $avg > 0) {
+            $ya = $yAt(min($top, $avg));
+            $svg[] = sprintf('<line class="avg" x1="%.1f" x2="%.1f" y1="%.1f" y2="%.1f"/>', $x0, $x0 + $plotW, $ya, $ya);
+        }
+        // Segments between buckets that had requests.
+        $seg = [];
+        $flush = static function (array $pts) use (&$svg, $yAt): void {
+            if ($pts === []) {
+                return;
+            }
+            $line = 'M' . implode(' L', array_map(static function ($p) { return sprintf('%.1f %.1f', $p[0], $p[1]); }, $pts));
+            $base = $yAt(0);
+            $area = $line . sprintf(' L%.1f %.1f L%.1f %.1f Z', end($pts)[0], $base, $pts[0][0], $base);
+            $svg[] = '<path class="rt-area" d="' . $area . '"/>';
+            $svg[] = '<path class="rt-line" d="' . $line . '"/>';
+        };
+        foreach ($rates as $i => $v) {
+            if ($v === null) {
+                $flush($seg);
+                $seg = [];
+                continue;
+            }
+            $seg[] = [$xAt($i), $yAt($v)];
+        }
+        $flush($seg);
+        $step = $n <= 14 ? 2 : (int) ceil($n / 8);
+        foreach ($days as $i => $d) {
+            if ($rates[$i] !== null) {
+                $svg[] = sprintf('<circle class="rt-dot" cx="%.1f" cy="%.1f" r="2.6"><title>%s</title></circle>', $xAt($i), $yAt($rates[$i]), Ui::e($d['day'] . ': ' . round($rates[$i], 1) . '%'));
+            }
+            if ($i % $step === 0 || $i === $n - 1) {
+                $svg[] = sprintf('<text class="ax" x="%.1f" y="%.1f" text-anchor="middle">%s</text>', $xAt($i), $h - $padB + 18, Ui::e($hourly ? substr($d['day'], 11, 5) : substr($d['day'], 5)));
+            }
+        }
+        $summary = Ui::t('Denial rate per period; average {a}', ['a' => $avg === null ? '—' : round($avg, 1) . '%']);
+        $rows = '';
+        foreach ($days as $i => $d) {
+            $rows .= '<tr><td dir="ltr">' . Ui::e($d['day']) . '</td><td class="n">' . ($rates[$i] === null ? '—' : Ui::e((string) round($rates[$i], 1)) . '%') . '</td></tr>';
+        }
+
+        return '<figure class="chart"><div class="legend"><span class="lg-item"><span class="key k-rate"></span><span class="lg-l">' . Ui::e(Ui::t('Denial rate')) . '</span></span>'
+            . '<span class="lg-item"><span class="key k-avg"></span><span class="lg-l">' . Ui::e(Ui::t('Average')) . '</span><b class="lg-v">' . ($avg === null ? '—' : Ui::e((string) round($avg, 1)) . '%') . '</b></span></div>'
+            . '<svg id="' . Ui::e($id) . '" class="viz rate" viewBox="0 0 ' . $w . ' ' . $h . '" role="img" aria-label="' . Ui::e($summary) . '" preserveAspectRatio="xMidYMid meet">' . implode('', $svg) . '</svg>'
+            . '<details class="tbl"><summary>' . Ui::e(Ui::t('Show as table')) . '</summary><div class="scroll"><table class="mini"><thead><tr><th>' . Ui::e(Ui::t($hourly ? 'Hour (UTC)' : 'Day (UTC)')) . '</th><th class="n">' . Ui::e(Ui::t('Denial rate')) . '</th></tr></thead><tbody>' . $rows . '</tbody></table></div></details></figure>';
+    }
+
     /** A bar with rounded top corners (4px), anchored to the baseline. */
     private static function bar(float $x, float $base, float $w, float $h): string
     {

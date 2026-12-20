@@ -58,6 +58,37 @@ $unauthLabels = [
 ];
 $keyAge = $activeKey !== null && $activeKey['created_at'] ? intdiv($now - (int) $activeKey['created_at'], 86400) : null;
 
+// Chart data from what the page already has (no extra queries).
+$statusSlices = [
+    ['label' => Ui::t('active'), 'n' => count(array_filter($clients, static function ($c) { return $c['enabled'] && $c['revoked_before'] === null; })), 'cls' => 'd-ok', 'href' => Ui::url('/clients')],
+    ['label' => Ui::t('revoked'), 'n' => count(array_filter($clients, static function ($c) { return $c['enabled'] && $c['revoked_before'] !== null; })), 'cls' => 'd-bad', 'href' => Ui::url('/clients')],
+    ['label' => Ui::t('disabled'), 'n' => $disabled, 'cls' => 'd-idle', 'href' => Ui::url('/clients')],
+];
+$access = ['write' => 0, 'read' => 0, 'endpoint' => 0, 'none' => 0];
+$coverage = [];
+foreach ($clients as $cl) {
+    $sc = (array) $cl['scopes'];
+    $hasWrite = (bool) array_filter($sc, static function ($x) { return substr((string) $x, -6) === ':write'; });
+    $hasModule = (bool) array_filter($sc, static function ($x) { return strpos((string) $x, '/') === false; });
+    $access[$sc === [] ? 'none' : ($hasWrite ? 'write' : ($hasModule ? 'read' : 'endpoint'))]++;
+    if (!$catalog->isEmpty()) {
+        $coverage[] = ['label' => (string) $cl['id'], 'n' => $catalog->coverage(AuthSign\Scope\Scope::fromArray($sc))['endpoints'], 'href' => Ui::url('/clients/' . rawurlencode((string) $cl['id']) . '#reach')];
+    }
+}
+usort($coverage, static function ($a, $b) { return $b['n'] <=> $a['n']; });
+$accessSlices = [
+    ['label' => Ui::t('Can change data (write)'), 'n' => $access['write'], 'cls' => 'd-warn'],
+    ['label' => Ui::t('Read only (module scopes)'), 'n' => $access['read'], 'cls' => 'd-1'],
+    ['label' => Ui::t('Single endpoints only'), 'n' => $access['endpoint'], 'cls' => 'd-2'],
+    ['label' => Ui::t('No scopes'), 'n' => $access['none'], 'cls' => 'd-idle'],
+];
+$modules = [];
+foreach ($catalog->modules() as $m) {
+    $modules[] = ['label' => (string) $m['module'], 'n' => count($m['endpoints'])];
+}
+usort($modules, static function ($a, $b) { return $b['n'] <=> $a['n']; });
+$modules = array_slice($modules, 0, 8);
+
 /** Where an audit row leads. */
 $link = static function (array $r) use ($isAdmin): string {
     $e = (string) $r['event'];
@@ -179,6 +210,56 @@ $link = static function (array $r) use ($isAdmin): string {
 <h2><?= Ui::e(Ui::t('Tokens issued vs denied')) ?> · <?= Ui::e($rangeLabels[$rangeKey]) ?></h2>
 <?= Charts::daily($data['series'], $rtl, 'chart-daily') ?>
 </div>
+
+<div class="grid3">
+<div class="card card-body mb-3">
+<h2><?= Ui::e(Ui::t('Clients by status')) ?></h2>
+<?= Charts::donut($statusSlices, number_format(count($clients)), Ui::t('clients'), Ui::t('Clients by status')) ?>
+</div>
+<div class="card card-body mb-3">
+<h2><?= Ui::e(Ui::t('Access level')) ?></h2>
+<?= Charts::donut($accessSlices, number_format($access['write']), Ui::t('can write'), Ui::t('Access level')) ?>
+</div>
+<div class="card card-body mb-3">
+<h2><?= Ui::e(Ui::t('Unauthorized attempts by type')) ?></h2>
+<?php
+$unauthSlices = [];
+$palette = ['d-1', 'd-2', 'd-3', 'd-4', 'd-5'];
+$rows = array_values(array_filter($data['unauthorized'], static function ($u) { return $u['n'] > 0; }));
+usort($rows, static function ($a, $b) { return $b['n'] <=> $a['n']; });
+$other = 0;
+foreach ($rows as $k => $u) {
+    if ($k < 4) {
+        $unauthSlices[] = ['label' => $unauthLabels[$u['key']] ?? $u['key'], 'n' => $u['n'], 'cls' => $palette[$k], 'href' => Ui::url('/' . $u['page'] . '?' . http_build_query($u['query']))];
+    } else {
+        $other += $u['n'];
+    }
+}
+if ($other > 0) {
+    $unauthSlices[] = ['label' => Ui::t('Other'), 'n' => $other, 'cls' => 'd-idle'];
+}
+?>
+<?= Charts::donut($unauthSlices, $sum !== null ? number_format($sum['unauthorized']['cur']) : '0', Ui::t('attempts'), Ui::t('Unauthorized attempts by type'), Ui::t('No attempts without permission in this period.')) ?>
+</div>
+</div>
+
+<div class="card card-body mb-3">
+<h2><?= Ui::e(Ui::t('Denial rate')) ?> · <?= Ui::e($rangeLabels[$rangeKey]) ?></h2>
+<?= Charts::rate($data['series'], $rtl, 'chart-rate') ?>
+</div>
+
+<?php if (!$catalog->isEmpty()): ?>
+<div class="grid2">
+<div class="card card-body mb-3">
+<h2><?= Ui::e(Ui::t('Clients by catalog coverage')) ?></h2>
+<?= Charts::ranked(array_slice($coverage, 0, 8), $rtl, 'issued', Ui::t('Client'), Ui::t('No clients yet. Create one to issue it a secret.')) ?>
+</div>
+<div class="card card-body mb-3">
+<h2><?= Ui::e(Ui::t('Largest modules in the scope catalog')) ?></h2>
+<?= Charts::ranked($modules, $rtl, 'mod', Ui::t('Module'), Ui::t('The scope catalog is empty.')) ?>
+</div>
+</div>
+<?php endif; ?>
 
 <div class="grid2">
 <div class="card card-body mb-3" id="unauth">
