@@ -27,9 +27,9 @@ $accept = Ui::url('/scopes/overrides/accept');
 </div>
 
 <div class="card">
-<p class="small"><?= Ui::e(Ui::t('Keys are the routes the API guard sees (Yii module/controller/action, lowercased), not URL paths: the URL rule GET orders/removeItem runs the route orders/item/remove-item.')) ?></p>
+<p class="small"><?= Ui::e(Ui::t('Keys are the routes the API guard sees (Yii module/controller/action, lowercased), not URL paths: the URL rule GET Orders/removeItem runs the route orders/item/remove-item.')) ?></p>
 <?php if ($routesKnown === 0): ?>
-<p class="sc-warn small"><?= Ui::e(Ui::t('The URL-rule route map has not been imported, so catalog URLs cannot be linked to guard routes yet. Run: ./yii scope-catalog/routes /path/to/HakeemAPIs')) ?></p>
+<p class="sc-warn small"><?= Ui::e(Ui::t('The URL-rule route map has not been imported, so catalog URLs cannot be linked to guard routes yet. Run: ./yii scope-catalog/routes /path/to/api')) ?></p>
 <?php else: ?>
 <p class="muted small"><?= Ui::e(Ui::t('{n} URL rules known.', ['n' => $routesKnown])) ?></p>
 <?php endif; ?>
@@ -115,7 +115,7 @@ $accept = Ui::url('/scopes/overrides/accept');
 <label for="ovr-route"><?= Ui::e(Ui::t('Guard route (module/controller/action)')) ?></label>
 <input id="ovr-route" type="text" name="route" dir="ltr" required maxlength="<?= ScopeOverrides::MAX_ROUTE ?>" placeholder="orders/item/remove-item">
 <label for="ovr-scope"><?= Ui::e(Ui::t('Required scope')) ?> <span class="muted">(<?= Ui::e(Ui::t('empty = reviewed, keep the verb rule')) ?>)</span></label>
-<input id="ovr-scope" type="text" name="scope" dir="ltr" placeholder="adt:write">
+<input id="ovr-scope" type="text" name="scope" dir="ltr" placeholder="orders:write">
 <label for="ovr-reason"><?= Ui::e(Ui::t('Reason')) ?></label>
 <input id="ovr-reason" type="text" name="reason" maxlength="190">
 <div class="actions"><button class="btn" type="submit"><?= Ui::e(Ui::t('Save override')) ?></button></div>
@@ -126,7 +126,7 @@ $accept = Ui::url('/scopes/overrides/accept');
 
 <div class="card">
 <h2><?= Ui::e(Ui::t('Export for the API guard')) ?></h2>
-<p class="muted small"><?= Ui::e(Ui::t('The dashboard does not change the API. Put this map in the Hakeem API ClientTokenFilter config: the PHP array as scopeOverrides, or the JSON file as scopeOverridesFile. Same output: ./yii scope-catalog/overrides --format=php|json')) ?></p>
+<p class="muted small"><?= Ui::e(Ui::t('The dashboard does not change the API. Put this map in the ClientTokenFilter config of the API: the PHP array as scopeOverrides, or the JSON file as scopeOverridesFile. Same output: ./yii scope-catalog/overrides --format=php|json')) ?></p>
 <?php foreach (['php' => ScopeOverrides::toPhp($export), 'json' => ScopeOverrides::toJson($export)] as $fmt => $text): ?>
 <div class="row between"><label for="ovr-<?= $fmt ?>"><?= $fmt === 'php' ? 'PHP (scopeOverrides)' : 'JSON (scopeOverridesFile)' ?></label>
 <button class="btn ghost sm" type="button" data-copy="ovr-<?= $fmt ?>" data-copied="<?= Ui::e(Ui::t('Copied')) ?>" hidden><?= Ui::e(Ui::t('Copy config')) ?></button></div>

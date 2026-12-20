@@ -10,8 +10,8 @@ namespace AuthSign\Scope\Catalog;
  *
  * The name is split into words (camelCase, kebab-case, snake_case). It is suspect when
  * it does not start with a read verb (get, list, find …) and one of its words is a
- * write verb. So removeItem, multipleCancel and undoCheckIn are suspect, while
- * getSettings ("settings" ≠ "set"), getAddress and getDischargeTypeList are not.
+ * write verb. So removeItem, multipleCancel and undoCheckout are suspect, while
+ * getSettings ("settings" ≠ "set"), getAddress and getShippingTypeList are not.
  */
 final class WriteVerbs
 {

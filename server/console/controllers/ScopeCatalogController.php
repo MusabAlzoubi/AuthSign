@@ -15,7 +15,7 @@ use yii\console\ExitCode;
 
 /**
  * The scope catalog the dashboard's scope picker shows (modules and endpoints of the
- * Hakeem API, from its OpenAPI document).
+ * protected API, from its OpenAPI document).
  *
  *   ./yii scope-catalog/import /path/to/swagger.json
  *       Import a local OpenAPI 3.x / Swagger 2.0 JSON file (replaces the catalog).
@@ -25,7 +25,7 @@ use yii\console\ExitCode;
  *       redirects, at most AUTH_SCOPE_CATALOG_MAX_BYTES.
  *   ./yii scope-catalog/show
  *       Modules, endpoint counts and the scopes they need.
- *   ./yii scope-catalog/routes /path/to/HakeemAPIs
+ *   ./yii scope-catalog/routes /path/to/api
  *       Read the API's urlManager rules (<version>/modules/<M>/config/main.php, as TEXT,
  *       never executed) so catalog URLs are linked to the guard's Yii routes.
  *   ./yii scope-catalog/overrides --format=php|json

@@ -17,7 +17,7 @@ $hasCatalog = !$catalog->isEmpty();
 ?>
 <label for="scopes" id="scopes-label"><?= Ui::e(Ui::t('Allowed scopes')) ?></label>
 <div class="sc-fallback">
-<textarea id="scopes" name="scopes" placeholder="hakeemi:read hakeemi:write certificate:read" dir="ltr"><?= Ui::e($value) ?></textarea>
+<textarea id="scopes" name="scopes" placeholder="orders:read orders:write stock:read" dir="ltr"><?= Ui::e($value) ?></textarea>
 <small class="hint"><?= Ui::e(Ui::t('Space- or newline-separated, each module:read or module:write.')) ?>
 <?php if (!$hasCatalog): ?>
 <?php if ($this->context->canWrite()): ?><a href="<?= Ui::e(Ui::url('/scopes/import')) ?>"><?= Ui::e(Ui::t('Import a scope catalog to pick scopes from a list.')) ?></a><?php endif; ?>
