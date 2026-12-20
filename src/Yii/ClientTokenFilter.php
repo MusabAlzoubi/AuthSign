@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AuthSign\Yii;
 
+use AuthSign\Client\TokenProvider;
+use AuthSign\Guard\DenyReporter;
 use AuthSign\Guard\GuardResult;
 use AuthSign\Guard\JwksProvider;
 use AuthSign\Guard\ResourceGuard;
@@ -44,6 +46,12 @@ use yii\web\Response;
  *       // ./yii scope-catalog/overrides --format=json > overrides.json:
  *       'scopeOverridesFile' => '/etc/authsign/scope-overrides.json',
  *       // 'scopeOverrides' => ['orders/item/remove-item' => 'orders:write'], // inline, wins over the file
+ *       // Optional, off by default: report denials to the issuer (dashboard → Access denied (API)).
+ *       // 'denyReporter' => [
+ *       //     'url'           => 'https://auth.example.internal/guard/events',
+ *       //     'tokenProvider' => 'authSignReporter', // an AuthClient component with scope authsign/guard/report
+ *       //     'api'           => 'example-api', 'apiVersion' => 'v1',
+ *       // ],
  *   ],
  */
 class ClientTokenFilter extends ActionFilter
@@ -91,6 +99,14 @@ class ClientTokenFilter extends ActionFilter
     public $timeout = 3;
     /** @var bool */
     public $allowInsecure = false;
+    /**
+     * @var DenyReporter|array|null optional, null = off. Either a DenyReporter, or
+     *      ['url' => …/guard/events, 'tokenProvider' => component id or TokenProvider,
+     *       'api' => …, 'apiVersion' => …, 'maxBatch' => 50, 'maxPerMinute' => 600,
+     *       'timeout' => 1, 'backoff' => 60]. It never changes the decision.
+     */
+    public $denyReporter;
+    private ?DenyReporter $reporter = null;
 
     private ?ResourceGuard $guard = null;
 
@@ -106,6 +122,7 @@ class ClientTokenFilter extends ActionFilter
             }
         }
         $this->overrides();
+        $this->reporter = $this->buildReporter();
         if ($this->revocation !== false && empty($this->revocationsUrl)) {
             $message = "ClientTokenFilter: 'revocationsUrl' must be set (or set 'revocation' => false to opt out explicitly).";
             if ($this->mode === 'enforce') {
@@ -124,7 +141,7 @@ class ClientTokenFilter extends ActionFilter
 
         $route = $action->getUniqueId();
         try {
-            $result = $this->guard()->check($route, $this->scopeMethod(), $this->readHeader());
+            $result = $this->guard()->check($route, $this->scopeMethod(), $this->readHeader(), $this->clientIp());
         } catch (\Throwable $e) {
             // Never let a guard/cache failure take the API down in report mode;
             // in enforce mode fail closed with a 503 (not a 500 with a stack trace).
@@ -132,7 +149,10 @@ class ClientTokenFilter extends ActionFilter
             if ($this->mode === 'report') {
                 return true;
             }
-            $result = GuardResult::deny(503, 'temporarily_unavailable', 'Token verification is unavailable.');
+            $result = GuardResult::deny(503, 'temporarily_unavailable', 'Token verification is unavailable.')->withReason('guard_error');
+            if ($this->reporter !== null) {
+                $this->reporter->report($result, $route, $this->scopeMethod(), $this->clientIp());
+            }
         }
 
         if ($result->allowed()) {
@@ -228,6 +248,47 @@ class ClientTokenFilter extends ActionFilter
         );
     }
 
+    private function clientIp(): ?string
+    {
+        $ip = Yii::$app->request->getUserIP();
+
+        return is_string($ip) && $ip !== '' ? $ip : null;
+    }
+
+    /**
+     * @throws InvalidConfigException
+     */
+    private function buildReporter(): ?DenyReporter
+    {
+        if ($this->denyReporter === null || $this->denyReporter === false || $this->denyReporter === []) {
+            return null;
+        }
+        if ($this->denyReporter instanceof DenyReporter) {
+            return $this->denyReporter;
+        }
+        if (!is_array($this->denyReporter) || empty($this->denyReporter['url']) || empty($this->denyReporter['tokenProvider'])) {
+            throw new InvalidConfigException("ClientTokenFilter: 'denyReporter' needs 'url' and 'tokenProvider'.");
+        }
+        $config = $this->denyReporter;
+        $url = (string) $config['url'];
+        if (strncmp($url, 'https://', 8) !== 0 && !$this->allowInsecure) {
+            throw new InvalidConfigException("ClientTokenFilter: 'denyReporter.url' must be https.");
+        }
+        $provider = is_string($config['tokenProvider']) ? Yii::$app->get($config['tokenProvider']) : $config['tokenProvider'];
+        if (!$provider instanceof TokenProvider) {
+            throw new InvalidConfigException("ClientTokenFilter: 'denyReporter.tokenProvider' must be a TokenProvider (e.g. an AuthClient).");
+        }
+        unset($config['url'], $config['tokenProvider']);
+
+        return new DenyReporter(
+            new CurlHttpClient($this->allowInsecure),
+            $url,
+            $provider,
+            new YiiCacheAdapter(Yii::$app->get($this->cache)),
+            $config
+        );
+    }
+
     private function readHeader(): ?string
     {
         $headers = Yii::$app->request->headers;
@@ -263,6 +324,7 @@ class ClientTokenFilter extends ActionFilter
                 $this->public,
                 (int) $this->leeway
             );
+            $this->guard->setDenyReporter($this->reporter);
         }
 
         return $this->guard;

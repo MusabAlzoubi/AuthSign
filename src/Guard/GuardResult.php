@@ -17,6 +17,9 @@ final class GuardResult
     private ?string $error;
     private ?string $description;
     private ?Claims $claims;
+    /** Machine reason for a denial (missing_token, token_expired, …); '' when allowed. */
+    private string $reason = '';
+    private ?string $requiredScope = null;
 
     private function __construct(bool $allowed, int $status, ?string $error, ?string $description, ?Claims $claims)
     {
@@ -35,6 +38,33 @@ final class GuardResult
     public static function deny(int $status, string $error, string $description): self
     {
         return new self(false, $status, $error, $description, null);
+    }
+
+    /**
+     * The same denial with its machine reason, and (only for a token that VERIFIED) its
+     * claims and the scope the route needed. Used for deny reporting; the HTTP answer
+     * (status, error, description) is unchanged.
+     */
+    public function withReason(string $reason, ?Claims $verifiedClaims = null, ?string $requiredScope = null): self
+    {
+        $copy = clone $this;
+        $copy->reason = $reason;
+        if (!$copy->allowed) {
+            $copy->claims = $verifiedClaims;
+        }
+        $copy->requiredScope = $requiredScope;
+
+        return $copy;
+    }
+
+    public function reason(): string
+    {
+        return $this->reason !== '' ? $this->reason : (string) $this->error;
+    }
+
+    public function requiredScope(): ?string
+    {
+        return $this->requiredScope;
     }
 
     public function allowed(): bool

@@ -91,6 +91,13 @@ namespace yii\web {
         {
             return $this->method;
         }
+
+        public ?string $userIP = '127.0.0.1';
+
+        public function getUserIP(): ?string
+        {
+            return $this->userIP;
+        }
     }
 }
 

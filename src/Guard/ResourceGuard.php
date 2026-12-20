@@ -37,6 +37,7 @@ final class ResourceGuard
     private string $audience;
     private int $leeway;
     private Clock $clock;
+    private ?DenyReporter $reporter = null;
 
     /** @var string[] route patterns that need no token, e.g. ["site/*", "base/base/error"] */
     private array $publicRoutes;
@@ -69,7 +70,26 @@ final class ResourceGuard
      * @param string      $method       HTTP method
      * @param string|null $headerValue  the raw X-Client-Token header value ("Bearer …")
      */
-    public function check(string $route, string $method, ?string $headerValue): GuardResult
+    public function check(string $route, string $method, ?string $headerValue, ?string $clientIp = null): GuardResult
+    {
+        $result = $this->decide($route, $method, $headerValue);
+        if (!$result->allowed() && $this->reporter !== null) {
+            $this->reporter->report($result, $route, $method, $clientIp); // never throws, never blocks
+        }
+
+        return $result;
+    }
+
+    /**
+     * Optional, off by default: send denials (no token, header or body) to the issuer's
+     * POST /guard/events in batches. The decision never depends on it.
+     */
+    public function setDenyReporter(?DenyReporter $reporter): void
+    {
+        $this->reporter = $reporter;
+    }
+
+    private function decide(string $route, string $method, ?string $headerValue): GuardResult
     {
         if ($this->isPublic($route)) {
             return GuardResult::allow();
@@ -77,34 +97,34 @@ final class ResourceGuard
 
         $token = $this->extractBearer($headerValue);
         if ($token === null) {
-            return GuardResult::deny(401, 'invalid_request', 'A client token is required for this endpoint.');
+            return GuardResult::deny(401, 'invalid_request', 'A client token is required for this endpoint.')->withReason('missing_token');
         }
 
         try {
             $claims = $this->verify($token);
         } catch (ExpiredTokenException $e) {
-            return GuardResult::deny(401, 'invalid_token', 'The client token has expired.');
+            return GuardResult::deny(401, 'invalid_token', 'The client token has expired.')->withReason('token_expired');
         } catch (InvalidTokenException $e) {
             // Covers signature failures, unknown kid after a refresh, bad claims, malformed tokens.
-            return GuardResult::deny(401, 'invalid_token', 'The client token is not valid.');
+            return GuardResult::deny(401, 'invalid_token', 'The client token is not valid.')->withReason('token_invalid');
         } catch (JwtException $e) {
             // e.g. no keys available at all
-            return GuardResult::deny(503, 'temporarily_unavailable', 'Token verification is unavailable.');
+            return GuardResult::deny(503, 'temporarily_unavailable', 'Token verification is unavailable.')->withReason('verification_unavailable');
         }
 
         try {
             $revoked = $this->revocations->isRevoked((string) $claims->clientId(), $claims->issuedAt(), $claims->jwtId());
         } catch (RevocationUnavailableException $e) {
             // Fail closed: we cannot tell whether this token was revoked.
-            return GuardResult::deny(503, 'temporarily_unavailable', 'Token revocation status is unavailable.');
+            return GuardResult::deny(503, 'temporarily_unavailable', 'Token revocation status is unavailable.')->withReason('revocation_unavailable', $claims);
         }
         if ($revoked) {
-            return GuardResult::deny(401, 'invalid_token', 'The client token has been revoked.');
+            return GuardResult::deny(401, 'invalid_token', 'The client token has been revoked.')->withReason('token_revoked', $claims);
         }
 
         $required = $this->scopeMapper->required($route, $method);
         if (!$claims->scope()->grantsRoute($required, $route)) {
-            return GuardResult::deny(403, 'insufficient_scope', 'The client is not allowed to access this endpoint.');
+            return GuardResult::deny(403, 'insufficient_scope', 'The client is not allowed to access this endpoint.')->withReason('insufficient_scope', $claims, $required);
         }
 
         return GuardResult::allow($claims);
