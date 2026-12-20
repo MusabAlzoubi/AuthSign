@@ -28,6 +28,7 @@ final class CoreMessages
         '/^A client name \\(1–190 chars\\) is required\\.$/u' => 'اسم التطبيق مطلوب (من 1 إلى 190 حرفاً).',
         "/^Invalid scope '(.+)'\\. Use module:read or module:write\\.$/u" => 'صلاحية غير صالحة «$1». استخدم module:read أو module:write.',
         '/^At least one scope \\(module:read or module:write\\) is required\\.$/u' => 'صلاحية واحدة على الأقل مطلوبة (module:read أو module:write).',
+        '/^Too many scopes \\((\\d+)\\); the limit is (\\d+)\\.$/u' => 'عدد الصلاحيات كبير جداً ($1)؛ الحد الأقصى $2.',
         "/^Token TTL must be between 60 and (\\d+) seconds \\(the issuer's AUTH_MAX_TTL\\)\\.$/u" => 'مدة صلاحية الرمز يجب أن تكون بين 60 و$1 ثانية (AUTH_MAX_TTL لدى المُصدِر).',
     ];
 

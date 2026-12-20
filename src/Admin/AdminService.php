@@ -24,6 +24,9 @@ final class AdminService
     /** Clock-skew allowance added to token lifetimes (the guard accepts exp + leeway). */
     public const LEEWAY = 60;
 
+    /** Most scopes one client may hold (a picker typo or a paste must not store thousands). */
+    public const MAX_SCOPES = 200;
+
     private AdminStore $store;
     private Clock $clock;
     private int $maxTokenTtl;
@@ -369,6 +372,9 @@ final class AdminService
         }
         if ($clean === []) {
             throw new AdminException('At least one scope (module:read or module:write) is required.');
+        }
+        if (count($clean) > self::MAX_SCOPES) {
+            throw new AdminException(sprintf('Too many scopes (%d); the limit is %d.', count($clean), self::MAX_SCOPES));
         }
 
         $out = array_keys($clean);

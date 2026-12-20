@@ -40,6 +40,7 @@ final class CoreMessagesTest extends TestCase
             static function () use ($svc) { $svc->createClient('app-two', '', null, ['a:read'], 600, 't'); },
             static function () use ($svc) { $svc->createClient('app-two', 'App', null, ['bad'], 600, 't'); },
             static function () use ($svc) { $svc->createClient('app-two', 'App', null, [], 600, 't'); },
+            static function () use ($svc) { $svc->createClient('app-two', 'App', null, array_map(static function (int $i): string { return "m{$i}:read"; }, range(1, 201)), 600, 't'); },
             static function () use ($svc) { $svc->createClient('app-two', 'App', null, ['a:read'], 99999, 't'); },
             static function () use ($svc) { $svc->deleteClient('app-one', 't'); },
             static function () use ($svc) { $svc->setEnabled('app-one', false, 't'); $svc->deleteClient('app-one', 't'); },

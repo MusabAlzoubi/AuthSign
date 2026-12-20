@@ -169,3 +169,17 @@ test('client TTL is validated against the issuer max TTL, not a separate 24h lim
         $svc->createClient('too-long', 'x', null, ['a:read'], 3601, 'admin');
     });
 });
+
+test('admin: scopes are normalised and capped at MAX_SCOPES', function (): void {
+    $svc = new \AuthSign\Admin\AdminService(new \AuthSign\Admin\ArrayAdminStore());
+    $svc->createClient('capped', 'Capped', null, [' ADT:Read ', 'adt:read', 'lab:write'], 600, 't');
+    assertSame(['adt:read', 'lab:write'], $svc->clientDetail('capped')['scopes']);
+    $many = array_map(static function (int $i): string {
+        return "m{$i}:read";
+    }, range(1, \AuthSign\Admin\AdminService::MAX_SCOPES + 1));
+    assertThrows(\AuthSign\Admin\Exception\AdminException::class, function () use ($svc, $many): void {
+        $svc->updateClient('capped', 'Capped', null, $many, 600, 't');
+    });
+    $svc->updateClient('capped', 'Capped', null, array_slice($many, 0, \AuthSign\Admin\AdminService::MAX_SCOPES), 600, 't');
+    assertSame(\AuthSign\Admin\AdminService::MAX_SCOPES, count($svc->clientDetail('capped')['scopes']));
+});
