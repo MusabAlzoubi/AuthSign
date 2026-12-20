@@ -293,12 +293,16 @@ final class ScopeCatalogService
         return $report;
     }
 
-    /** A short label for where the document came from (no credentials, no query string). */
+    /**
+     * A short label for where the document came from. Credentials (user:password@, up to
+     * the LAST "@" of the authority), query and fragment are removed BEFORE the text is
+     * cut to length, so no part of a password can survive (QA-SP-03).
+     */
     public static function source(string $source): string
     {
+        $source = (string) preg_replace('#//[^/?\#]*@#', '//', $source);
+        $source = (string) preg_replace('/[?#].*$/s', '', $source);
         $source = OpenApiCatalogParser::clean($source, 120);
-        $source = (string) preg_replace('#//[^/@\s]*@#', '//', $source); // user:password@ in a URL
-        $source = (string) preg_replace('/[?#].*$/', '', $source);
 
         return $source === '' ? 'unknown' : $source;
     }

@@ -107,7 +107,7 @@ final class ScopeCatalogController extends Controller
 
                 return ExitCode::UNAVAILABLE;
             }
-            $source = 'url:' . $url;
+            $source = 'url:' . self::safeUrl($url);
         }
 
         try {
@@ -223,6 +223,17 @@ final class ScopeCatalogController extends Controller
         }
 
         return $body;
+    }
+
+    /** scheme://host[:port]/path only: never the user, password, query or fragment (QA-SP-03). */
+    private static function safeUrl(string $url): string
+    {
+        $p = parse_url($url);
+        if (!is_array($p) || !isset($p['scheme'], $p['host'])) {
+            return 'invalid-url';
+        }
+
+        return $p['scheme'] . '://' . $p['host'] . (isset($p['port']) ? ':' . $p['port'] : '') . ($p['path'] ?? '');
     }
 
     private function authsign(): AuthSign

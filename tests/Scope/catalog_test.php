@@ -224,3 +224,18 @@ test('scope catalog service: import replaces the catalog, reports changes and is
     assertSame(7, count($service->catalog()->modules()), 'a failed import changes nothing');
     assertSame(1, count($admin->recentAudit(10)), 'and is not audited as an import');
 });
+
+test('catalog source label: credentials are removed before truncation, up to the last @ (QA-SP-03)', function (): void {
+    $long = 'url:https://svc:' . str_repeat('p', 130) . '@host.example/swagger.json';
+    $label = ScopeCatalogService::source($long);
+    assertSame('url:https://host.example/swagger.json', $label);
+    assertFalse(strpos($label, 'ppp') !== false);
+    assertSame('url:https://host/x', ScopeCatalogService::source('url:https://user:pa@ss@host/x'));
+    assertSame('url:https://host/x', ScopeCatalogService::source('url:https://user:pa@ss@host/x?token=s3cret#frag'));
+    assertSame('upload:a@b.json', ScopeCatalogService::source('upload:a@b.json'), 'an @ outside a URL authority stays');
+
+    $admin = new ArrayAdminStore();
+    $svc = new ScopeCatalogService(new ArrayScopeCatalogStore(), $admin);
+    $svc->import(catalogFixture(), $long, 'ops');
+    assertFalse(strpos((string) $admin->recentAudit(1)[0]['reason'], 'ppp') !== false, 'nothing of the password in the audit log');
+});
