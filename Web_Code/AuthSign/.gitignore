@@ -22,3 +22,6 @@
 
 /.phpunit.result.cache
 /tests/_output/
+
+# Bootstrap CSS copied from vendor/ by composer (backend/assets/publish.php)
+/backend/web/vendor/

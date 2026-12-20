@@ -459,4 +459,13 @@ return [
     'Page {p}' => 'الصفحة {p}',
     'Per page' => 'لكل صفحة',
     'Only the first {n} rows can be paged through. Narrow the filters or the dates to see older rows.' => 'يمكن التنقل في أول {n} صف فقط. ضيّق التصفية أو التواريخ لرؤية صفوف أقدم.',
+    // Layout (Bootstrap re-skin)
+    'Skip to content' => 'انتقل إلى المحتوى',
+    'Main menu' => 'القائمة الرئيسية',
+    'Menu' => 'القائمة',
+    'Security' => 'الأمان',
+    'Configuration' => 'الإعداد',
+    'Times are UTC' => 'الأوقات بالتوقيت العالمي (UTC)',
+    'internal administration' => 'إدارة داخلية',
+    'Internal network only. Every sign-in is recorded in the audit log.' => 'للشبكة الداخلية فقط. كل تسجيل دخول يُسجَّل في سجل التدقيق.',
 ];

@@ -40,7 +40,7 @@ final class DashboardFlowTest extends DashboardTestCase
         $http = new HttpClient(self::$node->base);
         foreach (['/login', '/', '/nope'] as $p) {
             $r = $http->get($p);
-            $this->assertSame("default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'", $r->header('Content-Security-Policy'), $p);
+            $this->assertSame("default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'", $r->header('Content-Security-Policy'), $p);
             $this->assertSame('DENY', $r->header('X-Frame-Options'), $p);
             $this->assertSame('nosniff', $r->header('X-Content-Type-Options'), $p);
             $this->assertSame('no-store', $r->header('Cache-Control'), $p);

@@ -76,7 +76,7 @@ final class TokensFailuresTest extends DashboardTestCase
         $home = $http->get('/');
         $this->assertSame(200, $home->status);
         $this->assertStringContainsString('<h1>Dashboard</h1>', $home->body);
-        $this->assertStringContainsString('class="on" aria-current="page" href="/"', $home->body);
+        $this->assertStringContainsString('class="nav-link active" aria-current="page" href="/"', $home->body);
         $this->assertStringContainsString('role="img"', $home->body, 'chart with a text alternative');
         $this->assertStringContainsString('Show as table', $home->body);
         $this->assertStringContainsString('href="/admins"', $home->body);

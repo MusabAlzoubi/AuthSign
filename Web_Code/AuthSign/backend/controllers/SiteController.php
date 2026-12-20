@@ -19,7 +19,7 @@ use yii\web\HttpException;
 final class SiteController extends Controller
 {
     public $enableCsrfValidation = false;
-    public $layout = 'error';
+    public $layout = 'blank';
 
     public function actionError(): string
     {

@@ -8,12 +8,14 @@ use yii\web\Response;
 
 /**
  * Headers on every dashboard response (pages, redirects and error pages). The CSP
- * allows same-origin stylesheet and script files only: no inline script or style,
- * no framing, forms post back to this origin only.
+ * allows same-origin stylesheet, script and font files only: no inline script or
+ * style, no framing, forms post back to this origin only. img-src also allows data:
+ * URIs because Bootstrap's CSS draws checkboxes, select arrows and the navbar
+ * toggler as data: SVG backgrounds (an image, never script).
  */
 final class SecurityHeaders
 {
-    public const CSP = "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; "
+    public const CSP = "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; font-src 'self'; "
         . "form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 
     public static function apply(Response $response): void

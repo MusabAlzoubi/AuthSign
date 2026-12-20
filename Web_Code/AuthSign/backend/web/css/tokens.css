@@ -1,0 +1,67 @@
+/* AuthSign design tokens: the Hakeem colour values mapped onto Bootstrap 5.3.
+   Loaded after bootstrap(.rtl).min.css. Colour values only; no Hakeem or MOH marks. */
+:root{
+  --as-primary:#00538e;          /* Hakeem primary */
+  --as-primary-rgb:0,83,142;
+  --as-primary-dark:#004c7d;     /* headings / hover */
+  --as-primary-darker:#0a4a7a;
+  --as-tertiary:#00a9d7;         /* Hakeem tertiary */
+  --as-tertiary-rgb:0,169,215;
+  --as-mix:#007bad;
+  --as-error:#ba1a1a;
+  --as-primary-container:#d2e4ff;
+  --as-tertiary-container:#bde9ff;
+  --as-error-container:#ffdad6;
+  --as-surface:#f8f9ff;
+  --as-surface-container:#eceef4;
+  --as-surface-container-low:#f2f3fa;
+  --as-outline:#73777f;
+  --as-outline-variant:#c3c6cf;
+  --as-text:#191c20;
+  --as-text-muted:#43474e;
+  --as-warn:#8a5a00;
+
+  --bs-primary:var(--as-primary);
+  --bs-primary-rgb:var(--as-primary-rgb);
+  --bs-info:var(--as-tertiary);
+  --bs-info-rgb:var(--as-tertiary-rgb);
+  --bs-danger:var(--as-error);
+  --bs-danger-rgb:186,26,26;
+  --bs-primary-text-emphasis:#002a48;
+  --bs-primary-bg-subtle:var(--as-primary-container);
+  --bs-primary-border-subtle:#9cc2ea;
+  --bs-danger-bg-subtle:var(--as-error-container);
+  --bs-body-bg:var(--as-surface);
+  --bs-body-color:var(--as-text);
+  --bs-body-color-rgb:25,28,32;
+  --bs-secondary-color:rgba(67,71,78,.9);
+  --bs-tertiary-bg:var(--as-surface-container-low);
+  --bs-border-color:#d6dae3;
+  --bs-link-color:var(--as-primary);
+  --bs-link-color-rgb:var(--as-primary-rgb);
+  --bs-link-hover-color:var(--as-primary-darker);
+  --bs-link-hover-color-rgb:10,74,122;
+  --bs-focus-ring-color:rgba(var(--as-tertiary-rgb),.35);
+  --bs-body-font-family:"Roboto","Almarai",system-ui,"Segoe UI",Arial,sans-serif;
+  --bs-font-monospace:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --bs-body-font-size:.9375rem;
+  --bs-border-radius:.5rem;
+  --bs-border-radius-sm:.375rem;
+  --bs-border-radius-lg:.75rem;
+}
+html[lang=ar]{--bs-body-font-family:"Almarai","Roboto",system-ui,"Segoe UI",Tahoma,sans-serif}
+
+/* Components whose colours Bootstrap compiles in: point them at the tokens. */
+.btn-primary{--bs-btn-bg:var(--as-primary);--bs-btn-border-color:var(--as-primary);--bs-btn-hover-bg:var(--as-primary-darker);--bs-btn-hover-border-color:var(--as-primary-darker);--bs-btn-active-bg:#003f6c;--bs-btn-active-border-color:#003f6c;--bs-btn-disabled-bg:var(--as-primary);--bs-btn-disabled-border-color:var(--as-primary);--bs-btn-focus-shadow-rgb:var(--as-tertiary-rgb)}
+.btn-outline-primary{--bs-btn-color:var(--as-primary);--bs-btn-border-color:var(--as-primary);--bs-btn-hover-bg:var(--as-primary);--bs-btn-hover-border-color:var(--as-primary);--bs-btn-active-bg:var(--as-primary);--bs-btn-active-border-color:var(--as-primary);--bs-btn-focus-shadow-rgb:var(--as-tertiary-rgb)}
+.btn-outline-secondary{--bs-btn-color:var(--as-text-muted);--bs-btn-border-color:var(--as-outline-variant);--bs-btn-hover-color:var(--as-text);--bs-btn-hover-bg:var(--as-surface-container);--bs-btn-hover-border-color:var(--as-outline);--bs-btn-active-color:var(--as-text);--bs-btn-active-bg:var(--as-surface-container);--bs-btn-active-border-color:var(--as-outline)}
+.btn-danger{--bs-btn-bg:var(--as-error);--bs-btn-border-color:var(--as-error);--bs-btn-hover-bg:#93000a;--bs-btn-hover-border-color:#93000a;--bs-btn-active-bg:#93000a;--bs-btn-active-border-color:#93000a}
+.btn-outline-danger{--bs-btn-color:var(--as-error);--bs-btn-border-color:var(--as-error);--bs-btn-hover-bg:var(--as-error);--bs-btn-hover-border-color:var(--as-error);--bs-btn-active-bg:var(--as-error);--bs-btn-active-border-color:var(--as-error)}
+.form-control:focus,.form-select:focus,.form-check-input:focus{border-color:var(--as-tertiary);box-shadow:0 0 0 .2rem rgba(var(--as-tertiary-rgb),.25)}
+.form-check-input:checked{background-color:var(--as-primary);border-color:var(--as-primary)}
+.form-check-input:indeterminate{background-color:var(--as-primary);border-color:var(--as-primary)}
+.pagination{--bs-pagination-color:var(--as-primary);--bs-pagination-hover-color:var(--as-primary-darker);--bs-pagination-active-bg:var(--as-primary);--bs-pagination-active-border-color:var(--as-primary);--bs-pagination-focus-box-shadow:0 0 0 .2rem rgba(var(--as-tertiary-rgb),.25)}
+.nav-pills{--bs-nav-pills-link-active-bg:var(--as-primary)}
+.text-bg-primary{background-color:var(--as-primary)!important}
+.navbar-as{--bs-navbar-color:rgba(255,255,255,.86);--bs-navbar-hover-color:#fff;--bs-navbar-active-color:#fff;--bs-navbar-brand-color:#fff;--bs-navbar-brand-hover-color:#fff;--bs-navbar-toggler-border-color:rgba(255,255,255,.35);background:linear-gradient(90deg,var(--as-primary),var(--as-primary-darker))}
+[dir=rtl] .navbar-as{background:linear-gradient(-90deg,var(--as-primary),var(--as-primary-darker))}

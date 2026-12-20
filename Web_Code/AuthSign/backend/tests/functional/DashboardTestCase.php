@@ -52,9 +52,18 @@ abstract class DashboardTestCase extends TestCase
         $this->assertSame($path, $r->header('Location'));
     }
 
+    /** The page content without the layout (navbar, footer). */
+    protected static function mainOf(string $html): string
+    {
+        $start = strpos($html, '<main');
+        $end = strrpos($html, '</main>');
+
+        return $start === false || $end === false ? $html : substr($html, $start, $end - $start);
+    }
+
     protected static function flashText(HttpResponse $r): string
     {
-        preg_match_all('#<div class="flash (ok|err)"[^>]*>(.*?)</div>#s', $r->body, $m);
+        preg_match_all('#<div class="alert alert-(success|danger)"[^>]*>(.*?)</div>#s', $r->body, $m);
 
         return html_entity_decode(implode(' | ', $m[2]), ENT_QUOTES);
     }

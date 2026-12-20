@@ -155,7 +155,7 @@ final class ScopeCatalogTest extends DashboardTestCase
             $this->assertStringNotContainsString('<b>bold</b>', $page->body, $path);
             $this->assertStringNotContainsString('<script>', $page->body, 'no inline script anywhere: ' . $path);
             $this->assertSame(
-                "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+                "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
                 $page->header('Content-Security-Policy'),
                 $path
             );
@@ -184,7 +184,7 @@ final class ScopeCatalogTest extends DashboardTestCase
         $page = $viewer->get('/scopes');
         $this->assertSame(200, $page->status);
         $this->assertStringContainsString('/<wbr>v1/<wbr>index.php/<wbr>Orders/<wbr>getPendingItems', $page->body);
-        $this->assertStringNotContainsString('type="checkbox"', $page->body, 'no toggles on the catalog page');
+        $this->assertStringNotContainsString('type="checkbox"', self::mainOf($page->body), 'no toggles on the catalog page');
         $client = $viewer->get('/clients/outside-app');
         $this->assertSame(200, $client->status);
         $this->assertStringContainsString('What this client can reach', $client->body);

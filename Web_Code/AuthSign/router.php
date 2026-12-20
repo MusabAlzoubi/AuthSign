@@ -10,7 +10,7 @@
  */
 $root = (string) $_SERVER['DOCUMENT_ROOT'];
 $path = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
-if ($path !== '/' && strpos($path, '..') === false && preg_match('#\.(css|js|txt|ico)$#', $path) === 1 && is_file($root . $path)) {
+if ($path !== '/' && strpos($path, '..') === false && preg_match('#\.(css|js|map|txt|ico|woff2)$#', $path) === 1 && is_file($root . $path)) {
     return false;
 }
 $_SERVER['SCRIPT_NAME'] = '/index.php';

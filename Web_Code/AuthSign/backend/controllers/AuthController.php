@@ -23,7 +23,7 @@ final class AuthController extends BaseController
             if ($this->me !== null) {
                 return $this->seeOther('/');
             }
-            $this->layout = 'main';
+            $this->layout = 'blank';
 
             return $this->render('login');
         }

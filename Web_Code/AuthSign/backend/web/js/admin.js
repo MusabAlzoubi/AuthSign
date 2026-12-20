@@ -28,3 +28,27 @@ document.addEventListener('submit', function (event) {
     });
   });
 }());
+
+// Navbar section menus are <details> (they open and close without script). With
+// script: only one open at a time, and a click elsewhere or Escape closes them.
+(function () {
+  var menus = document.querySelectorAll('details.as-dd');
+  if (!menus.length) { return; }
+  var closeAll = function (except) {
+    Array.prototype.forEach.call(menus, function (d) { if (d !== except) { d.open = false; } });
+  };
+  Array.prototype.forEach.call(menus, function (d) {
+    d.addEventListener('toggle', function () { if (d.open) { closeAll(d); } });
+  });
+  document.addEventListener('click', function (event) {
+    var inside = event.target && event.target.closest ? event.target.closest('details.as-dd') : null;
+    closeAll(inside);
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') {
+      var open = document.querySelector('details.as-dd[open]');
+      closeAll(null);
+      if (open) { open.querySelector('summary').focus(); }
+    }
+  });
+}());

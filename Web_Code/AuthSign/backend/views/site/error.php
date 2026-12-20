@@ -5,6 +5,12 @@ use backend\components\Ui;
 
 $this->title = (string) $status;
 ?>
-<h1><?= (int) $status ?></h1>
-<div class="card"><?= Ui::e($message) ?></div>
-<p><a href="<?= Ui::e(Ui::url('/')) ?>"><?= Ui::e(Ui::t('Back to the dashboard')) ?></a></p>
+<div class="as-login">
+<div class="card shadow-sm">
+<div class="card-body p-4">
+<h1 class="as-error-code"><?= (int) $status ?></h1>
+<p class="mt-3 mb-4"><?= Ui::e($message) ?></p>
+<a class="btn btn-primary" href="<?= Ui::e(Ui::url('/')) ?>"><?= Ui::e(Ui::t('Back to the dashboard')) ?></a>
+</div>
+</div>
+</div>

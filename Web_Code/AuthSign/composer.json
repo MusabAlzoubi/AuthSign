@@ -10,6 +10,7 @@
         "ext-openssl": "*",
         "ext-pdo": "*",
         "musab/authsign": "@dev",
+        "twbs/bootstrap": "5.3.8",
         "yiisoft/yii2": "^2.0.55",
         "yiisoft/yii2-redis": "^2.1"
     },
@@ -41,6 +42,14 @@
             "backend\\": "backend/",
             "console\\": "console/"
         }
+    },
+    "scripts": {
+        "post-install-cmd": [
+            "@php backend/assets/publish.php"
+        ],
+        "post-update-cmd": [
+            "@php backend/assets/publish.php"
+        ]
     },
     "config": {
         "platform": {

@@ -210,7 +210,7 @@ final class DashboardSecurityTest extends DashboardTestCase
         $this->assertStringContainsString('Internal error.', $r->body);
         $this->assertStringNotContainsString($bad, $r->body, 'no path disclosed');
         $this->assertStringNotContainsString('Exception', $r->body);
-        $this->assertSame("default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'", $r->header('Content-Security-Policy'));
+        $this->assertSame("default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'", $r->header('Content-Security-Policy'));
     }
 
     public function testArabicIsTheDefaultAndRtl(): void
