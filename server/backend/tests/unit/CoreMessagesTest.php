@@ -101,4 +101,33 @@ final class CoreMessagesTest extends TestCase
         }
         $this->assertSame([], $missing);
     }
+
+    public function testCatalogImportMessagesAreTranslated(): void
+    {
+        $parser = new \AuthSign\Scope\Catalog\OpenApiCatalogParser(null, 2048, 8, 1, 1);
+        $many = '{"openapi":"3.0.0","paths":{"/a/x":{"get":{}},"/a/y":{"get":{}}}}';
+        $mods = '{"openapi":"3.0.0","paths":{"/a/x":{"get":{}},"/b/y":{"get":{}}}}';
+        $docs = ['', 'nope', '1', str_repeat('[', 20) . str_repeat(']', 20), '{}', '{"openapi":"3.0.0"}', '{"openapi":"3.0.0","paths":{"x":{}}}', $many, str_repeat(' ', 3000)];
+        $seen = [];
+        foreach ($docs as $json) {
+            try {
+                $parser->parseJson($json);
+                $this->fail('expected an exception');
+            } catch (\AuthSign\Scope\Catalog\CatalogImportException $e) {
+                $seen[] = $e->getMessage();
+            }
+        }
+        try {
+            (new \AuthSign\Scope\Catalog\OpenApiCatalogParser(null, 2048, 8, 10, 1))->parseJson($mods);
+        } catch (\AuthSign\Scope\Catalog\CatalogImportException $e) {
+            $seen[] = $e->getMessage();
+        }
+        $this->assertCount(10, array_unique($seen), implode(' | ', $seen));
+        foreach ($seen as $message) {
+            $ar = CoreMessages::translate($message);
+            $this->assertNotSame($message, $ar, "untranslated: {$message}");
+            $this->assertMatchesRegularExpression('/\p{Arabic}/u', $ar);
+            $this->assertStringNotContainsString('$', $ar);
+        }
+    }
 }

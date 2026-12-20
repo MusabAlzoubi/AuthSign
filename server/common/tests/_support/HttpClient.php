@@ -83,4 +83,22 @@ final class HttpClient
     {
         return $this->request('POST', $path, $fields, $headers + ['Content-Type' => 'application/x-www-form-urlencoded']);
     }
+
+    /**
+     * POST multipart/form-data with one file (body built by hand: no temp file needed).
+     *
+     * @param array<string,string> $fields
+     */
+    public function upload(string $path, array $fields, string $fileField, string $fileName, string $content, string $type = 'application/json'): HttpResponse
+    {
+        $boundary = '----authsign' . bin2hex(random_bytes(8));
+        $body = '';
+        foreach ($fields as $name => $value) {
+            $body .= "--{$boundary}\r\nContent-Disposition: form-data; name=\"{$name}\"\r\n\r\n{$value}\r\n";
+        }
+        $body .= "--{$boundary}\r\nContent-Disposition: form-data; name=\"{$fileField}\"; filename=\"{$fileName}\"\r\n"
+            . "Content-Type: {$type}\r\n\r\n{$content}\r\n--{$boundary}--\r\n";
+
+        return $this->request('POST', $path, $body, ['Content-Type' => 'multipart/form-data; boundary=' . $boundary]);
+    }
 }

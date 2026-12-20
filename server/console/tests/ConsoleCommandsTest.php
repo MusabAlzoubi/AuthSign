@@ -7,13 +7,14 @@ namespace console\tests;
 use AuthSign\Admin\PdoAdminStore;
 use AuthSign\Client\Cache\FileCache;
 use common\tests\_support\Console;
+use common\tests\_support\HttpServer;
 use common\tests\_support\TestEnv;
 use PHPUnit\Framework\TestCase;
 
 /** ./yii migrate (schema parity with migrations/*.sql), admin/*, key/*, cleanup/*. */
 final class ConsoleCommandsTest extends TestCase
 {
-    private const TABLES = ['clients', 'client_secrets', 'signing_keys', 'audit_log', 'admin_users'];
+    private const TABLES = ['clients', 'client_secrets', 'signing_keys', 'audit_log', 'admin_users', 'scope_catalog'];
 
     private static function dropAll(): void
     {
@@ -55,13 +56,13 @@ final class ConsoleCommandsTest extends TestCase
     public function testYiiMigrationsBuildExactlyTheSqlFileSchema(): void
     {
         self::dropAll();
-        self::applySqlFiles(['001_init.sql', '002_admin.sql', '003_key_retired_at.sql', '004_admin_role.sql']);
+        self::applySqlFiles(['001_init.sql', '002_admin.sql', '003_key_retired_at.sql', '004_admin_role.sql', '005_scope_catalog.sql']);
         $bySql = self::schema();
 
         self::dropAll();
         [$code, $out, $err] = Console::run(['migrate']);
         $this->assertSame(0, $code, $out . $err);
-        $this->assertStringContainsString('4 migrations were applied', $out);
+        $this->assertStringContainsString('5 migrations were applied', $out);
         $this->assertSame($bySql, self::schema());
     }
 
@@ -173,5 +174,50 @@ final class ConsoleCommandsTest extends TestCase
         $this->assertSame(0, $code, $out);
         $this->assertStringContainsString('1 expired file(s) removed', $out);
         $this->assertFileExists($dir . '/' . sha1('live') . '.cache');
+    }
+
+    public function testScopeCatalogImportFromFileAndUrl(): void
+    {
+        TestEnv::wipe();
+        $fixture = TestEnv::repo() . '/tests/Scope/fixtures/openapi-catalog.json';
+        [$code, $out, $err] = Console::run(['scope-catalog/import', $fixture]);
+        $this->assertSame(0, $code, $out . $err);
+        $this->assertStringContainsString('Imported console:openapi-catalog.json: 7 modules, 13 endpoints; 7 skipped, 2 warnings.', $out);
+        $this->assertSame('7', (string) TestEnv::pdo()->query('SELECT COUNT(*) FROM scope_catalog')->fetchColumn());
+        $audit = TestEnv::pdo()->query("SELECT actor, reason FROM audit_log WHERE event = 'scope_catalog_imported'")->fetch();
+        $this->assertSame('console', $audit['actor']);
+        [$code, $out] = Console::run(['scope-catalog/show']);
+        $this->assertSame(0, $code);
+        $this->assertStringContainsString('adt', $out);
+
+        $bad = TestEnv::newDir('catalog') . '/bad.json';
+        file_put_contents($bad, '{"openapi":"3.0.0","paths":{}}');
+        [$code, , $err] = Console::run(['scope-catalog/import', $bad]);
+        $this->assertSame(65, $code, 'DATAERR');
+        $this->assertStringContainsString('Not imported: No usable operations', $err);
+        $this->assertSame('7', (string) TestEnv::pdo()->query('SELECT COUNT(*) FROM scope_catalog')->fetchColumn(), 'unchanged');
+
+        $this->assertSame(64, Console::run(['scope-catalog/import'])[0], 'no file and no AUTH_SCOPE_CATALOG_URL');
+        [$code, , $err] = Console::run(['scope-catalog/import'], ['AUTH_SCOPE_CATALOG_URL' => 'file://' . $fixture]);
+        $this->assertSame(69, $code);
+        $this->assertStringContainsString('must be an http or https URL', $err);
+
+        // From AUTH_SCOPE_CATALOG_URL (a local php -S serving the fixture directory).
+        $dir = dirname($fixture);
+        $web = new HttpServer(['-t', $dir], ['PATH' => (string) getenv('PATH')], $dir);
+        try {
+            [$code, $out, $err] = Console::run(['scope-catalog/import'], ['AUTH_SCOPE_CATALOG_URL' => $web->base . '/openapi-catalog.json?token=hidden']);
+            $this->assertSame(0, $code, $out . $err);
+            $this->assertStringContainsString('Imported url:' . $web->base . '/openapi-catalog.json: 7 modules', $out);
+            $this->assertStringNotContainsString('hidden', $out, 'no query string in the source label');
+            [$code, , $err] = Console::run(['scope-catalog/import'], ['AUTH_SCOPE_CATALOG_URL' => $web->base . '/missing.json']);
+            $this->assertSame(69, $code);
+            $this->assertStringContainsString('HTTP 404', $err);
+            [$code, , $err] = Console::run(['scope-catalog/import'], ['AUTH_SCOPE_CATALOG_URL' => $web->base . '/openapi-catalog.json', 'AUTH_SCOPE_CATALOG_MAX_BYTES' => '2048']);
+            $this->assertSame(65, $code);
+            $this->assertStringContainsString('too large', $err);
+        } finally {
+            $web->stop();
+        }
     }
 }
