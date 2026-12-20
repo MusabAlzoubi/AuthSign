@@ -256,3 +256,15 @@ cannot be picked alone; it is greyed out and can be granted by its module scope 
 | Moved `PLAN.md` → `docs/DESIGN.md`, `TODO.md` → `docs/TODO.md`, this file → `CHANGELOG.md` | — |
 | `.gitattributes` export-ignore | A Composer dist install of `musab/authsign` receives only `src/`, `migrations/`, `autoload.php`, `composer.json`, `LICENSE`, `README.md`. |
 | New package tests | No `yii\`/`Yii::` outside `src/Yii/`; every `src/` file parses on the running PHP; `examples/demo.php` and `examples/pilot/pilot.php` run clean. |
+| Renamed `server/` → `Web_Code/AuthSign/` | Same layout as the team's other repositories. Docker: the compose file mounts the repository root (`../../..`) and the images serve `/repo/Web_Code/AuthSign/{api,backend}/web`; rebuild them. Move `docker/.env` and `docker/secrets/` along. |
+| Renamed `backend\components\Bootstrap` → `backend\components\LanguageSelector` | Only the class name; it still picks the dashboard language. |
+
+## Dashboard re-skin (Bootstrap 5.3.8)
+
+| Area | Change | Tests |
+|---|---|---|
+| CSS | Bootstrap 5.3.8 from Composer `twbs/bootstrap` (MIT), published by `composer install` to `backend/web/vendor/bootstrap-5.3.8/` (`bootstrap.rtl.min.css` for Arabic). CSS only: no CDN, npm, jQuery, Bootstrap JS or yii2-bootstrap5 widgets. Colour tokens #00538e (primary) and #00a9d7 (accent). No logos: a text wordmark "AuthSign". Dark mode dropped | `UiTest` (pinned version, assets served) |
+| Fonts | Self-hosted Roboto (Apache-2.0), Almarai (OFL-1.1), Material Symbols Outlined subset of 17 icons (Apache-2.0), licence texts next to the files | `UiTest::testAssetsAreServedFromVersionedPaths` |
+| Navigation | Top navbar with sections (Security, Configuration) as `<details>` menus, active state, mobile collapse without JS; nothing overflows at 380 px | `AuditDenialsTest`, `TokensFailuresTest` |
+| CSP | Adds only `font-src 'self'` and `img-src 'self' data:`; still no inline script or style | `UiTest::testEveryPageIsCspCleanAndUsesTheBootstrapBuildForItsDirection`, CSP assertions |
+| Pages | Every page re-skinned; scope-picker behaviour, forms, CSRF and one-time reveal unchanged; Bootstrap pagination | full backend suite |

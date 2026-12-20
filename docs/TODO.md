@@ -48,8 +48,8 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
       on `/oauth/token` and `/oauth/introspect` (Retry-After on 429)
 - [x] `/admin/*` admin panel: login (sessions, CSRF, CSP, login rate-limit), client CRUD,
       one-time secrets + rotation, enable/disable, revoke, signing-key lifecycle, audit log.
-      Backends: Array (tests), File/JSON (local, no DB), PDO (prod); `bin/authsign-admin` to
-      seed accounts; migration `002_admin.sql`. Verified end-to-end over HTTP.
+      Backends: Array (tests), File/JSON (local, no DB), PDO (prod); `./yii admin/add` (was
+      `bin/authsign-admin`, removed) to seed accounts; migration `002_admin.sql`. Verified end-to-end over HTTP.
 - [x] Tests: issue happy-path, bad secret, scope clamp, rotation, revocation list output
 
 ## Milestone 5 — Yii adapters
@@ -121,7 +121,7 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] Shared pager (25/50/100, page links) on Tokens, Failures, Audit, Access denied; `/audit` filters
 - [x] Dashboard range switch (24h/7d/30d), trends, unauthorized-attempts panel, top offending IPs/clients
 - [ ] Decide per API whether to switch deny reporting on (needs a reporting client with `authsign/guard/report`)
-- [ ] Serve `POST /guard/events` from `public/index.php` too, or retire `public/` first (today `api/` only)
+- [x] Retire `public/` (removed; `POST /guard/events` is served by `api/`)
 - [ ] Update every Hakeem API guard to this core version (older guards ignore `revoked_jtis`: they revoke per client only)
 - [ ] Retention for `audit_log` (it grows with denials; today kept forever)
 - [ ] Cache dashboard counters (e.g. 60 s in Redis) if the audit log reaches tens of millions of rows per week

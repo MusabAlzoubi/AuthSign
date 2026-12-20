@@ -18,23 +18,48 @@ status. The background and the review that motivated this are in the report arti
 
 ## Requirements
 
-PHP 7.4+ with `ext-openssl` and `ext-json`. Nothing else at runtime.
+PHP 7.4+ with `ext-openssl` and `ext-json`. Nothing else at runtime (the service side,
+`AuthSign\Admin` and `AuthSign\Scope\Catalog`, also uses `ext-mbstring`).
 
-## Status
+## Repository layout
 
-Milestone 1 (crypto + JWT core) is done and tested: `Base64Url`, `Es256`, `KeyPair`, `Jwks`,
-`TokenBuilder`, `TokenVerifier`, `Scope`. The client, guard, issuer and Yii adapters are next
-(see [docs/TODO.md](docs/TODO.md)).
+One repository: the **package** at the root, the **service** in `Web_Code/AuthSign/` (the
+Hakeem repository convention).
+
+```
+authsign/
+├── src/            the package (Composer musab/authsign, PSR-4 AuthSign\ → src/)
+├── migrations/     *.sql: the database schema (the source of truth)
+├── autoload.php    use the package without Composer
+├── tests/          php tests/run.php — the package suite, no dependencies
+├── examples/       demo.php, pilot/, Yii config examples for consumers
+├── docs/           DESIGN.md, TODO.md
+├── CHANGELOG.md
+└── Web_Code/AuthSign/   the AuthSign service: Yii2 (api = issuer, backend = dashboard, console)
+```
+
+A Composer install of the package receives only `src/`, `migrations/`, `autoload.php`,
+`composer.json`, `LICENSE` and this README (`.gitattributes` export-ignore).
+
+## Install
+
+```json
+"repositories": [{ "type": "vcs", "url": "<AuthSign repository URL>" }],
+"require": { "musab/authsign": "^1.0" }
+```
+
+Consumers use `AuthSign\Yii\ClientTokenFilter` (the guard in an API) and `AuthSign\Yii\AuthClient`
+(an application calling the API); see `examples/yii-*-config.php`.
 
 ## Server (Yii2) — `Web_Code/AuthSign/`
 
-The issuer and the admin dashboard now run as a Yii2 application (advanced template layout: `api/`,
+The issuer and the admin dashboard run as a Yii2 application (advanced template layout: `api/`,
 `backend/`, `console/`, `common/`) in [`Web_Code/AuthSign/`](Web_Code/AuthSign/README.md). It uses this package's core
-unchanged and answers with the identical HTTP contract. Yii2 is a dependency of `Web_Code/AuthSign/` only; the
+unchanged. Yii2 and Bootstrap (dashboard CSS) are dependencies of `Web_Code/AuthSign/` only; the
 core still has no runtime dependencies.
 
-> **Deprecated:** `public/index.php` and `public/admin/index.php` still work but are deprecated. Use
-> `Web_Code/AuthSign/` for new deployments; see `Web_Code/AuthSign/README.md` for migration and rollback.
+The old single-file entry points `public/index.php` and `public/admin/index.php` and the
+`bin/authsign-admin` script were **removed**; see [CHANGELOG.md](CHANGELOG.md) for what replaces them.
 
 ## Try it
 
@@ -121,7 +146,10 @@ Changes that consumers must act on. Details: [CHANGELOG.md](CHANGELOG.md).
   JSON lines (category `authsign`, in both report and enforce mode) by `ClientTokenFilter`. Admin logins
   are audited. `TokenEndpoint` accepts any `callable(string $event, array $context)` logger.
 - The admin panel rejects client token TTLs above `AUTH_MAX_TTL` (the issuer used to clamp them silently).
-- **Yii2 server (`Web_Code/AuthSign/`).** `public/` is deprecated. New env vars (documented in `Web_Code/AuthSign/README.md`):
+- **Removed: `public/`, `public/admin/`, `bin/authsign-admin`, `AuthSign\Admin\Http\{View,Csrf}`.**
+  Serve `Web_Code/AuthSign/api/web` (issuer, same HTTP contract) and `backend/web` (dashboard); manage
+  accounts with `./yii admin/*`. Rollback = redeploy the previous tagged release.
+- **Yii2 server (`Web_Code/AuthSign/`).** New env vars (documented in `Web_Code/AuthSign/README.md`):
   `AUTH_SERVER_COOKIE_KEY` (required for the dashboard), `AUTH_REDIS_*`, `AUTH_SIGNING_KEY_FILE`,
   `AUTH_ADMIN_LANG`, `AUTH_SERVER_DEBUG`, `AUTH_*_RUNTIME`.
 - **Admin roles (run `migrations/004_admin_role.sql`, or `./yii migrate`).** `admin_users.role` is
@@ -133,8 +161,6 @@ Changes that consumers must act on. Details: [CHANGELOG.md](CHANGELOG.md).
 - **Admin sign-in (QA-SV-01/05):** every attempt costs one password operation (new `AdminLogin`); stored
   hashes with an older cost are re-hashed at the next successful sign-in. `SessionPolicy::start()` takes an
   optional `AdminAccount`; when given, a password reset ends that account's other sessions.
-- **Legacy `public/admin` refuses viewers** (it has no read-only mode). Take it offline once `Web_Code/AuthSign/backend`
-  is deployed.
 - `./yii admin/add` on an existing account keeps its role and enabled state unless `--role` is given.
 - Array-valued form fields on the issuer are answered as before (`FormFields`), without a PHP warning.
 - New `RateLimiter::exceeded()` (read-only). `Web_Code/AuthSign/backend` limits failed sign-ins per username

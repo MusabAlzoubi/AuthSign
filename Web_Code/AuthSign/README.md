@@ -7,8 +7,8 @@
 ## What this is
 
 The HTTP layer of AuthSign rebuilt on **Yii2 (advanced template layout)**, so it looks like the
-team's other Yii2 projects (e.g. hakeem-rbac). It replaces the plain-PHP entry points
-`public/index.php` (issuer) and `public/admin/index.php` (dashboard).
+team's other Yii2 projects (e.g. hakeem-rbac). It replaced the plain-PHP entry points
+`public/index.php` (issuer) and `public/admin/index.php` (dashboard), which have been removed.
 
 All security logic (JWT signing, client authentication, rate limiting, revocation, admin sessions,
 key lifecycle) still lives in the framework-free core in `../../src` and is used **unchanged**. Only
@@ -27,15 +27,17 @@ operators use `backend/`. An empty frontend would only be one more web root to s
 
 ### HTTP contract
 
-`api/` answers **byte-for-byte like `public/index.php`**: same paths, request formats, JSON bodies,
+`api/` answers **byte-for-byte like the former `public/index.php`**: same paths, request formats, JSON bodies,
 status codes and headers (`Cache-Control: no-store`, `Pragma: no-cache`, `X-Content-Type-Options:
 nosniff`, `WWW-Authenticate` on `invalid_client`, `Retry-After` on 429). `X-Http-Method-Override`,
 `?r=` routes and pretty-URL variants are not honoured. CSRF is off only for the OAuth endpoints (it is
-on for every dashboard form). This is enforced by `api/tests/contract/ContractTest.php`, which sends
-the same 105 requests to both implementations and compares the full responses.
+on for every dashboard form). This is enforced by `api/tests/contract/ContractTest.php`: it sends 105
+requests plus 5 broken-config startups to `api/` and compares the full responses with golden fixtures
+in `api/tests/contract/_data/`, recorded from the old front controller before it was removed
+(`AUTH_CONTRACT_RECORD=1` re-records them from `api/` after a deliberate contract change).
 
 One addition is outside that contract: `POST /guard/events` (optional deny reporting from the API
-guards, see "Access denied (API)") exists only in `api/`; `public/index.php` answers it 404.
+guards, see "Access denied (API)").
 
 ## Requirements
 
@@ -52,12 +54,19 @@ composer install            # production: composer install --no-dev --optimize-a
 ./init --env=Development    # or --env=Production; generates yii, */web/index.php, *-local.php
 ```
 
+`composer install` also publishes the pinned Bootstrap CSS (`twbs/bootstrap` 5.3.8, MIT) to
+`backend/web/vendor/bootstrap-5.3.8/` (git-ignored; `php backend/assets/publish.php` does it by hand).
+The dashboard uses Bootstrap's CSS only: no CDN, no npm, no jQuery, no Bootstrap JS, no inline script.
+Fonts (Roboto, Almarai, a Material Symbols subset) are self-hosted in `backend/web/fonts/` with their
+licences. The CSP allows `font-src 'self'` and `img-src 'self' data:` in addition to `'self'` styles
+and scripts.
+
 `./init` copies `environments/<env>/` into place. The generated files are git-ignored and contain
 **no secrets**: every value is read from the environment.
 
 ## Configuration (environment variables)
 
-Existing `AUTH_*` names from `public/` are reused with the same meaning and defaults. **New** marks
+Existing `AUTH_*` names from the former `public/` entry points are reused with the same meaning and defaults. **New** marks
 variables introduced by `Web_Code/AuthSign/`.
 
 | Variable | Default | Used by | Notes |
@@ -472,19 +481,16 @@ To switch it on for an API:
 Outside Yii: `$guard->setDenyReporter(new DenyReporter($http, $url, $tokenProvider, $cache, [...]))`
 and pass the caller IP as the 4th argument of `check()`. Remove `denyReporter` to switch it off again.
 
-## Switching from `public/` to `Web_Code/AuthSign/`
+## Upgrading from a release that still had `public/`
 
-1. Deploy `Web_Code/AuthSign/` next to the old entry points with the same env and database.
-   The legacy `public/admin` panel has **no read-only mode**: it refuses any account that is not an
-   admin, so viewers can only use `Web_Code/AuthSign/backend`. **Take `public/admin` offline as soon as
-   `Web_Code/AuthSign/backend` is deployed**; it does not have the per-username limit either.
-2. Run the contract test against your build; it must report "all identical".
-3. Move traffic for the issuer to `api/web`, then the dashboard to `backend/web`.
-4. **Rollback:** point the web root back to `public/`. Both read the same database and env, and
-   migrations 004–008 only add columns with a default, indexes and new tables, so the old code keeps
-   working. `public/index.php` records issued tokens and denials like `api/` (it needs migration 007).
+`public/index.php`, `public/admin/` and `bin/authsign-admin` were removed.
 
-The old `public/` entry points still work but are **deprecated** and will be removed later.
+1. Serve `api/web` (issuer; the HTTP contract is unchanged) and `backend/web` (dashboard) instead.
+2. Manage dashboard accounts with `./yii admin/add <user> [--role=admin|viewer]`, `admin/role`,
+   `admin/disable`, `admin/enable`, `admin/unlock`. For the file store (no database) set
+   `AUTH_ADMIN_STORE=file AUTH_ADMIN_FILE=/path/to/store.json`.
+3. **Rollback:** redeploy the previous tagged release. Migrations 004–008 only add columns with a
+   default, indexes and new tables, so an older release keeps working on the same database.
 
 ---
 
@@ -495,8 +501,8 @@ The old `public/` entry points still work but are **deprecated** and will be rem
 ## ما هذا
 
 طبقة HTTP الخاصة بـ AuthSign مبنية من جديد على **Yii2 بتخطيط القالب المتقدم (advanced)**، لتكون بنفس
-شكل مشاريع الفريق الأخرى (مثل hakeem-rbac). تحل محل `public/index.php` (المُصدِر) و
-`public/admin/index.php` (لوحة التحكم).
+شكل مشاريع الفريق الأخرى (مثل hakeem-rbac). حلّت محل `public/index.php` (المُصدِر) و
+`public/admin/index.php` (لوحة التحكم)، وقد حُذفا.
 
 كل منطق الأمان (توقيع JWT، التحقق من العملاء، تحديد المعدل، الإلغاء، جلسات المشرفين، دورة حياة
 المفاتيح) بقي في النواة `../../src` المستقلة عن أي إطار، **دون تغيير**. فقط التوجيه والجلسات و CSRF والواجهات
@@ -513,7 +519,8 @@ The old `public/` entry points still work but are **deprecated** and will be rem
 والمشرفون يستخدمون `backend/`. تطبيق فارغ سيكون جذر ويب إضافياً يحتاج حماية بلا فائدة.
 
 **عقد HTTP مطابق تماماً** للنسخة القديمة (المسارات، الأجسام، رموز الحالة، الترويسات)، ويثبت ذلك اختبار
-العقد الذي يرسل 105 طلبات للنسختين ويقارن الردود كاملة.
+العقد الذي يرسل 105 طلبات و5 حالات إعداد خاطئ إلى `api/` ويقارن الردود كاملة مع ملفات مرجعية
+(golden fixtures) في `api/tests/contract/_data/` سُجّلت من النسخة القديمة قبل حذفها.
 
 ## التثبيت
 
@@ -522,6 +529,11 @@ cd Web_Code/AuthSign
 composer install            # للإنتاج: composer install --no-dev --optimize-autoloader
 ./init --env=Development    # أو --env=Production
 ```
+
+`composer install` ينشر أيضاً ملفات CSS الخاصة بـ Bootstrap 5.3.8 (`twbs/bootstrap`، رخصة MIT) إلى
+`backend/web/vendor/bootstrap-5.3.8/` (مستثناة من git). اللوحة تستخدم CSS فقط: بلا CDN ولا npm ولا jQuery ولا
+JavaScript من Bootstrap. الخطوط (Roboto وAlmarai وجزء من Material Symbols) مستضافة محلياً في `backend/web/fonts/`
+مع رخصها.
 
 الملفات المولّدة مستثناة من git ولا تحتوي أسراراً؛ كل القيم تُقرأ من متغيرات البيئة. جدول المتغيرات في
 القسم الإنجليزي أعلاه؛ المتغيرات الجديدة معلَّمة بـ **New**، وأهمها `AUTH_SERVER_COOKIE_KEY`
@@ -735,11 +747,12 @@ urlManager في `<version>/modules/<Module>/config/main.php`، مثل
 `AUTH_GUARD_EVENTS_RETENTION_DAYS` (90)، `AUTH_GUARD_EVENTS_RL` (120).
 مهمة cron جديدة: `./yii cleanup/tokens` يومياً على عقدة واحدة (تحذف أيضاً سجلات الحُرّاس القديمة).
 
-## الانتقال من `public/` والتراجع
+## الترقية من إصدار فيه `public/`
 
-انشر `Web_Code/AuthSign/` بجانب القديم بنفس البيئة وقاعدة البيانات. لوحة `public/admin` القديمة ليس فيها وضع قراءة فقط،
-لذلك ترفض أي حساب ليس admin؛ **أوقفها فور تشغيل `Web_Code/AuthSign/backend`**. بعد ذلك شغّل اختبار العقد (يجب أن يكون "all
-identical")، ثم حوّل المُصدِر ثم اللوحة. **للتراجع:** أعد جذر الويب إلى `public/`؛ الترحيلات 004–008 تضيف
-أعمدة بقيم افتراضية وفهارس وجداول جديدة فقط، فالقديم يبقى يعمل. نقاط الدخول في `public/` **مهملة (deprecated)** وستُزال لاحقاً.
+حُذفت `public/index.php` و`public/admin/` و`bin/authsign-admin`. انشر `api/web` (المُصدِر، العقد نفسه) و`backend/web`
+(اللوحة) بدلاً منها، وأدِر حسابات اللوحة بـ `./yii admin/add <user> [--role=admin|viewer]` و`admin/role`
+و`admin/disable` و`admin/enable` و`admin/unlock` (لمخزن الملف: `AUTH_ADMIN_STORE=file AUTH_ADMIN_FILE=...`).
+**للتراجع:** أعد نشر الإصدار المُوسَم السابق؛ الترحيلات 004–008 تضيف أعمدة بقيم افتراضية وفهارس وجداول جديدة
+فقط، فالإصدار الأقدم يبقى يعمل على نفس قاعدة البيانات.
 
 </div>
