@@ -1,13 +1,13 @@
 # What a Composer install of the package (musab/authsign) receives: dist archives
 # (git archive / composer archive) leave out everything marked export-ignore, so
-# consumers get only src/, migrations/, autoload.php, composer.json, LICENSE and
-# README.md. The server app, tests, docs and examples stay in the repository.
+# consumers get only src/, autoload.php, composer.json, LICENSE and README.md.
+# The service (Web_Code/AuthSign, which owns the database migrations), tests and
+# docs stay in the repository.
 /.gitattributes    export-ignore
 /.gitignore        export-ignore
 /.claude           export-ignore
 /CHANGELOG.md      export-ignore
 /docs              export-ignore
-/examples          export-ignore
 /Web_Code          export-ignore
 /tests             export-ignore
 

@@ -1,5 +1,5 @@
 # ---------------------------------------------------------------------------
-# AuthSign repository: package (src/, migrations/) + service (Web_Code/AuthSign/)
+# AuthSign repository: package (src/) + service (Web_Code/AuthSign/)
 # Service-specific rules live in Web_Code/AuthSign/.gitignore.
 # ---------------------------------------------------------------------------
 

@@ -1,12 +1,19 @@
 <?php
 
-use console\migrations\SqlFileMigration;
+use console\components\SqlMigration;
 
-/** signing_keys.retired_at (migrations/003_key_retired_at.sql). */
-class m261220_000003_authsign_key_retired_at extends SqlFileMigration
+/**
+ * When a signing key was retired, so it stays in the JWKS for a grace window (max token
+ * TTL + leeway) and no longer. Existing retired rows get NULL (already unpublished).
+ */
+class m261220_000003_authsign_key_retired_at extends SqlMigration
 {
-    protected function file(): string
+    public static function statements(): array
     {
-        return '003_key_retired_at.sql';
+        return [
+            <<<'SQL'
+            ALTER TABLE `signing_keys` ADD COLUMN `retired_at` INT UNSIGNED NULL AFTER `status`
+            SQL,
+        ];
     }
 }

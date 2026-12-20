@@ -8,7 +8,7 @@ use PDO;
 
 /**
  * Catalog store in the issuer database: table `scope_catalog`
- * (migrations/005_scope_catalog.sql), one row per module, endpoints as JSON.
+ * (migration m261220_000005_authsign_scope_catalog), one row per module, endpoints as JSON.
  * An import replaces every row in one transaction.
  */
 final class PdoScopeCatalogStore implements ScopeCatalogStore

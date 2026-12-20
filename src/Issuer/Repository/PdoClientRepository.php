@@ -11,7 +11,7 @@ use AuthSign\Support\SystemClock;
 use PDO;
 
 /**
- * Client repository backed by the issuer database (see migrations/001_init.sql).
+ * Client repository backed by the issuer database (see migration m261220_000001_authsign_init).
  */
 final class PdoClientRepository implements ClientRepository
 {

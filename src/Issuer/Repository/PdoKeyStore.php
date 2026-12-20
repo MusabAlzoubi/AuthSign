@@ -16,7 +16,7 @@ use PDO;
 /**
  * KeyStore backed by the database for public keys (JWKS), with the active private
  * signing key supplied out-of-band (environment/secret), never stored in the DB.
- * Publication rules: {@see KeyPublication}. Needs migrations/003_key_retired_at.sql.
+ * Publication rules: {@see KeyPublication}. Needs migration m261220_000003_authsign_key_retired_at.
  */
 final class PdoKeyStore implements KeyStore
 {

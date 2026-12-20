@@ -6,7 +6,7 @@ namespace AuthSign\Scope\Catalog;
 
 /**
  * Where the imported scope catalog lives: in memory (tests), a JSON file (local,
- * single node) or the issuer database (migrations/005_scope_catalog.sql). An import
+ * single node) or the issuer database (migration m261220_000005_authsign_scope_catalog). An import
  * replaces the whole catalog at once.
  */
 interface ScopeCatalogStore
@@ -20,7 +20,7 @@ interface ScopeCatalogStore
 
     public function load(): ScopeCatalog;
 
-    // ---- URL rule → guard route map (migrations/006) -------------------------
+    // ---- URL rule → guard route map (migration m261220_000006_authsign_scope_overrides) ----
 
     /** @param array<int,array{version:string,verb:string,pattern:string,route:string}> $rows replaces the map */
     public function replaceRouteMap(array $rows): void;
@@ -28,7 +28,7 @@ interface ScopeCatalogStore
     /** @return array<int,array{version:string,verb:string,pattern:string,route:string}> */
     public function routeMap(): array;
 
-    // ---- per-route scope overrides (migrations/006) ---------------------------
+    // ---- per-route scope overrides (migration m261220_000006_authsign_scope_overrides) ----
 
     /**
      * @return array<string,array{route:string,scope:?string,reason:string,created_by:string,created_at:int}>
