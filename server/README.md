@@ -82,6 +82,10 @@ variables introduced by `server/`.
 | `AUTH_REDIS_TIMEOUT` **New** | 1 | all | Connect/read timeout in seconds |
 | `AUTH_REDIS_PREFIX` **New** | `authsign:` | api | Key prefix for rate-limit counters |
 | `AUTH_REDIS_RETRY` **New** | 10 | api | Seconds a node stays on its local file counters after a Redis failure |
+| `AUTH_SCOPE_CATALOG_MAX_BYTES` **New** | 5242880 | backend, console | Largest OpenAPI file a scope-catalog import accepts (see "Scope catalog and picker") |
+| `AUTH_SCOPE_CATALOG_URL` **New** | — | console only | Optional http(s) URL of the API's OpenAPI JSON, fetched **only** by `./yii scope-catalog/import` (never by the dashboard, never editable in the UI) |
+| `AUTH_SCOPE_CATALOG_TIMEOUT` **New** | 10 | console only | Seconds for that fetch (no redirects are followed) |
+| `AUTH_SCOPE_CATALOG_FILE` **New** | `<AUTH_ADMIN_DATA_DIR>/authsign-scope-catalog.json` | backend, console | Catalog file when the admin store is `file` (with `pdo` it is the `scope_catalog` table) |
 | `AUTH_API_RUNTIME`, `AUTH_BACKEND_RUNTIME`, `AUTH_CONSOLE_RUNTIME` **New** | `<app>/runtime` | each app | Runtime (logs, sessions) dir |
 
 `ADMIN_PASSWORD` **New** (console `admin/add` only): the new admin's password; if unset it is read from stdin.
@@ -111,6 +115,7 @@ ADMIN_PASSWORD='…' ./yii admin/add alice     # or type the password on stdin; 
 ./yii key/generate --out=/run/secrets/authsign-key.pem   # prints the kid; activate it in the dashboard
 ./yii key/list
 ./yii cleanup/rate-limits           # purge expired file counters (cron, e.g. hourly)
+./yii scope-catalog/import swagger.json   # scope catalog for the dashboard's scope picker (see below)
 ```
 
 Migrations are the same SQL files the plain-PHP version uses, so an existing database is picked up
@@ -170,6 +175,50 @@ setup, not a production deployment (the `X-AuthSign-Node` header exists for the 
 - A password reset, a disable or a role change takes effect on the account's open sessions at their
   next request.
 
+## Scope catalog and picker
+
+The client form no longer needs scopes typed by hand. An admin imports the Hakeem API's OpenAPI
+document once (and again when the API changes); the form then shows every module as a card, like
+Swagger UI, with **Read** / **Write** toggles and its endpoints (method, path, summary, and the scope
+each one needs).
+
+**Import** (replaces the whole catalog; clients' scopes are never changed by an import):
+
+- Dashboard: *Scope catalog → Import* (admin role, CSRF), upload `swagger.json`
+  (e.g. `Swagger/output/swagger.json` from the Swagger project). Limits: `AUTH_SCOPE_CATALOG_MAX_BYTES`
+  (5 MiB) and PHP's `upload_max_filesize`/`post_max_size` (raise them if your file is bigger than 2 MB),
+  JSON depth 64, 5000 operations, 500 modules.
+- Console: `./yii scope-catalog/import /path/to/swagger.json`, or `./yii scope-catalog/import` with
+  `AUTH_SCOPE_CATALOG_URL` set by ops (http/https, `AUTH_SCOPE_CATALOG_TIMEOUT`, no redirects, same size
+  limit). `./yii scope-catalog/show` lists the modules.
+- **The dashboard never fetches a URL.** (The old auth server fetched an admin-typed URL: SSRF.)
+
+Each import shows a report (modules, endpoints per version, skipped or odd paths and why, new and
+removed modules, clients whose scopes are outside the new catalog) and is written to the audit log
+(`scope_catalog_imported`).
+
+**How paths become scopes.** Module = the path segment after `index.php/` (or, without `index.php`,
+the first segment after an optional version prefix such as `v1`, `v1_0_1`, `v2`), lowercased: the same
+module the API's `ClientTokenFilter`/`ScopeMapper` sees. GET/HEAD/OPTIONS need `module:read`, other
+methods `module:write`; `module:write` also grants `module:read`. So `/v1/index.php/ADT/getPendingOrders`
+(GET) needs `adt:read`. Scopes stay `module:read`/`module:write`, not URLs.
+
+**The picker** (client create/edit): search (module, path, summary), version filter, module cards with
+per-method counts and Read/Write toggles (Write also selects Read and shows it as implied), endpoint rows
+highlighted when the selection covers them, a sticky bar with removable scope chips and "covers N
+endpoints in M modules", *Select all read* (shown modules), *Clear*, and an *Advanced: custom scope*
+field for modules not in the catalog (same pattern as the server). Scopes outside the catalog are kept
+and shown as warning chips. Without JavaScript the plain scopes field works as before. **The server
+stays authoritative**: pattern `^[a-z0-9][a-z0-9_-]*:(read|write)$`, lowercased, de-duplicated, at most
+200 per client.
+
+*Scope catalog* (viewers and admins) browses the catalog read-only; each client page shows *What this
+client can reach*. Catalog text is untrusted input: it is cleaned on import, escaped in every view, and
+only ever set with `textContent` in `js/scope-picker.js`; the CSP is unchanged (no inline script).
+
+Storage: table `scope_catalog` (migration `005_scope_catalog.sql`, one row per module, endpoints as
+JSON) or, with the file store, `AUTH_SCOPE_CATALOG_FILE`. The issuer and the guard never read it.
+
 ## Switching from `public/` to `server/`
 
 1. Deploy `server/` next to the old entry points with the same env and database.
@@ -179,7 +228,7 @@ setup, not a production deployment (the `X-AuthSign-Node` header exists for the 
 2. Run the contract test against your build; it must report "all identical".
 3. Move traffic for the issuer to `api/web`, then the dashboard to `backend/web`.
 4. **Rollback:** point the web root back to `public/`. Both read the same database and env, and
-   migration 004 only adds a column with a default, so the old code keeps working.
+   migrations 004 and 005 only add a column with a default and a new table, so the old code keeps working.
 
 The old `public/` entry points still work but are **deprecated** and will be removed later.
 
@@ -232,6 +281,7 @@ ADMIN_PASSWORD='…' ./yii admin/add alice    # 12 حرفاً على الأقل�
 ./yii admin/role bob viewer                 # admin أو viewer (قراءة فقط)
 ./yii key/generate --out=/run/secrets/authsign-key.pem
 ./yii cleanup/rate-limits                   # عبر cron كل ساعة
+./yii scope-catalog/import swagger.json     # دليل الصلاحيات لمنتقي الصلاحيات (انظر أدناه)
 ```
 
 ## حماية تسجيل الدخول
@@ -267,11 +317,53 @@ Codeception 5 يتطلب PHP 8، و Codeception 4 منتهي الدعم ويُظ
 5. `./yii migrate` مرة واحدة **قبل** نشر الكود.
 6. `AUTH_ADMIN_SECURE_COOKIE=1` و `./init --env=Production`.
 
+## دليل الصلاحيات ومنتقي الصلاحيات
+
+لم يعد نموذج التطبيق يتطلب كتابة الصلاحيات يدوياً. يستورد المسؤول مستند OpenAPI الخاص بـ Hakeem API مرة واحدة
+(ومرة أخرى عند تغيّر الـ API)، فيعرض النموذج كل وحدة كبطاقة بأسلوب Swagger UI مع مفتاحي **قراءة** و**كتابة**
+ونقاط الوصول فيها (الطريقة، المسار، الوصف، والصلاحية التي تحتاجها كل نقطة).
+
+**الاستيراد** (يستبدل الدليل كاملاً، ولا يغيّر صلاحيات أي تطبيق):
+
+- من اللوحة: *دليل الصلاحيات ← استيراد* (للمسؤول فقط، مع CSRF)، ارفع `swagger.json`
+  (مثل `Swagger/output/swagger.json` من مشروع Swagger). الحدود: `AUTH_SCOPE_CATALOG_MAX_BYTES` (5 ميجابايت)
+  و`upload_max_filesize`/`post_max_size` في PHP (ارفعهما إذا تجاوز الملف 2 ميجابايت)، عمق JSON حتى 64،
+  و5000 عملية، و500 وحدة.
+- من سطر الأوامر: `./yii scope-catalog/import /path/to/swagger.json`، أو `./yii scope-catalog/import` مع
+  `AUTH_SCOPE_CATALOG_URL` يضبطه فريق التشغيل (http/https، مهلة `AUTH_SCOPE_CATALOG_TIMEOUT`، دون تتبع
+  التحويلات، وبنفس حد الحجم). الأمر `./yii scope-catalog/show` يعرض الوحدات.
+- **لوحة التحكم لا تجلب أي رابط أبداً** (خادم المصادقة القديم كان يجلب رابطاً يكتبه المسؤول: SSRF).
+
+كل استيراد يعرض تقريراً (الوحدات، نقاط الوصول لكل إصدار، المسارات المتخطّاة أو الغريبة وسببها، الوحدات
+الجديدة والمزالة، والتطبيقات التي لديها صلاحيات خارج الدليل الجديد) ويُسجَّل في سجل التدقيق
+(`scope_catalog_imported`).
+
+**كيف يتحول المسار إلى صلاحية:** الوحدة هي المقطع بعد `index.php/` (أو، دون `index.php`، أول مقطع بعد بادئة
+إصدار اختيارية مثل `v1` و`v1_0_1` و`v2`) بأحرف صغيرة، وهي نفس الوحدة التي يراها `ScopeMapper` في الـ API.
+GET/HEAD/OPTIONS تحتاج `module:read` وبقية الطرق `module:write`، و`module:write` تمنح `module:read` أيضاً.
+مثال: `/v1/index.php/ADT/getPendingOrders` (GET) تحتاج `adt:read`. الصلاحيات تبقى `module:read`/`module:write`
+وليست روابط.
+
+**المنتقي** (إنشاء/تعديل تطبيق): بحث (الوحدة، المسار، الوصف)، تصفية حسب الإصدار، بطاقات الوحدات مع عدد
+العمليات لكل طريقة ومفتاحي قراءة/كتابة (الكتابة تختار القراءة تلقائياً وتظهرها كمشمولة)، تمييز نقاط الوصول
+التي يغطيها الاختيار، شريط ثابت فيه الصلاحيات المختارة كرقائق قابلة للإزالة و"تغطي N نقطة وصول في M وحدة"،
+*اختيار القراءة للكل* (للوحدات المعروضة)، *مسح الكل*، وحقل *متقدم: صلاحية مخصصة* للوحدات غير الموجودة في الدليل
+(بنفس قاعدة الخادم). الصلاحيات خارج الدليل تبقى وتظهر برقاقة تحذير. دون JavaScript يعمل حقل الصلاحيات النصي
+كما كان. **الخادم هو المرجع**: النمط `^[a-z0-9][a-z0-9_-]*:(read|write)$`، أحرف صغيرة، دون تكرار، و200 صلاحية
+كحد أقصى لكل تطبيق.
+
+صفحة *دليل الصلاحيات* (للمُطّلع والمسؤول) للتصفح فقط، وصفحة كل تطبيق تعرض *ما يستطيع هذا التطبيق الوصول
+إليه*. نصوص الدليل مدخلات غير موثوقة: تُنظَّف عند الاستيراد، وتُهرَّب في كل صفحة، ولا تُكتب في
+`js/scope-picker.js` إلا عبر `textContent`؛ سياسة CSP لم تتغير (لا سكربت داخلي).
+
+التخزين: جدول `scope_catalog` (الترحيل `005_scope_catalog.sql`) أو، مع مخزن الملفات، `AUTH_SCOPE_CATALOG_FILE`.
+المُصدِر والحارس لا يقرآنه أبداً.
+
 ## الانتقال من `public/` والتراجع
 
 انشر `server/` بجانب القديم بنفس البيئة وقاعدة البيانات. لوحة `public/admin` القديمة ليس فيها وضع قراءة فقط،
 لذلك ترفض أي حساب ليس admin؛ **أوقفها فور تشغيل `server/backend`**. بعد ذلك شغّل اختبار العقد (يجب أن يكون "all
-identical")، ثم حوّل المُصدِر ثم اللوحة. **للتراجع:** أعد جذر الويب إلى `public/`؛ الترحيل 004 يضيف
-عموداً بقيمة افتراضية فقط، فالقديم يبقى يعمل. نقاط الدخول في `public/` **مهملة (deprecated)** وستُزال لاحقاً.
+identical")، ثم حوّل المُصدِر ثم اللوحة. **للتراجع:** أعد جذر الويب إلى `public/`؛ الترحيلان 004 و005 يضيفان
+عموداً بقيمة افتراضية وجدولاً جديداً فقط، فالقديم يبقى يعمل. نقاط الدخول في `public/` **مهملة (deprecated)** وستُزال لاحقاً.
 
 </div>

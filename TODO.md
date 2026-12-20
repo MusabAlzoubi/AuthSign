@@ -94,3 +94,11 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [ ] AS-21/SEC-23 — authenticate /oauth/revocations (guard credential); restrict introspection
 - [ ] AS-23 — token_issued/denied rows in audit_log (ip, jti)
 - [ ] Redis Cache + AtomicCounter adapter for multi-node rate limits; single-flight JWKS refresh
+
+## Scope catalog and picker (server/backend)
+- [x] Catalog from the API's OpenAPI JSON (parser with ScopeMapper rule, limits, report); stores Array/File/PDO; migration 005
+- [x] Import: dashboard upload (admin, CSRF) and `./yii scope-catalog/import [file]` / `AUTH_SCOPE_CATALOG_URL` (console only; no SSRF from the UI); audited
+- [x] Swagger-style picker on client create/edit (search, version, Read/Write toggles, chips, coverage, custom scope, no-JS fallback); read-only catalog page; "what this client can reach"
+- [ ] Per-route scope overrides of the Hakeem API in the catalog import (pass the API's `scopeOverrides` to the parser; config not shared yet)
+- [ ] Catalog diff before replacing (preview step) and keeping the previous catalog for rollback
+- [ ] Serve the catalog once (cached JSON or lazy-loaded rows) instead of rendering ~800 rows into each client page
