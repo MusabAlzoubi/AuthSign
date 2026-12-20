@@ -17,7 +17,7 @@ final class RedisCounterCacheTest extends TestCase
     {
         return new Connection([
             'hostname' => (string) (TestEnv::redisHost() ?? '127.0.0.1'),
-            'port' => $port ?? (int) (getenv('AUTH_TEST_REDIS_PORT') ?: 6379),
+            'port' => $port ?? (int) (\common\components\Env::raw('AUTH_TEST_REDIS_PORT') ?: 6379),
             'connectionTimeout' => 1,
             'dataTimeout' => 1,
             'retries' => 0,
@@ -63,7 +63,7 @@ final class RedisCounterCacheTest extends TestCase
         $procs = [];
         for ($i = 0; $i < 8; $i++) {
             $procs[] = proc_open([PHP_BINARY, $script], [1 => ['pipe', 'w']], $pipes[$i], null, [
-                'H' => (string) TestEnv::redisHost(), 'P' => (string) (getenv('AUTH_TEST_REDIS_PORT') ?: 6379),
+                'H' => (string) TestEnv::redisHost(), 'P' => (string) (\common\components\Env::raw('AUTH_TEST_REDIS_PORT') ?: 6379),
                 'D' => TestEnv::newDir('local'), 'X' => $prefix, 'XDEBUG_MODE' => 'off',
             ]);
         }

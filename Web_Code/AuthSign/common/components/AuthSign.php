@@ -365,14 +365,18 @@ final class AuthSign extends Component
     }
 
     /**
-     * AUTH_SIGNING_KEY (PEM), or the file named by AUTH_SIGNING_KEY_FILE (Docker or
-     * Kubernetes secrets, where a multi-line env value is awkward).
+     * The file named by AUTH_SIGNING_KEY_FILE (the normal way), or the PEM itself in
+     * AUTH_SIGNING_KEY. The PEM is accepted from the real environment only: a private
+     * key is never kept in .env, so one found there is refused.
      */
     private static function signingKeyPem(): string
     {
-        $pem = Env::get('AUTH_SIGNING_KEY');
-        if ($pem !== null) {
+        $pem = getenv('AUTH_SIGNING_KEY');
+        if ($pem !== false && $pem !== '') {
             return $pem;
+        }
+        if (Env::get('AUTH_SIGNING_KEY') !== null) {
+            throw new \RuntimeException('AUTH_SIGNING_KEY must not be set in .env: put the key in a file and set AUTH_SIGNING_KEY_FILE.');
         }
         $file = Env::get('AUTH_SIGNING_KEY_FILE');
         if ($file === null) {

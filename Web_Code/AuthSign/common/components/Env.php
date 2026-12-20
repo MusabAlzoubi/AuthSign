@@ -7,36 +7,48 @@ namespace common\components;
 use AuthSign\Support\ClientIp;
 
 /**
- * Environment configuration. Every setting is an environment variable: the names
- * the former legacy front controllers (public/, removed) used, plus a few AUTH_SERVER_* /
- * AUTH_REDIS_* ones for this server. The full table is in Web_Code/AuthSign/README.md.
+ * Environment configuration. Every setting is an environment variable (AUTH_*);
+ * .env.example lists them all and Web_Code/AuthSign/README.md explains them.
  *
- * Integers keep the legacy semantics `(int) (getenv(X) ?: default)`: an unset,
- * empty or "0" value means the default.
+ * A real environment variable (getenv) always wins; otherwise the value comes from
+ * Web_Code/AuthSign/.env, which common/config/env.php loads into $_ENV.
+ *
+ * Integers: an unset, empty or "0" value means the default.
  */
 final class Env
 {
-    public static function get(string $name, ?string $default = null): ?string
+    /** The raw value: real environment first, then .env; false when unset. */
+    public static function raw(string $name)
     {
         $value = getenv($name);
+        if ($value === false && isset($_ENV[$name]) && is_string($_ENV[$name])) {
+            $value = $_ENV[$name];
+        }
+
+        return $value;
+    }
+
+    public static function get(string $name, ?string $default = null): ?string
+    {
+        $value = self::raw($name);
 
         return ($value === false || $value === '') ? $default : $value;
     }
 
     public static function int(string $name, int $default): int
     {
-        return (int) (getenv($name) ?: $default);
+        return (int) (self::raw($name) ?: $default);
     }
 
     public static function flag(string $name): bool
     {
-        return in_array(strtolower((string) getenv($name)), ['1', 'true', 'yes', 'on'], true);
+        return in_array(strtolower((string) self::raw($name)), ['1', 'true', 'yes', 'on'], true);
     }
 
     /** @return string[] a comma-separated list, trimmed, empties dropped */
     public static function csv(string $name): array
     {
-        return ClientIp::parseList((string) getenv($name));
+        return ClientIp::parseList((string) self::raw($name));
     }
 
     /** URL path prefix of the dashboard ('' = at the root), like the legacy AUTH_ADMIN_BASE. */

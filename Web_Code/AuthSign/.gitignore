@@ -32,3 +32,6 @@
 /.phpunit.cache/
 /tests/_output/
 /*/tests/_output/
+
+# Local configuration (copy of .env.example); never committed
+/.env

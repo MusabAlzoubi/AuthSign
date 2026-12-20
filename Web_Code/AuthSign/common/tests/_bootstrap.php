@@ -3,7 +3,8 @@
 /**
  * PHPUnit bootstrap for every app's tests (Web_Code/AuthSign/phpunit.xml.dist).
  *
- * Needs a MySQL test database (it is wiped!) and optionally Redis:
+ * Needs a MySQL test database (it is wiped!) and optionally Redis, from the real
+ * environment or Web_Code/AuthSign/.env:
  *   AUTH_TEST_DB_DSN, AUTH_TEST_DB_USER, AUTH_TEST_DB_PASSWORD
  *   AUTH_TEST_REDIS_HOST [, AUTH_TEST_REDIS_PORT]   (Redis-backed tests are skipped without it)
  * Web_Code/AuthSign/tests/run-docker.sh provides both and runs the suites on PHP 7.4 and 8.4.
@@ -14,6 +15,9 @@ defined('YII_DEBUG') or define('YII_DEBUG', false);
 defined('YII_ENV') or define('YII_ENV', 'test');
 
 require __DIR__ . '/../../vendor/autoload.php';
+// Web_Code/AuthSign/.env may hold the AUTH_TEST_* settings. The servers and commands
+// under test never read it: TestEnv::serverEnv() gives them AUTH_ENV_FILE=none.
+require __DIR__ . '/../config/env.php';
 require __DIR__ . '/../../vendor/yiisoft/yii2/Yii.php';
 require __DIR__ . '/../config/bootstrap.php';
 
@@ -25,7 +29,7 @@ foreach (['/../../yii', '/../../api/web/index.php', '/../../backend/web/index.ph
 }
 
 // Bring the test database to the current schema (through the real console command).
-if ((string) getenv('AUTH_TEST_DB_DSN') !== '') {
+if ((string) \common\components\Env::raw('AUTH_TEST_DB_DSN') !== '') {
     \common\tests\_support\Console::migrate();
 }
 

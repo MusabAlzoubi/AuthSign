@@ -386,13 +386,13 @@ final class ContractTest extends TestCase
             foreach ([['GET', '/.well-known/jwks.json', null], ['POST', '/oauth/token', 'grant_type=client_credentials'], ['GET', '/nope', null]] as [$m, $p, $b]) {
                 $r = $http->request($m, $p, $b, self::FORM + self::basic('app-one', self::$secrets['app-one']), false);
                 $rows[] = ['name' => "{$m} {$p}", 'status' => $r->status, 'headers' => self::headers($r), 'body' => self::normaliseBody($r->body)];
-                foreach ([(string) getenv('AUTH_TEST_DB_PASSWORD'), 'definitely-wrong-password-123', 'PRIVATE KEY', 'SQLSTATE', '#0 '] as $secret) {
+                foreach ([(string) \common\components\Env::raw('AUTH_TEST_DB_PASSWORD'), 'definitely-wrong-password-123', 'PRIVATE KEY', 'SQLSTATE', '#0 '] as $secret) {
                     $this->assertStringNotContainsString($secret, $r->body, "{$which} {$p} body leaks");
                 }
             }
             $results[$which] = $rows;
             $server->stop();
-            foreach ([(string) getenv('AUTH_TEST_DB_PASSWORD'), 'definitely-wrong-password-123', 'PRIVATE KEY'] as $secret) {
+            foreach ([(string) \common\components\Env::raw('AUTH_TEST_DB_PASSWORD'), 'definitely-wrong-password-123', 'PRIVATE KEY'] as $secret) {
                 $this->assertStringNotContainsString($secret, $server->logContents(), "{$which} log leaks");
             }
         }

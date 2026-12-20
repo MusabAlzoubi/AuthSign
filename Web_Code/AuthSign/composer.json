@@ -11,6 +11,7 @@
         "ext-pdo": "*",
         "musab/authsign": "@dev",
         "twbs/bootstrap": "5.3.8",
+        "vlucas/phpdotenv": "^5.8",
         "yiisoft/yii2": "^2.0.55",
         "yiisoft/yii2-redis": "^2.1"
     },

@@ -33,7 +33,7 @@ final class TestEnv
         if (self::$dir === null) {
             self::$dir = sys_get_temp_dir() . '/authsign-server-test-' . getmypid() . '-' . bin2hex(random_bytes(3));
             mkdir(self::$dir, 0700, true);
-            if (getenv('AUTH_TEST_KEEP') !== '1') { // AUTH_TEST_KEEP=1 keeps server logs for debugging
+            if (\common\components\Env::raw('AUTH_TEST_KEEP') !== '1') { // AUTH_TEST_KEEP=1 keeps server logs for debugging
                 register_shutdown_function(static function (): void {
                     self::rmrf((string) self::$dir);
                 });
@@ -54,12 +54,12 @@ final class TestEnv
 
     public static function dbConfigured(): bool
     {
-        return (string) getenv('AUTH_TEST_DB_DSN') !== '';
+        return (string) \common\components\Env::raw('AUTH_TEST_DB_DSN') !== '';
     }
 
     public static function redisHost(): ?string
     {
-        $h = (string) getenv('AUTH_TEST_REDIS_HOST');
+        $h = (string) \common\components\Env::raw('AUTH_TEST_REDIS_HOST');
 
         return $h === '' ? null : $h;
     }
@@ -67,7 +67,7 @@ final class TestEnv
     public static function pdo(): PDO
     {
         if (self::$pdo === null) {
-            self::$pdo = new PDO((string) getenv('AUTH_TEST_DB_DSN'), (string) getenv('AUTH_TEST_DB_USER'), (string) getenv('AUTH_TEST_DB_PASSWORD'), [
+            self::$pdo = new PDO((string) \common\components\Env::raw('AUTH_TEST_DB_DSN'), (string) \common\components\Env::raw('AUTH_TEST_DB_USER'), (string) \common\components\Env::raw('AUTH_TEST_DB_PASSWORD'), [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_EMULATE_PREPARES => false, // as the apps configure it
             ]);
@@ -107,9 +107,10 @@ final class TestEnv
         $env = [
             'PATH' => (string) getenv('PATH'),
             'XDEBUG_MODE' => 'off',
-            'AUTH_DB_DSN' => (string) getenv('AUTH_TEST_DB_DSN'),
-            'AUTH_DB_USER' => (string) getenv('AUTH_TEST_DB_USER'),
-            'AUTH_DB_PASSWORD' => (string) getenv('AUTH_TEST_DB_PASSWORD'),
+            'AUTH_ENV_FILE' => 'none', // only what the test passes, never a developer's .env
+            'AUTH_DB_DSN' => (string) \common\components\Env::raw('AUTH_TEST_DB_DSN'),
+            'AUTH_DB_USER' => (string) \common\components\Env::raw('AUTH_TEST_DB_USER'),
+            'AUTH_DB_PASSWORD' => (string) \common\components\Env::raw('AUTH_TEST_DB_PASSWORD'),
             'AUTH_SIGNING_KEY' => self::key()->privatePem(),
             'AUTH_SIGNING_KID' => self::key()->kid(),
             'AUTH_ISSUER_URL' => 'https://auth.test.invalid',
@@ -131,7 +132,7 @@ final class TestEnv
 
         return [
             'AUTH_REDIS_HOST' => $host,
-            'AUTH_REDIS_PORT' => (string) (getenv('AUTH_TEST_REDIS_PORT') ?: '6379'),
+            'AUTH_REDIS_PORT' => (string) (\common\components\Env::raw('AUTH_TEST_REDIS_PORT') ?: '6379'),
             'AUTH_REDIS_PREFIX' => $prefix,
         ];
     }
