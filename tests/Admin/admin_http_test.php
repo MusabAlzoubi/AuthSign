@@ -20,17 +20,43 @@ final class AdminHttp
     public function __construct(string $dir, array $env)
     {
         $this->dir = $dir;
-        $port = 20000 + random_int(0, 20000);
-        $this->base = "http://127.0.0.1:{$port}";
-        $cmd = [PHP_BINARY, '-d', 'session.save_path=' . $dir . '/sess', '-S', "127.0.0.1:{$port}", dirname(__DIR__, 2) . '/public/admin/index.php'];
-        $this->proc = proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['file', $dir . '/server.log', 'a'], 2 => ['file', $dir . '/server.log', 'a']], $pipes, null, $env + ['XDEBUG_MODE' => 'off', 'PATH' => (string) getenv('PATH')]);
-        for ($i = 0; $i < 50; $i++) {
-            if (@fsockopen('127.0.0.1', $port, $e, $s, 0.1)) {
-                return;
+        // A random port could collide with a parallel run: our php -S would then
+        // fail to bind and exit, while fsockopen reached the OTHER run's server.
+        // So take a port the OS reports free, and only accept a connection while
+        // our own process is still alive; retry on a fresh port otherwise.
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $port = self::freePort();
+            $this->base = "http://127.0.0.1:{$port}";
+            $cmd = [PHP_BINARY, '-d', 'session.save_path=' . $dir . '/sess', '-S', "127.0.0.1:{$port}", dirname(__DIR__, 2) . '/public/admin/index.php'];
+            $this->proc = proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['file', $dir . '/server.log', 'a'], 2 => ['file', $dir . '/server.log', 'a']], $pipes, null, $env + ['XDEBUG_MODE' => 'off', 'PATH' => (string) getenv('PATH')]);
+            for ($i = 0; $i < 50; $i++) {
+                if (!proc_get_status($this->proc)['running']) {
+                    break; // bind failed (port taken meanwhile): try another port
+                }
+                if (@fsockopen('127.0.0.1', $port, $e, $s, 0.1)) {
+                    usleep(50000);
+                    if (proc_get_status($this->proc)['running']) {
+                        return;
+                    }
+                    break;
+                }
+                usleep(100000);
             }
-            usleep(100000);
+            proc_close($this->proc);
         }
         throw new RuntimeException('php -S did not start');
+    }
+
+    private static function freePort(): int
+    {
+        $sock = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+        if ($sock === false) {
+            throw new RuntimeException("no free port: {$errstr}");
+        }
+        $port = (int) substr(strrchr((string) stream_socket_get_name($sock, false), ':'), 1);
+        fclose($sock);
+
+        return $port;
     }
 
     public function stop(): void

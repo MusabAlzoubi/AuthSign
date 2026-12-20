@@ -21,19 +21,32 @@ final class HttpServer
     public function __construct(array $args, array $env, string $cwd)
     {
         $this->env = $env;
-        $port = self::freePort();
-        $this->base = "http://127.0.0.1:{$port}";
-        $this->log = TestEnv::tmp() . "/server-{$port}.log";
-        $cmd = array_merge([PHP_BINARY, '-d', 'display_errors=0', '-d', 'log_errors=1', '-d', 'error_reporting=-1', '-S', "127.0.0.1:{$port}"], $args);
-        $this->proc = proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['file', $this->log, 'a'], 2 => ['file', $this->log, 'a']], $pipes, $cwd, $env);
-        for ($i = 0; $i < 100; $i++) {
-            $fp = @fsockopen('127.0.0.1', $port, $errno, $errstr, 0.1);
-            if ($fp) {
-                fclose($fp);
-
-                return;
+        // The free port can be taken by a parallel run between freePort() and
+        // php -S binding it; then our server exits and fsockopen would reach the
+        // other run's server. Only accept while our own process is alive, and
+        // retry on a fresh port otherwise.
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $port = self::freePort();
+            $this->base = "http://127.0.0.1:{$port}";
+            $this->log = TestEnv::tmp() . "/server-{$port}.log";
+            $cmd = array_merge([PHP_BINARY, '-d', 'display_errors=0', '-d', 'log_errors=1', '-d', 'error_reporting=-1', '-S', "127.0.0.1:{$port}"], $args);
+            $this->proc = proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['file', $this->log, 'a'], 2 => ['file', $this->log, 'a']], $pipes, $cwd, $env);
+            for ($i = 0; $i < 100; $i++) {
+                if (!proc_get_status($this->proc)['running']) {
+                    break;
+                }
+                $fp = @fsockopen('127.0.0.1', $port, $errno, $errstr, 0.1);
+                if ($fp) {
+                    fclose($fp);
+                    usleep(50000);
+                    if (proc_get_status($this->proc)['running']) {
+                        return;
+                    }
+                    break;
+                }
+                usleep(50000);
             }
-            usleep(50000);
+            proc_close($this->proc);
         }
         throw new \RuntimeException('php -S did not start: ' . @file_get_contents($this->log));
     }
