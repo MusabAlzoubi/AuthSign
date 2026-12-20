@@ -47,7 +47,7 @@ $hasCatalog = !$catalog->isEmpty();
 <summary><?= Ui::e(Ui::t('Advanced: custom scope (not in the catalog)')) ?></summary>
 <p class="muted small"><?= Ui::e(Ui::t('For a module the catalog does not list yet. It is checked by the same rule as on the server.')) ?></p>
 <div class="row">
-<input id="scopes-custom" class="sc-custom" type="text" dir="ltr" autocomplete="off" placeholder="module:read" aria-describedby="scopes-custom-msg">
+<input id="scopes-custom" class="sc-custom" type="text" dir="ltr" autocomplete="off" placeholder="module:read" aria-label="<?= Ui::e(Ui::t('Custom scope')) ?>" aria-describedby="scopes-custom-msg">
 <button type="button" class="btn ghost sm sc-add"><?= Ui::e(Ui::t('Add')) ?></button>
 </div>
 <p id="scopes-custom-msg" class="sc-msg small" role="status"></p>

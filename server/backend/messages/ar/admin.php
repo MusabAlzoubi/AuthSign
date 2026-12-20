@@ -135,6 +135,7 @@ return [
     'Advanced: custom scope (not in the catalog)' => 'متقدم: صلاحية مخصصة (غير موجودة في الدليل)',
     'For a module the catalog does not list yet. It is checked by the same rule as on the server.' => 'لوحدة غير مدرجة في الدليل بعد. تُفحص بنفس قاعدة الخادم.',
     'Add' => 'إضافة',
+    'Custom scope' => 'صلاحية مخصصة',
     'What this client can reach' => 'ما يستطيع هذا التطبيق الوصول إليه',
     'Endpoints of the scope catalog covered by the saved scopes ({n} endpoints in {m} modules).' => 'نقاط الوصول في دليل الصلاحيات التي تغطيها الصلاحيات المحفوظة ({n} نقطة وصول في {m} وحدة).',
     'Scopes not in the catalog (kept as they are):' => 'صلاحيات غير موجودة في الدليل (تبقى كما هي):',
