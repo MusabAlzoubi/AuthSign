@@ -52,6 +52,15 @@ final class AdminUsersTest extends DashboardTestCase
             $this->assertSame(403, $this->submit($viewer, $page, $p, ['username' => 'root', 'role' => 'viewer'])->status, $p);
         }
         $this->assertSame('admin', self::store()->roleOf('root'));
+        // Each attempt without permission is recorded (who, from where, what), and the
+        // Failures page lists it.
+        $rows = $this->audited('admin_forbidden');
+        $this->assertCount(6, $rows);
+        $this->assertSame('watcher', $rows[0]['actor']);
+        $this->assertSame('ip=127.0.0.1 GET /admins', $rows[0]['reason']);
+        $this->assertSame('ip=127.0.0.1 POST /admins/unlock', $rows[5]['reason']);
+        $f = $viewer->get('/failures?event=admin_forbidden');
+        $this->assertStringContainsString('6 event(s) match.', $f->body);
     }
 
     public function testCreateWithGeneratedPasswordShownOnceAndAudited(): void

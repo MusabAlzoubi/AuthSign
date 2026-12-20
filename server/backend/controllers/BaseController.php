@@ -50,6 +50,7 @@ abstract class BaseController extends Controller
             return false;
         }
         if ($this->role !== AdminRoles::ADMIN && $this->request->getMethod() !== 'GET') {
+            $this->auditForbidden();
             throw new ForbiddenHttpException(Ui::t('Your account is read-only (viewer).'));
         }
 
@@ -97,7 +98,22 @@ abstract class BaseController extends Controller
     protected function requireAdmin(): void
     {
         if (!$this->canWrite()) {
+            $this->auditForbidden();
             throw new ForbiddenHttpException(Ui::t('Your account is read-only (viewer).'));
+        }
+    }
+
+    /**
+     * A signed-in viewer tried an admin-only page or action: record it (shown on the
+     * Failures page and the dashboard as an attempt without permission).
+     */
+    private function auditForbidden(): void
+    {
+        try {
+            $route = $this->request->getMethod() . ' ' . substr((string) parse_url((string) $this->request->getUrl(), PHP_URL_PATH), 0, 120);
+            $this->authsign()->adminStore()->audit('admin_forbidden', $this->me, null, mb_substr('ip=' . $this->authsign()->clientIp() . ' ' . $route, 0, 190));
+        } catch (\Throwable $e) {
+            Yii::warning('forbidden attempt not audited: ' . get_class($e), __METHOD__);
         }
     }
 

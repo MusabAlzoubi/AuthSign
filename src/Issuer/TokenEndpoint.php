@@ -69,7 +69,7 @@ final class TokenEndpoint
         try {
             $response = $this->issuer->issueToken($clientId, $clientSecret, $params);
         } catch (OAuthException $e) {
-            $this->event('token_denied', ['client_id' => self::label($clientId), 'ip' => $ip, 'error' => $e->error()]);
+            $this->event('token_denied', ['client_id' => self::label($clientId), 'ip' => $ip, 'error' => $e->error(), 'reason' => $e->reason()]);
             if ($e->error() === 'invalid_client' && $clientId !== '') {
                 $this->limit($this->failedLimiter, self::key($clientId), 'client_failures', $ip, $clientId);
             }
@@ -106,7 +106,7 @@ final class TokenEndpoint
     {
         $this->limit($this->ipLimiter, $ip, 'ip', $ip, null);
         if (!$this->issuer->verifyClient($callerId, $callerSecret)) {
-            $this->event('introspect_denied', ['client_id' => self::label($callerId), 'ip' => $ip, 'error' => 'invalid_client']);
+            $this->event('introspect_denied', ['client_id' => self::label($callerId), 'ip' => $ip, 'error' => 'invalid_client', 'reason' => 'caller_auth_failed']);
             if ($callerId !== '') {
                 $this->limit($this->failedLimiter, self::key($callerId), 'client_failures', $ip, $callerId);
             }

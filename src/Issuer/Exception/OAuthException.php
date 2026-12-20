@@ -14,6 +14,8 @@ class OAuthException extends RuntimeException
 {
     private string $error;
     private int $status;
+    /** Internal reason code for logs and the dashboard; never sent to the caller. */
+    private string $reason = '';
 
     public function __construct(string $error, string $description, int $status)
     {
@@ -45,6 +47,23 @@ class OAuthException extends RuntimeException
     public static function tooManyRequests(string $description = 'Too many requests; slow down.'): self
     {
         return new self('temporarily_unavailable', $description, 429);
+    }
+
+    /**
+     * Attach an internal machine reason (e.g. unknown_client, wrong_secret). It is logged
+     * and shown in the dashboard only; the HTTP response stays exactly as before.
+     */
+    public function because(string $reason): self
+    {
+        $this->reason = $reason;
+
+        return $this;
+    }
+
+    /** The internal reason code, or the OAuth error code when none was attached. */
+    public function reason(): string
+    {
+        return $this->reason !== '' ? $this->reason : $this->error;
     }
 
     public function error(): string

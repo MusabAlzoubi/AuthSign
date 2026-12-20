@@ -60,18 +60,21 @@ final class Issuer
     {
         $grantType = (string) ($params['grant_type'] ?? '');
         if ($grantType !== 'client_credentials') {
-            throw OAuthException::unsupportedGrantType();
+            throw OAuthException::unsupportedGrantType()->because('unsupported_grant_type');
         }
         if ($clientId === '' || $clientSecret === '') {
-            throw OAuthException::invalidClient('Missing client credentials.');
+            throw OAuthException::invalidClient('Missing client credentials.')->because('missing_credentials');
         }
 
         $client = $this->clients->find($clientId);
-        if ($client === null || !$client->isEnabled()) {
-            throw OAuthException::invalidClient();
+        if ($client === null) {
+            throw OAuthException::invalidClient()->because('unknown_client');
+        }
+        if (!$client->isEnabled()) {
+            throw OAuthException::invalidClient()->because('client_disabled');
         }
         if (!Secret::verify($clientSecret, $this->clients->activeSecretHashes($clientId))) {
-            throw OAuthException::invalidClient();
+            throw OAuthException::invalidClient()->because('wrong_secret');
         }
 
         $granted = $this->resolveScope((string) ($params['scope'] ?? ''), $client->allowedScopes());
@@ -228,7 +231,7 @@ final class Issuer
 
         $granted = Scope::fromString($requested)->intersect($allowedScope);
         if ($granted->isEmpty()) {
-            throw OAuthException::invalidScope('None of the requested scopes are permitted for this client.');
+            throw OAuthException::invalidScope('None of the requested scopes are permitted for this client.')->because('scope_not_allowed');
         }
 
         return $granted;

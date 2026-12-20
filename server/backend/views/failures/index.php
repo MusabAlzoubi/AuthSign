@@ -20,6 +20,7 @@ $labels = [
     'rate_limited' => Ui::t('Rate limited'),
     'admin_login_failed' => Ui::t('Dashboard sign-in failed'),
     'admin_login_rate_limited' => Ui::t('Dashboard sign-in limited'),
+    'admin_forbidden' => Ui::t('Dashboard action not permitted'),
 ];
 ?>
 <h1><?= Ui::e(Ui::t('Failures')) ?></h1>

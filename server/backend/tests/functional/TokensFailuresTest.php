@@ -187,9 +187,9 @@ final class TokensFailuresTest extends DashboardTestCase
         $api->post('/oauth/token', ['grant_type' => 'client_credentials', 'scope' => 'nope:read'], ['Authorization' => 'Basic ' . base64_encode('app-a:' . self::$secret)]);
         $rows = TestEnv::pdo()->query("SELECT client_id, ip, reason FROM audit_log WHERE event = 'token_denied' ORDER BY id")->fetchAll(\PDO::FETCH_ASSOC);
         $this->assertSame([
-            ['client_id' => 'app-a', 'ip' => '127.0.0.1', 'reason' => 'invalid_client'],
-            ['client_id' => '(unknown client)', 'ip' => '127.0.0.1', 'reason' => 'invalid_client'],
-            ['client_id' => 'app-a', 'ip' => '127.0.0.1', 'reason' => 'invalid_scope'],
+            ['client_id' => 'app-a', 'ip' => '127.0.0.1', 'reason' => 'invalid_client:wrong_secret'],
+            ['client_id' => '(unknown client)', 'ip' => '127.0.0.1', 'reason' => 'invalid_client:unknown_client'],
+            ['client_id' => 'app-a', 'ip' => '127.0.0.1', 'reason' => 'invalid_scope:scope_not_allowed'],
         ], $rows);
         // Hostile content in a row is escaped everywhere it is shown.
         TestEnv::pdo()->exec("INSERT INTO audit_log (event, client_id, ip, reason, at) VALUES ('token_denied', '<b>x</b>', '10.0.0.9', '<script>alert(1)</script>', UTC_TIMESTAMP())");
@@ -210,7 +210,7 @@ final class TokensFailuresTest extends DashboardTestCase
         $this->assertStringNotContainsString('<b>x</b>', $home->body);
 
         $f = $viewer->get('/failures?reason=invalid_scope');
-        $this->assertSame(1, substr_count($f->body, '<code>invalid_scope</code></td>'), 'one row matches');
+        $this->assertSame(1, substr_count($f->body, '<code>invalid_scope:scope_not_allowed</code></td>'), 'one row matches');
         $this->assertStringContainsString('1 event(s) match.', $f->body);
         $ip = $viewer->get('/failures?ip=10.0.0.9');
         $this->assertStringContainsString('1 event(s) match.', $ip->body);

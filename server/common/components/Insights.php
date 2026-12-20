@@ -23,7 +23,7 @@ final class Insights
     public const EXPORT_MAX = 50000;
 
     /** Refused requests and other security events (the Failures page). */
-    public const FAILURE_EVENTS = ['token_denied', 'introspect_denied', 'rate_limited', 'admin_login_failed', 'admin_login_rate_limited'];
+    public const FAILURE_EVENTS = ['token_denied', 'introspect_denied', 'rate_limited', 'admin_login_failed', 'admin_login_rate_limited', 'admin_forbidden'];
 
     /** Changes made by people (dashboard or console), for "recent admin actions". */
     public const ADMIN_EVENTS = [

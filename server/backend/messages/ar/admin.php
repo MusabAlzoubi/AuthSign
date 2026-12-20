@@ -392,4 +392,5 @@ return [
     '{n} selected scope(s) allow changing data (write).' => '{n} من الصلاحيات المختارة تسمح بتغيير البيانات (كتابة).',
     'Review selection' => 'مراجعة الاختيار',
     'The scopes may be at most {n} characters together (the token must fit in an HTTP header).' => 'يجب ألا يتجاوز مجموع الصلاحيات {n} حرفاً (يجب أن يتسع الرمز في ترويسة HTTP).',
+    'Dashboard action not permitted' => 'إجراء غير مسموح في اللوحة',
 ];

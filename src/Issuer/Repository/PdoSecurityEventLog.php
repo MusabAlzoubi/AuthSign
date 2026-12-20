@@ -12,8 +12,9 @@ use PDO;
  * dashboard's Failures page and its counters. Used as (part of) the TokenEndpoint's
  * security-event callable, next to the error-log line.
  *
- * Recorded: token_denied, introspect_denied (reason = the OAuth error code, e.g.
- * invalid_client) and rate_limited (reason = limit=…, at most once per limit and IP
+ * Recorded: token_denied, introspect_denied (reason = "<OAuth error>:<machine reason>",
+ * e.g. invalid_client:wrong_secret, invalid_client:unknown_client, invalid_client:client_disabled,
+ * invalid_client:missing_credentials, invalid_scope:scope_not_allowed) and rate_limited (reason = limit=…, at most once per limit and IP
  * per window when a $dedupe limiter is given, so a flood is one row, not millions).
  *
  * Never recorded: secrets, tokens, headers or request bodies. The client id is stored
@@ -50,7 +51,11 @@ final class PdoSecurityEventLog
                 return;
             }
         } else {
-            $reason = substr((string) ($context['error'] ?? 'denied'), 0, 60);
+            // "<oauth error>:<machine reason>", e.g. invalid_client:wrong_secret, so filtering on
+            // either part works ("Reason contains").
+            $error = (string) ($context['error'] ?? 'denied');
+            $detail = (string) ($context['reason'] ?? '');
+            $reason = substr($detail !== '' && $detail !== $error ? $error . ':' . $detail : $error, 0, 80);
         }
         try {
             $this->pdo->prepare(
