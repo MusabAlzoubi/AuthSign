@@ -63,7 +63,15 @@ final class AuthController extends BaseController
             $this->request->getCsrfToken(true);      // and a new CSRF token
             unset($_SESSION['_reveal']);
             $this->authsign()->sessionPolicy()->start($_SESSION, $account->username(), time(), $account); // QA-SV-05
+            $_SESSION['_role'] = $store->roleOf($account->username()); // a role change ends the session
             $store->audit('admin_login', $account->username(), null, 'ip=' . $ip);
+            if ($store instanceof \AuthSign\Admin\AdminDirectory) {
+                try {
+                    $store->recordLogin($account->username(), time());
+                } catch (\Throwable $e) {
+                    \Yii::warning('last sign-in not recorded: ' . get_class($e), __METHOD__); // e.g. migration 007 not applied
+                }
+            }
 
             return $this->seeOther('/');
         }

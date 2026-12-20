@@ -72,8 +72,18 @@ abstract class BaseController extends Controller
 
             return false;
         }
+        $role = $this->authsign()->adminStore()->roleOf((string) $_SESSION['admin']);
+        // A role change ends the account's open sessions (like a password reset or a
+        // disable): the session is bound to the role it signed in with.
+        if (isset($_SESSION['_role']) && $_SESSION['_role'] !== $role) {
+            unset($_SESSION['admin'], $_SESSION['_login_at'], $_SESSION['_seen_at'], $_SESSION['_cred'], $_SESSION['_role']);
+            $session->addFlash('err', Ui::t('Your session has ended. Please sign in again.'));
+            $this->me = null;
+
+            return false;
+        }
         $this->me = (string) $_SESSION['admin'];
-        $this->role = $this->authsign()->adminStore()->roleOf($this->me);
+        $this->role = $role;
 
         return true;
     }

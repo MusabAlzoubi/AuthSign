@@ -42,10 +42,13 @@ final class DashboardSecurityTest extends DashboardTestCase
         $this->assertSame(0, (int) TestEnv::pdo()->query("SELECT COUNT(*) FROM clients WHERE status <> 'active'")->fetchColumn());
         $this->assertSeeOther($this->submit($http, $page, '/logout'), '/login');
 
-        // Role changes apply at the next request (re-read from the store each time).
+        // A role change ends the account's open sessions at their next request; after
+        // signing in again the new role applies.
         $admin = new HttpClient($node->base);
         $this->login($admin, 'watcher', self::VIEWER_PW);
         (new \AuthSign\Admin\PdoAdminStore(TestEnv::pdo()))->setRole('watcher', 'admin');
+        $this->assertSeeOther($admin->get('/clients/some-app'), '/login');
+        $this->login($admin, 'watcher', self::VIEWER_PW);
         $this->assertStringContainsString('rotate-secret', $admin->get('/clients/some-app')->body);
     }
 

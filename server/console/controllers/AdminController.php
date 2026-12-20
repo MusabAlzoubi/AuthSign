@@ -19,6 +19,7 @@ use yii\console\ExitCode;
  *   ./yii admin/role <username> <admin|viewer>
  *   ./yii admin/disable <username>                     ends their sessions at the next request
  *   ./yii admin/enable <username>
+ *   ./yii admin/unlock <username>                      clear the failed sign-in lock (per-username limit)
  *
  * The password comes from ADMIN_PASSWORD, or is read from stdin (not echoed on a
  * terminal). It is never printed or logged; only its password_hash() is stored.
@@ -91,6 +92,32 @@ final class AdminController extends Controller
     public function actionEnable(string $username): int
     {
         return $this->setEnabled($username, true);
+    }
+
+    /**
+     * Clear the per-username sign-in lock (AUTH_ADMIN_USER_LOGIN_*) for the current
+     * window, e.g. when someone keeps the real admin locked out by guessing.
+     */
+    public function actionUnlock(string $username): int
+    {
+        $store = $this->authsign()->adminStore();
+        if ($store->findAdmin($username) === null) {
+            $this->stderr("Unknown admin '{$username}'.\n");
+
+            return ExitCode::DATAERR;
+        }
+        $limiter = $this->authsign()->loginUserLimiter();
+        $key = AuthSign::loginUserKey($username);
+        $was = $limiter->exceeded($key);
+        if (!$limiter->reset($key)) {
+            $this->stderr("The counter store refused the reset; try again.\n");
+
+            return ExitCode::IOERR;
+        }
+        $store->audit('admin_unlocked', 'console', null, $username);
+        $this->stdout("Sign-in for '{$username}' unlocked" . ($was ? '' : ' (it was not locked)') . ".\n");
+
+        return ExitCode::OK;
     }
 
     private function setEnabled(string $username, bool $enabled): int
