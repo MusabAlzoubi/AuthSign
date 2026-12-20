@@ -4,13 +4,13 @@
  * @var string $content
  */
 
-use backend\components\Bootstrap;
+use backend\components\LanguageSelector;
 use backend\components\Ui;
 
 $ctl = $this->context;
 $me = method_exists($ctl, 'me') ? $ctl->me() : null;
 $role = method_exists($ctl, 'role') ? $ctl->role() : '';
-$ar = Bootstrap::isArabic();
+$ar = LanguageSelector::isArabic();
 $active = $ctl->id;
 $flashes = Yii::$app->getSession()->getAllFlashes(true);
 $here = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);

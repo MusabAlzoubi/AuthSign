@@ -8,10 +8,12 @@ use common\components\Env;
 use Yii;
 
 /**
- * Per-request dashboard setup, before routing: UI language, the session cookie's
- * Secure flag,.
+ * Per-request dashboard setup, before routing: the UI language (cookie, then
+ * AUTH_ADMIN_LANG, then Arabic), the session cookie's Secure flag, and the check
+ * that the cookie key is set. (Named LanguageSelector so it is not confused with
+ * the Bootstrap CSS framework the dashboard uses.)
  */
-final class Bootstrap
+final class LanguageSelector
 {
     public const LANG_COOKIE = 'authsign_lang';
 

@@ -1,10 +1,10 @@
 <?php
 /** @var yii\web\View $this @var string $content */
 
-use backend\components\Bootstrap;
+use backend\components\LanguageSelector;
 use backend\components\Ui;
 
-$ar = Bootstrap::isArabic();
+$ar = LanguageSelector::isArabic();
 ?><!doctype html>
 <html lang="<?= $ar ? 'ar' : 'en' ?>" dir="<?= $ar ? 'rtl' : 'ltr' ?>">
 <head>

@@ -68,7 +68,7 @@ final class CoreMessages
 
     public static function translate(string $message): string
     {
-        if (!Bootstrap::isArabic()) {
+        if (!LanguageSelector::isArabic()) {
             return $message;
         }
         foreach (self::AR as $pattern => $template) {

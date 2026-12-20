@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace backend\controllers;
 
 use AuthSign\Admin\AdminLogin;
-use backend\components\Bootstrap;
+use backend\components\LanguageSelector;
 use common\components\AuthSign;
 use backend\components\Ui;
 use Yii;
@@ -99,7 +99,7 @@ final class AuthController extends BaseController
     public function actionLang(string $code): Response
     {
         Yii::$app->getResponse()->getCookies()->add(new Cookie([
-            'name' => Bootstrap::LANG_COOKIE,
+            'name' => LanguageSelector::LANG_COOKIE,
             'value' => $code,
             'httpOnly' => true,
             'sameSite' => Cookie::SAME_SITE_LAX,

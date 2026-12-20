@@ -25,7 +25,7 @@ $sessionCommon = [
         'path' => $base === '' ? '/' : $base,
         'httponly' => true,
         'samesite' => 'Lax',
-        'secure' => false,            // decided per request in backend\components\Bootstrap
+        'secure' => false,            // decided per request in backend\components\LanguageSelector
     ],
 ];
 
@@ -44,7 +44,7 @@ return [
     'bootstrap' => ['log'],
     'runtimePath' => $runtime,
     'language' => 'ar',
-    'on beforeRequest' => [\backend\components\Bootstrap::class, 'beforeRequest'],
+    'on beforeRequest' => [\backend\components\LanguageSelector::class, 'beforeRequest'],
     'components' => [
         'request' => [
             'class' => \common\components\Request::class,

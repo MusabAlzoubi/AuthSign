@@ -11,13 +11,13 @@
  * @var string $rangeKey 24h|7d|30d
  */
 
-use backend\components\Bootstrap;
+use backend\components\LanguageSelector;
 use backend\components\Charts;
 use backend\components\Ui;
 use common\components\Insights;
 
 $this->title = Ui::t('Dashboard');
-$rtl = Bootstrap::isArabic();
+$rtl = LanguageSelector::isArabic();
 $isAdmin = $this->context->canWrite();
 $enabled = count(array_filter($clients, static function ($c) { return $c['enabled']; }));
 $disabled = count($clients) - $enabled;
