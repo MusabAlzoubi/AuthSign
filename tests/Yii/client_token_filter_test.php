@@ -120,3 +120,27 @@ test('filter: enforce-mode rejections are logged with route, status and unverifi
     assertTrue(strpos($line, '"unverified_client_id":"reporting"') !== false);
     assertFalse(strpos($line, $jwt) !== false, 'token never logged');
 });
+
+test('filter: scope overrides from a JSON file, inline map on top; a bad file is a config error (OBS-SP-01)', function (): void {
+    $file = sys_get_temp_dir() . '/authsign-ovr-' . bin2hex(random_bytes(4)) . '.json';
+    file_put_contents($file, '{"ADT/Admission/remove-item": "adt:write", "claim/order/cancel-order": "claim:write"}');
+    $filter = new ClientTokenFilter(ctf_config([
+        'scopeOverridesFile' => $file,
+        'scopeOverrides' => ['claim/order/cancel-order' => 'claim:read', 'x/y/z' => 'x:write'],
+    ]));
+    assertSame(['orders/item/remove-item' => 'adt:write', 'claim/order/cancel-order' => 'claim:read', 'x/y/z' => 'x:write'], $filter->overrides());
+    $mapper = new \AuthSign\Scope\ScopeMapper($filter->overrides());
+    assertSame('adt:write', $mapper->required('orders/item/remove-item', 'GET'), 'the guard sees the Yii route (uniqueId)');
+    assertSame('adt:read', $mapper->required('adt/admission/get-pending-orders', 'GET'));
+
+    foreach (['["a"]', '{"a/b": "nope"}', '{"bad route!": "a:read"}', 'not json'] as $bad) {
+        file_put_contents($file, $bad);
+        assertThrows(InvalidConfigException::class, static function () use ($file): void {
+            new ClientTokenFilter(ctf_config(['scopeOverridesFile' => $file]));
+        }, $bad);
+    }
+    unlink($file);
+    assertThrows(InvalidConfigException::class, static function () use ($file): void {
+        new ClientTokenFilter(ctf_config(['scopeOverridesFile' => $file]));
+    }, 'missing file');
+});

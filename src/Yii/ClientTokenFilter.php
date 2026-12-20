@@ -10,6 +10,7 @@ use AuthSign\Guard\ResourceGuard;
 use AuthSign\Guard\RevocationList;
 use AuthSign\Client\Http\CurlHttpClient;
 use AuthSign\Scope\ScopeMapper;
+use AuthSign\Scope\ScopeOverrides;
 use AuthSign\Yii\Cache\YiiCacheAdapter;
 use Yii;
 use yii\base\ActionFilter;
@@ -37,6 +38,12 @@ use yii\web\Response;
  *       'public'         => ['site/*', 'base/base/error'],
  *       'legacyHeaders'  => ['webauthorization', 'web_authorization'], // migration only
  *       'mode'           => getenv('AUTH_MODE') ?: 'enforce',
+ *       // Routes whose verb does not tell the truth (e.g. a GET that deletes). Keys are
+ *       // Yii routes ($action->getUniqueId(), lowercased), NOT URL paths. Export them
+ *       // from the AuthSign dashboard (Scope catalog → Overrides) or
+ *       // ./yii scope-catalog/overrides --format=json > overrides.json:
+ *       'scopeOverridesFile' => '/etc/authsign/scope-overrides.json',
+ *       // 'scopeOverrides' => ['orders/item/remove-item' => 'adt:write'], // inline, wins over the file
  *   ],
  */
 class ClientTokenFilter extends ActionFilter
@@ -60,8 +67,20 @@ class ClientTokenFilter extends ActionFilter
     public $legacyHeaders = [];
     /** @var string[] route patterns needing no token, e.g. ['site/*'] */
     public $public = [];
-    /** @var array<string,string> exact "route" => required scope overrides */
+    /**
+     * @var array<string,string> exact route => required scope overrides. The route is
+     *      $action->getUniqueId() ("module/controller/action"), compared lowercased.
+     */
     public $scopeOverrides = [];
+    /**
+     * @var string|null JSON file {"route": "module:write", …} as exported by the AuthSign
+     *      dashboard; merged under $scopeOverrides. A missing or invalid file is a
+     *      config error (the guard must not silently fall back to the verb rule).
+     */
+    public $scopeOverridesFile;
+
+    /** @var array<string,string>|null */
+    private ?array $overrides = null;
     /** @var string off|report|enforce */
     public $mode = 'enforce';
     /** @var string cache component id */
@@ -86,6 +105,7 @@ class ClientTokenFilter extends ActionFilter
                 throw new InvalidConfigException("ClientTokenFilter: '{$required}' must be set.");
             }
         }
+        $this->overrides();
         if ($this->revocation !== false && empty($this->revocationsUrl)) {
             $message = "ClientTokenFilter: 'revocationsUrl' must be set (or set 'revocation' => false to opt out explicitly).";
             if ($this->mode === 'enforce') {
@@ -237,7 +257,7 @@ class ClientTokenFilter extends ActionFilter
             $this->guard = new ResourceGuard(
                 $jwks,
                 $revocations,
-                new ScopeMapper($this->scopeOverrides),
+                new ScopeMapper($this->overrides()),
                 (string) $this->issuer,
                 (string) $this->audience,
                 $this->public,
@@ -246,5 +266,33 @@ class ClientTokenFilter extends ActionFilter
         }
 
         return $this->guard;
+    }
+
+    /**
+     * The effective overrides: the file (if any), then the inline map on top.
+     *
+     * @return array<string,string>
+     * @throws InvalidConfigException
+     */
+    public function overrides(): array
+    {
+        if ($this->overrides === null) {
+            $map = [];
+            try {
+                if ($this->scopeOverridesFile !== null && $this->scopeOverridesFile !== '') {
+                    $json = @file_get_contents((string) $this->scopeOverridesFile);
+                    if ($json === false) {
+                        throw new \InvalidArgumentException('cannot read the file');
+                    }
+                    $map = ScopeOverrides::fromJson($json);
+                }
+                $map = array_merge($map, ScopeOverrides::validate((array) $this->scopeOverrides));
+            } catch (\InvalidArgumentException $e) {
+                throw new InvalidConfigException('ClientTokenFilter: invalid scope overrides: ' . $e->getMessage());
+            }
+            $this->overrides = $map;
+        }
+
+        return $this->overrides;
     }
 }
