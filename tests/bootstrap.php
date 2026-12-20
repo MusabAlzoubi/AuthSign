@@ -93,3 +93,18 @@ function assertThrows(string $expectedClass, callable $fn, string $message = '')
     }
     throw new RuntimeException(sprintf('assertThrows: expected %s but nothing was thrown. %s', $expectedClass, $message));
 }
+
+/** Delete a test directory tree (files, sub-directories, links). */
+function rm_tree(string $path): void
+{
+    if (is_dir($path) && !is_link($path)) {
+        foreach (scandir($path) ?: [] as $entry) {
+            if ($entry !== '.' && $entry !== '..') {
+                rm_tree($path . '/' . $entry);
+            }
+        }
+        @rmdir($path);
+    } else {
+        @unlink($path);
+    }
+}

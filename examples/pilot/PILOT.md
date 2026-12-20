@@ -7,8 +7,8 @@ only once they are clean.
 
 Suggested pilot: **profession-certificate** (self-contained, low traffic).
 
-Prerequisites: the issuer running (`public/index.php`) with a signing key, and the
-admin panel running (`public/admin/index.php`). See the repo README and
+Prerequisites: the issuer running (`Web_Code/AuthSign/api/web`) with a signing key, and the
+admin dashboard running (`Web_Code/AuthSign/backend/web`). See `Web_Code/AuthSign/README.md` and
 `php examples/pilot/pilot.php` for the whole flow in one process.
 
 ---

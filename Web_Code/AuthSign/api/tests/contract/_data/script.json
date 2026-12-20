@@ -1,0 +1,1956 @@
+[
+    {
+        "name": "jwks",
+        "status": 200,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "keys": [
+                {
+                    "kty": "EC",
+                    "crv": "P-256",
+                    "use": "sig",
+                    "alg": "ES256",
+                    "kid": "{test-kid}",
+                    "x": "{ec-x:43}",
+                    "y": "{ec-y:43}"
+                }
+            ]
+        }
+    },
+    {
+        "name": "jwks with query",
+        "status": 200,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "keys": [
+                {
+                    "kty": "EC",
+                    "crv": "P-256",
+                    "use": "sig",
+                    "alg": "ES256",
+                    "kid": "{test-kid}",
+                    "x": "{ec-x:43}",
+                    "y": "{ec-y:43}"
+                }
+            ]
+        }
+    },
+    {
+        "name": "metadata",
+        "status": 200,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "issuer": "https://auth.test.invalid",
+            "token_endpoint": "https://auth.test.invalid/oauth/token",
+            "introspection_endpoint": "https://auth.test.invalid/oauth/introspect",
+            "jwks_uri": "https://auth.test.invalid/.well-known/jwks.json",
+            "grant_types_supported": [
+                "client_credentials"
+            ],
+            "token_endpoint_auth_methods_supported": [
+                "client_secret_basic",
+                "client_secret_post"
+            ],
+            "token_endpoint_auth_signing_alg_values_supported": [
+                "ES256"
+            ]
+        }
+    },
+    {
+        "name": "revocations",
+        "status": 200,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "revocations": {
+                "app-off": "{timestamp}"
+            },
+            "revoked_jtis": []
+        }
+    },
+    {
+        "name": "root",
+        "status": 404,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "not_found",
+            "error_description": "Unknown endpoint."
+        }
+    },
+    {
+        "name": "unknown",
+        "status": 404,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "not_found",
+            "error_description": "Unknown endpoint."
+        }
+    },
+    {
+        "name": "index.php alone",
+        "status": 404,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "not_found",
+            "error_description": "Unknown endpoint."
+        }
+    },
+    {
+        "name": "token via GET",
+        "status": 404,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "not_found",
+            "error_description": "Unknown endpoint."
+        }
+    },
+    {
+        "name": "token via PUT",
+        "status": 404,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "not_found",
+            "error_description": "Unknown endpoint."
+        }
+    },
+    {
+        "name": "token via DELETE",
+        "status": 404,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "not_found",
+            "error_description": "Unknown endpoint."
+        }
+    },
+    {
+        "name": "yii route syntax",
+        "status": 404,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "not_found",
+            "error_description": "Unknown endpoint."
+        }
+    },
+    {
+        "name": "yii controller path",
+        "status": 404,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "not_found",
+            "error_description": "Unknown endpoint."
+        }
+    },
+    {
+        "name": "yii error route",
+        "status": 404,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "not_found",
+            "error_description": "Unknown endpoint."
+        }
+    },
+    {
+        "name": "encoded path",
+        "status": 404,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "not_found",
+            "error_description": "Unknown endpoint."
+        }
+    },
+    {
+        "name": "token basic",
+        "status": 200,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "access_token": {
+                "header": {
+                    "alg": "ES256",
+                    "typ": "at+jwt",
+                    "kid": "{test-kid}"
+                },
+                "payload": {
+                    "aud": "hakeem-api",
+                    "client_id": "app-one",
+                    "exp": "iat+600",
+                    "iat": "IAT",
+                    "iss": "https://auth.test.invalid",
+                    "jti": "JTI(22)",
+                    "nbf": "NBF",
+                    "scope": "certificate:read hakeemi:read hakeemi:write",
+                    "sub": "app-one"
+                },
+                "segments": 3,
+                "sig_len": 86
+            },
+            "token_type": "Bearer",
+            "expires_in": 600,
+            "scope": "certificate:read hakeemi:read hakeemi:write"
+        }
+    },
+    {
+        "name": "token post auth + scope",
+        "status": 200,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "access_token": {
+                "header": {
+                    "alg": "ES256",
+                    "typ": "at+jwt",
+                    "kid": "{test-kid}"
+                },
+                "payload": {
+                    "aud": "hakeem-api",
+                    "client_id": "app-one",
+                    "exp": "iat+600",
+                    "iat": "IAT",
+                    "iss": "https://auth.test.invalid",
+                    "jti": "JTI(22)",
+                    "nbf": "NBF",
+                    "scope": "hakeemi:read",
+                    "sub": "app-one"
+                },
+                "segments": 3,
+                "sig_len": 86
+            },
+            "token_type": "Bearer",
+            "expires_in": 600,
+            "scope": "hakeemi:read"
+        }
+    },
+    {
+        "name": "token basic wins over post",
+        "status": 200,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "access_token": {
+                "header": {
+                    "alg": "ES256",
+                    "typ": "at+jwt",
+                    "kid": "{test-kid}"
+                },
+                "payload": {
+                    "aud": "hakeem-api",
+                    "client_id": "app-one",
+                    "exp": "iat+600",
+                    "iat": "IAT",
+                    "iss": "https://auth.test.invalid",
+                    "jti": "JTI(22)",
+                    "nbf": "NBF",
+                    "scope": "certificate:read hakeemi:read hakeemi:write",
+                    "sub": "app-one"
+                },
+                "segments": 3,
+                "sig_len": 86
+            },
+            "token_type": "Bearer",
+            "expires_in": 600,
+            "scope": "certificate:read hakeemi:read hakeemi:write"
+        }
+    },
+    {
+        "name": "invalid scope",
+        "status": 400,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_scope",
+            "error_description": "None of the requested scopes are permitted for this client."
+        }
+    },
+    {
+        "name": "unsupported grant",
+        "status": 400,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "unsupported_grant_type",
+            "error_description": "Unsupported grant_type."
+        }
+    },
+    {
+        "name": "no grant",
+        "status": 400,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "unsupported_grant_type",
+            "error_description": "Unsupported grant_type."
+        }
+    },
+    {
+        "name": "no credentials",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Missing client credentials."
+        }
+    },
+    {
+        "name": "basic not base64",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Missing client credentials."
+        }
+    },
+    {
+        "name": "basic without colon",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Missing client credentials."
+        }
+    },
+    {
+        "name": "basic empty secret",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Missing client credentials."
+        }
+    },
+    {
+        "name": "bearer scheme",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Missing client credentials."
+        }
+    },
+    {
+        "name": "disabled client",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "unknown client",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "json body",
+        "status": 400,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "unsupported_grant_type",
+            "error_description": "Unsupported grant_type."
+        }
+    },
+    {
+        "name": "trailing slash",
+        "status": 200,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "access_token": {
+                "header": {
+                    "alg": "ES256",
+                    "typ": "at+jwt",
+                    "kid": "{test-kid}"
+                },
+                "payload": {
+                    "aud": "hakeem-api",
+                    "client_id": "app-one",
+                    "exp": "iat+600",
+                    "iat": "IAT",
+                    "iss": "https://auth.test.invalid",
+                    "jti": "JTI(22)",
+                    "nbf": "NBF",
+                    "scope": "certificate:read hakeemi:read hakeemi:write",
+                    "sub": "app-one"
+                },
+                "segments": 3,
+                "sig_len": 86
+            },
+            "token_type": "Bearer",
+            "expires_in": 600,
+            "scope": "certificate:read hakeemi:read hakeemi:write"
+        }
+    },
+    {
+        "name": "many trailing slashes",
+        "status": 200,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "access_token": {
+                "header": {
+                    "alg": "ES256",
+                    "typ": "at+jwt",
+                    "kid": "{test-kid}"
+                },
+                "payload": {
+                    "aud": "hakeem-api",
+                    "client_id": "app-one",
+                    "exp": "iat+600",
+                    "iat": "IAT",
+                    "iss": "https://auth.test.invalid",
+                    "jti": "JTI(22)",
+                    "nbf": "NBF",
+                    "scope": "certificate:read hakeemi:read hakeemi:write",
+                    "sub": "app-one"
+                },
+                "segments": 3,
+                "sig_len": 86
+            },
+            "token_type": "Bearer",
+            "expires_in": 600,
+            "scope": "certificate:read hakeemi:read hakeemi:write"
+        }
+    },
+    {
+        "name": "index.php prefix",
+        "status": 200,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "access_token": {
+                "header": {
+                    "alg": "ES256",
+                    "typ": "at+jwt",
+                    "kid": "{test-kid}"
+                },
+                "payload": {
+                    "aud": "hakeem-api",
+                    "client_id": "app-one",
+                    "exp": "iat+600",
+                    "iat": "IAT",
+                    "iss": "https://auth.test.invalid",
+                    "jti": "JTI(22)",
+                    "nbf": "NBF",
+                    "scope": "certificate:read hakeemi:read hakeemi:write",
+                    "sub": "app-one"
+                },
+                "segments": 3,
+                "sig_len": 86
+            },
+            "token_type": "Bearer",
+            "expires_in": 600,
+            "scope": "certificate:read hakeemi:read hakeemi:write"
+        }
+    },
+    {
+        "name": "deep index.php prefix",
+        "status": 200,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "access_token": {
+                "header": {
+                    "alg": "ES256",
+                    "typ": "at+jwt",
+                    "kid": "{test-kid}"
+                },
+                "payload": {
+                    "aud": "hakeem-api",
+                    "client_id": "app-one",
+                    "exp": "iat+600",
+                    "iat": "IAT",
+                    "iss": "https://auth.test.invalid",
+                    "jti": "JTI(22)",
+                    "nbf": "NBF",
+                    "scope": "certificate:read hakeemi:read hakeemi:write",
+                    "sub": "app-one"
+                },
+                "segments": 3,
+                "sig_len": 86
+            },
+            "token_type": "Bearer",
+            "expires_in": 600,
+            "scope": "certificate:read hakeemi:read hakeemi:write"
+        }
+    },
+    {
+        "name": "double leading slash",
+        "status": 404,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "not_found",
+            "error_description": "Unknown endpoint."
+        }
+    },
+    {
+        "name": "_method field + override header",
+        "status": 200,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "access_token": {
+                "header": {
+                    "alg": "ES256",
+                    "typ": "at+jwt",
+                    "kid": "{test-kid}"
+                },
+                "payload": {
+                    "aud": "hakeem-api",
+                    "client_id": "app-one",
+                    "exp": "iat+600",
+                    "iat": "IAT",
+                    "iss": "https://auth.test.invalid",
+                    "jti": "JTI(22)",
+                    "nbf": "NBF",
+                    "scope": "certificate:read hakeemi:read hakeemi:write",
+                    "sub": "app-one"
+                },
+                "segments": 3,
+                "sig_len": 86
+            },
+            "token_type": "Bearer",
+            "expires_in": 600,
+            "scope": "certificate:read hakeemi:read hakeemi:write"
+        }
+    },
+    {
+        "name": "POST to GET endpoint + override",
+        "status": 404,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "not_found",
+            "error_description": "Unknown endpoint."
+        }
+    },
+    {
+        "name": "introspect valid",
+        "status": 200,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "active": true,
+            "aud": "hakeem-api",
+            "client_id": "app-one",
+            "exp": "iat+600",
+            "iat": "IAT",
+            "iss": "https://auth.test.invalid",
+            "jti": "JTI(22)",
+            "scope": "certificate:read hakeemi:read hakeemi:write",
+            "sub": "app-one",
+            "token_type": "Bearer"
+        }
+    },
+    {
+        "name": "introspect garbage",
+        "status": 200,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "active": false
+        }
+    },
+    {
+        "name": "introspect empty",
+        "status": 200,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "active": false
+        }
+    },
+    {
+        "name": "introspect unauthenticated",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "introspect wrong secret",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "introspect via GET",
+        "status": 404,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "not_found",
+            "error_description": "Unknown endpoint."
+        }
+    },
+    {
+        "name": "grant_type array",
+        "status": 400,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "unsupported_grant_type",
+            "error_description": "Unsupported grant_type."
+        }
+    },
+    {
+        "name": "credentials as arrays",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "credentials as keyed arrays",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "scope array",
+        "status": 400,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_scope",
+            "error_description": "None of the requested scopes are permitted for this client."
+        }
+    },
+    {
+        "name": "introspect token array",
+        "status": 200,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "active": false
+        }
+    },
+    {
+        "name": "introspect caller as arrays",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "empty body, no content type",
+        "status": 400,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "unsupported_grant_type",
+            "error_description": "Unsupported grant_type."
+        }
+    },
+    {
+        "name": "form body as text/plain",
+        "status": 400,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "unsupported_grant_type",
+            "error_description": "Unsupported grant_type."
+        }
+    },
+    {
+        "name": "multipart content type, form body",
+        "status": 400,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "unsupported_grant_type",
+            "error_description": "Unsupported grant_type."
+        }
+    },
+    {
+        "name": "oversized client_id",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "oversized scope",
+        "status": 400,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_scope",
+            "error_description": "None of the requested scopes are permitted for this client."
+        }
+    },
+    {
+        "name": "victim failure 0",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "victim failure 1",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "victim failure 2",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "victim failure 3",
+        "status": 429,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "Retry-After: {1..window}",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "temporarily_unavailable",
+            "error_description": "Too many requests; slow down."
+        }
+    },
+    {
+        "name": "victim correct secret after failures",
+        "status": 200,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "access_token": {
+                "header": {
+                    "alg": "ES256",
+                    "typ": "at+jwt",
+                    "kid": "{test-kid}"
+                },
+                "payload": {
+                    "aud": "hakeem-api",
+                    "client_id": "victim-app",
+                    "exp": "iat+600",
+                    "iat": "IAT",
+                    "iss": "https://auth.test.invalid",
+                    "jti": "JTI(22)",
+                    "nbf": "NBF",
+                    "scope": "hakeemi:read hakeemi:write",
+                    "sub": "victim-app"
+                },
+                "segments": 3,
+                "sig_len": 86
+            },
+            "token_type": "Bearer",
+            "expires_in": 600,
+            "scope": "hakeemi:read hakeemi:write"
+        }
+    },
+    {
+        "name": "app-one issue 0",
+        "status": 200,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "access_token": {
+                "header": {
+                    "alg": "ES256",
+                    "typ": "at+jwt",
+                    "kid": "{test-kid}"
+                },
+                "payload": {
+                    "aud": "hakeem-api",
+                    "client_id": "app-one",
+                    "exp": "iat+600",
+                    "iat": "IAT",
+                    "iss": "https://auth.test.invalid",
+                    "jti": "JTI(22)",
+                    "nbf": "NBF",
+                    "scope": "certificate:read hakeemi:read hakeemi:write",
+                    "sub": "app-one"
+                },
+                "segments": 3,
+                "sig_len": 86
+            },
+            "token_type": "Bearer",
+            "expires_in": 600,
+            "scope": "certificate:read hakeemi:read hakeemi:write"
+        }
+    },
+    {
+        "name": "app-one issue 1",
+        "status": 200,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "access_token": {
+                "header": {
+                    "alg": "ES256",
+                    "typ": "at+jwt",
+                    "kid": "{test-kid}"
+                },
+                "payload": {
+                    "aud": "hakeem-api",
+                    "client_id": "app-one",
+                    "exp": "iat+600",
+                    "iat": "IAT",
+                    "iss": "https://auth.test.invalid",
+                    "jti": "JTI(22)",
+                    "nbf": "NBF",
+                    "scope": "certificate:read hakeemi:read hakeemi:write",
+                    "sub": "app-one"
+                },
+                "segments": 3,
+                "sig_len": 86
+            },
+            "token_type": "Bearer",
+            "expires_in": 600,
+            "scope": "certificate:read hakeemi:read hakeemi:write"
+        }
+    },
+    {
+        "name": "app-one issue 2",
+        "status": 200,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "access_token": {
+                "header": {
+                    "alg": "ES256",
+                    "typ": "at+jwt",
+                    "kid": "{test-kid}"
+                },
+                "payload": {
+                    "aud": "hakeem-api",
+                    "client_id": "app-one",
+                    "exp": "iat+600",
+                    "iat": "IAT",
+                    "iss": "https://auth.test.invalid",
+                    "jti": "JTI(22)",
+                    "nbf": "NBF",
+                    "scope": "certificate:read hakeemi:read hakeemi:write",
+                    "sub": "app-one"
+                },
+                "segments": 3,
+                "sig_len": 86
+            },
+            "token_type": "Bearer",
+            "expires_in": 600,
+            "scope": "certificate:read hakeemi:read hakeemi:write"
+        }
+    },
+    {
+        "name": "app-one issue 3",
+        "status": 200,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "access_token": {
+                "header": {
+                    "alg": "ES256",
+                    "typ": "at+jwt",
+                    "kid": "{test-kid}"
+                },
+                "payload": {
+                    "aud": "hakeem-api",
+                    "client_id": "app-one",
+                    "exp": "iat+600",
+                    "iat": "IAT",
+                    "iss": "https://auth.test.invalid",
+                    "jti": "JTI(22)",
+                    "nbf": "NBF",
+                    "scope": "certificate:read hakeemi:read hakeemi:write",
+                    "sub": "app-one"
+                },
+                "segments": 3,
+                "sig_len": 86
+            },
+            "token_type": "Bearer",
+            "expires_in": 600,
+            "scope": "certificate:read hakeemi:read hakeemi:write"
+        }
+    },
+    {
+        "name": "app-one issue 4",
+        "status": 429,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "Retry-After: {1..window}",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "temporarily_unavailable",
+            "error_description": "Too many requests; slow down."
+        }
+    },
+    {
+        "name": "app-one issue 5",
+        "status": 429,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "Retry-After: {1..window}",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "temporarily_unavailable",
+            "error_description": "Too many requests; slow down."
+        }
+    },
+    {
+        "name": "ip budget 0",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "ip budget 1",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "ip budget 2",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "ip budget 3",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "ip budget 4",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "ip budget 5",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "ip budget 6",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "ip budget 7",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "ip budget 8",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "ip budget 9",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "ip budget 10",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "ip budget 11",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "ip budget 12",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "ip budget 13",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "ip budget 14",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "ip budget 15",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "ip budget 16",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "ip budget 17",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "ip budget 18",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "ip budget 19",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "ip budget 20",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "ip budget 21",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "ip budget 22",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "ip budget 23",
+        "status": 401,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "WWW-Authenticate: Basic realm=\"authsign\"",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "invalid_client",
+            "error_description": "Client authentication failed."
+        }
+    },
+    {
+        "name": "ip budget 24",
+        "status": 429,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "Retry-After: {1..window}",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "temporarily_unavailable",
+            "error_description": "Too many requests; slow down."
+        }
+    },
+    {
+        "name": "ip budget 25",
+        "status": 429,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "Retry-After: {1..window}",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "temporarily_unavailable",
+            "error_description": "Too many requests; slow down."
+        }
+    },
+    {
+        "name": "ip budget 26",
+        "status": 429,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "Retry-After: {1..window}",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "temporarily_unavailable",
+            "error_description": "Too many requests; slow down."
+        }
+    },
+    {
+        "name": "ip budget 27",
+        "status": 429,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "Retry-After: {1..window}",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "temporarily_unavailable",
+            "error_description": "Too many requests; slow down."
+        }
+    },
+    {
+        "name": "ip budget 28",
+        "status": 429,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "Retry-After: {1..window}",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "temporarily_unavailable",
+            "error_description": "Too many requests; slow down."
+        }
+    },
+    {
+        "name": "ip budget 29",
+        "status": 429,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "Retry-After: {1..window}",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "temporarily_unavailable",
+            "error_description": "Too many requests; slow down."
+        }
+    },
+    {
+        "name": "ip budget 30",
+        "status": 429,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "Retry-After: {1..window}",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "temporarily_unavailable",
+            "error_description": "Too many requests; slow down."
+        }
+    },
+    {
+        "name": "ip budget 31",
+        "status": 429,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "Retry-After: {1..window}",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "temporarily_unavailable",
+            "error_description": "Too many requests; slow down."
+        }
+    },
+    {
+        "name": "ip budget 32",
+        "status": 429,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "Retry-After: {1..window}",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "temporarily_unavailable",
+            "error_description": "Too many requests; slow down."
+        }
+    },
+    {
+        "name": "ip budget 33",
+        "status": 429,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "Retry-After: {1..window}",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "temporarily_unavailable",
+            "error_description": "Too many requests; slow down."
+        }
+    },
+    {
+        "name": "ip budget 34",
+        "status": 429,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "Retry-After: {1..window}",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "temporarily_unavailable",
+            "error_description": "Too many requests; slow down."
+        }
+    },
+    {
+        "name": "ip budget 35",
+        "status": 429,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "Retry-After: {1..window}",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "temporarily_unavailable",
+            "error_description": "Too many requests; slow down."
+        }
+    },
+    {
+        "name": "ip budget 36",
+        "status": 429,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "Retry-After: {1..window}",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "temporarily_unavailable",
+            "error_description": "Too many requests; slow down."
+        }
+    },
+    {
+        "name": "ip budget 37",
+        "status": 429,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "Retry-After: {1..window}",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "temporarily_unavailable",
+            "error_description": "Too many requests; slow down."
+        }
+    },
+    {
+        "name": "ip budget 38",
+        "status": 429,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "Retry-After: {1..window}",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "temporarily_unavailable",
+            "error_description": "Too many requests; slow down."
+        }
+    },
+    {
+        "name": "ip budget 39",
+        "status": 429,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "Retry-After: {1..window}",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "temporarily_unavailable",
+            "error_description": "Too many requests; slow down."
+        }
+    },
+    {
+        "name": "introspect over ip limit",
+        "status": 429,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "Retry-After: {1..window}",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "error": "temporarily_unavailable",
+            "error_description": "Too many requests; slow down."
+        }
+    },
+    {
+        "name": "jwks still served over ip limit",
+        "status": 200,
+        "headers": [
+            "Cache-Control: no-store",
+            "Connection: close",
+            "Content-Type: application/json; charset=utf-8",
+            "Pragma: no-cache",
+            "X-Content-Type-Options: nosniff"
+        ],
+        "body": {
+            "keys": [
+                {
+                    "kty": "EC",
+                    "crv": "P-256",
+                    "use": "sig",
+                    "alg": "ES256",
+                    "kid": "{test-kid}",
+                    "x": "{ec-x:43}",
+                    "y": "{ec-y:43}"
+                }
+            ]
+        }
+    }
+]
