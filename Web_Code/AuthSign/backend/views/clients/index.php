@@ -6,15 +6,16 @@ use backend\components\Ui;
 $this->title = Ui::t('Clients');
 $canWrite = $this->context->canWrite();
 ?>
-<div class="row between">
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
 <div><h1><?= Ui::e(Ui::t('Clients')) ?></h1><p class="sub"><?= Ui::e(Ui::t('Registered applications: {n}', ['n' => count($clients)])) ?></p></div>
-<?php if ($canWrite): ?><a class="btn" href="<?= Ui::e(Ui::url('/clients/new')) ?>">+ <?= Ui::e(Ui::t('New client')) ?></a><?php endif; ?>
+<?php if ($canWrite): ?><a class="btn btn-primary" href="<?= Ui::e(Ui::url('/clients/new')) ?>">+ <?= Ui::e(Ui::t('New client')) ?></a><?php endif; ?>
 </div>
 
 <?php if ($clients === []): ?>
-<div class="card muted"><?= Ui::e(Ui::t('No clients yet. Create one to issue it a secret.')) ?></div>
+<div class="card card-body mb-3 text-body-secondary"><?= Ui::e(Ui::t('No clients yet. Create one to issue it a secret.')) ?></div>
 <?php else: ?>
-<table>
+<div class="table-responsive">
+<table class="table table-hover align-middle">
 <thead><tr><th><?= Ui::e(Ui::t('Client')) ?></th><th><?= Ui::e(Ui::t('Scopes')) ?></th><th><?= Ui::e(Ui::t('TTL')) ?></th><th><?= Ui::e(Ui::t('Secrets')) ?></th><th><?= Ui::e(Ui::t('Status')) ?></th></tr></thead>
 <tbody>
 <?php foreach ($clients as $c): ?>
@@ -28,4 +29,5 @@ $canWrite = $this->context->canWrite();
 <?php endforeach; ?>
 </tbody>
 </table>
+</div>
 <?php endif; ?>

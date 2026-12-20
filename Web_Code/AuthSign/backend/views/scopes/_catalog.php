@@ -34,7 +34,7 @@ $hintId = $prefix . '-ephint';
 <div class="sc-tools" hidden>
 <div class="sc-search">
 <label for="<?= Ui::e($prefix) ?>-q" class="sc-search-l"><?= Ui::e(Ui::t('Search permissions')) ?></label>
-<input id="<?= Ui::e($prefix) ?>-q" class="sc-q" type="search" autocomplete="off" spellcheck="false" placeholder="<?= Ui::e(Ui::t('Module, path, summary, route or method — press / to search')) ?>" aria-describedby="<?= Ui::e($prefix) ?>-count">
+<input id="<?= Ui::e($prefix) ?>-q" class="form-control sc-q" type="search" autocomplete="off" spellcheck="false" placeholder="<?= Ui::e(Ui::t('Module, path, summary, route or method — press / to search')) ?>" aria-describedby="<?= Ui::e($prefix) ?>-count">
 <p id="<?= Ui::e($prefix) ?>-count" class="sc-count small muted" role="status" aria-live="polite"></p>
 </div>
 <div class="sc-filters" role="group" aria-label="<?= Ui::e(Ui::t('Filter endpoints')) ?>">
@@ -44,13 +44,13 @@ $hintId = $prefix . '-ephint';
 <button type="button" class="sc-f" data-f="write" aria-pressed="false"><?= Ui::e(Ui::t('Write (non-GET)')) ?></button>
 <button type="button" class="sc-f" data-f="unlinked" aria-pressed="false"><?= Ui::e(Ui::t('Not linked')) ?></button>
 <?php if (count($methods) > 1): ?>
-<span class="sc-sel"><select class="sc-m" dir="ltr" aria-label="<?= Ui::e(Ui::t('HTTP method')) ?>">
+<span class="sc-sel"><select class="form-select sc-m" dir="ltr" aria-label="<?= Ui::e(Ui::t('HTTP method')) ?>">
 <option value=""><?= Ui::e(Ui::t('Any method')) ?></option>
 <?php foreach (array_keys($methods) as $method): ?><option value="<?= Ui::e($method) ?>"><?= Ui::e($method) ?></option><?php endforeach; ?>
 </select></span>
 <?php endif; ?>
 <?php if (count($versions) > 1): ?>
-<span class="sc-sel"><select class="sc-v" dir="ltr" aria-label="<?= Ui::e(Ui::t('Version')) ?>">
+<span class="sc-sel"><select class="form-select sc-v" dir="ltr" aria-label="<?= Ui::e(Ui::t('Version')) ?>">
 <option value=""><?= Ui::e(Ui::t('All versions')) ?></option>
 <?php foreach ($versions as $v): ?>
 <option value="<?= Ui::e($v) ?>"><?= Ui::e($v) ?></option>
@@ -58,8 +58,8 @@ $hintId = $prefix . '-ephint';
 </select></span>
 <?php endif; ?>
 <span class="sc-btns">
-<button type="button" class="btn ghost sm sc-expand"><?= Ui::e(Ui::t('Expand all')) ?></button>
-<button type="button" class="btn ghost sm sc-collapse"><?= Ui::e(Ui::t('Collapse all')) ?></button>
+<button type="button" class="btn btn-outline-secondary btn-sm sc-expand"><?= Ui::e(Ui::t('Expand all')) ?></button>
+<button type="button" class="btn btn-outline-secondary btn-sm sc-collapse"><?= Ui::e(Ui::t('Collapse all')) ?></button>
 </span>
 </div>
 </div>

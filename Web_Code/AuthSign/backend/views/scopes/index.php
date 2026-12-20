@@ -6,20 +6,20 @@ use backend\components\Ui;
 $this->title = Ui::t('Scope catalog');
 $canWrite = $this->context->canWrite();
 ?>
-<div class="row between">
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
 <div>
 <h1><?= Ui::e(Ui::t('Scope catalog')) ?></h1>
 <p class="sub"><?= Ui::e(Ui::t('Modules and endpoints of the API, and the scope each endpoint needs. A module:write scope also grants module:read.')) ?></p>
 </div>
-<div class="row">
-<a class="btn ghost" href="<?= Ui::e(Ui::url('/scopes/overrides')) ?>"><?= Ui::e(Ui::t('Route overrides')) ?></a>
+<div class="d-flex flex-wrap align-items-center gap-2">
+<a class="btn btn-outline-secondary" href="<?= Ui::e(Ui::url('/scopes/overrides')) ?>"><?= Ui::e(Ui::t('Route overrides')) ?></a>
 <?php if ($canWrite): ?>
-<a class="btn" href="<?= Ui::e(Ui::url('/scopes/import')) ?>"><?= Ui::e(Ui::t('Import')) ?></a>
+<a class="btn btn-primary" href="<?= Ui::e(Ui::url('/scopes/import')) ?>"><?= Ui::e(Ui::t('Import')) ?></a>
 <?php endif; ?>
 </div>
 </div>
 <?php if ($catalog->isEmpty()): ?>
-<div class="card">
+<div class="card card-body mb-3">
 <p><?= Ui::e(Ui::t('The scope catalog is empty.')) ?></p>
 <p class="muted small"><?= Ui::e(Ui::t('An admin imports it from the API\'s OpenAPI file (swagger.json) on the Import page, or with ./yii scope-catalog/import.')) ?></p>
 </div>

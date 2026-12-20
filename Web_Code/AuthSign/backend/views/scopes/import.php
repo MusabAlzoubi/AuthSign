@@ -36,7 +36,7 @@ $reason = static function (string $r): string {
 <p class="sub"><?= Ui::e(Ui::t('Upload the API\'s OpenAPI JSON (e.g. swagger.json). The import replaces the whole catalog. Clients\' scopes are not changed.')) ?></p>
 
 <?php if ($report !== null): ?>
-<div class="card sc-report" role="status">
+<div class="card card-body mb-3 sc-report" role="status">
 <h2><?= Ui::e(Ui::t('Import report')) ?></h2>
 <dl class="kv">
 <dt><?= Ui::e(Ui::t('Source:')) ?></dt><dd><code dir="ltr"><?= Ui::e($report['source']) ?></code></dd>
@@ -53,7 +53,7 @@ $reason = static function (string $r): string {
 <?php endif; ?>
 </dl>
 <?php if ($report['clients_outside'] !== []): ?>
-<div class="flash err"><?= Ui::e(Ui::t('These clients have scopes whose module is not in the new catalog (nothing was changed; review them):')) ?></div>
+<div class="alert alert-warning" role="alert"><?= Ui::e(Ui::t('These clients have scopes whose module is not in the new catalog (nothing was changed; review them):')) ?></div>
 <ul class="plain">
 <?php foreach ($report['clients_outside'] as $client => $scopes): ?>
 <li><a href="<?= Ui::e(Ui::url('/clients/' . rawurlencode((string) $client))) ?>"><code><?= Ui::e($client) ?></code></a> — <span dir="ltr"><?php foreach ($scopes as $s): ?><code class="chip warn"><?= Ui::e($s) ?></code> <?php endforeach; ?></span></li>
@@ -65,8 +65,8 @@ $reason = static function (string $r): string {
 <?php endif; ?>
 <?php foreach (['skipped' => Ui::t('Skipped paths (not imported)'), 'warnings' => Ui::t('Imported with warnings')] as $list => $title): if ($report[$list] === []) { continue; } ?>
 <h3><?= Ui::e($title) ?><?php if ((int) $report[$list === 'skipped' ? 'skipped_count' : 'warning_count'] > count($report[$list])): ?> <span class="muted small">(<?= Ui::e(Ui::t('first {n} shown', ['n' => count($report[$list])])) ?>)</span><?php endif; ?></h3>
-<div class="scroll">
-<table>
+<div class="table-responsive">
+<table class="table table-hover align-middle">
 <thead><tr><th><?= Ui::e(Ui::t('Method')) ?></th><th><?= Ui::e(Ui::t('Path')) ?></th><th><?= Ui::e(Ui::t('Reason')) ?></th></tr></thead>
 <tbody>
 <?php foreach ($report[$list] as $row): ?>
@@ -76,18 +76,18 @@ $reason = static function (string $r): string {
 </table>
 </div>
 <?php endforeach; ?>
-<p><a class="btn sm" href="<?= Ui::e(Ui::url('/scopes')) ?>"><?= Ui::e(Ui::t('Browse the catalog')) ?></a></p>
+<p><a class="btn btn-primary btn-sm" href="<?= Ui::e(Ui::url('/scopes')) ?>"><?= Ui::e(Ui::t('Browse the catalog')) ?></a></p>
 </div>
 <?php endif; ?>
 
-<div class="card medium">
+<div class="card card-body mb-3 medium">
 <form method="post" action="<?= Ui::e(Ui::url('/scopes/import')) ?>" enctype="multipart/form-data" data-confirm="<?= Ui::e(Ui::t('Replace the whole scope catalog with this file?')) ?>">
 <?= Ui::csrf() ?>
-<label for="catalog-file"><?= Ui::e(Ui::t('OpenAPI JSON file')) ?></label>
+<label class="form-label" for="catalog-file"><?= Ui::e(Ui::t('OpenAPI JSON file')) ?></label>
 <input id="catalog-file" type="file" name="<?= Ui::e(ScopesController::FIELD) ?>" accept=".json,application/json" required>
-<small class="hint"><?= Ui::e(Ui::t('OpenAPI 3.x or Swagger 2.0, JSON only, at most {n} KB. The module of each path is the segment after index.php (lowercased), as the API guard sees it.', ['n' => intdiv($maxBytes, 1024)])) ?></small>
-<div class="actions"><button class="btn" type="submit"><?= Ui::e(Ui::t('Import')) ?></button>
-<a class="btn ghost" href="<?= Ui::e(Ui::url('/scopes')) ?>"><?= Ui::e(Ui::t('Cancel')) ?></a></div>
+<small class="form-text"><?= Ui::e(Ui::t('OpenAPI 3.x or Swagger 2.0, JSON only, at most {n} KB. The module of each path is the segment after index.php (lowercased), as the API guard sees it.', ['n' => intdiv($maxBytes, 1024)])) ?></small>
+<div class="actions"><button class="btn btn-primary" type="submit"><?= Ui::e(Ui::t('Import')) ?></button>
+<a class="btn btn-outline-secondary" href="<?= Ui::e(Ui::url('/scopes')) ?>"><?= Ui::e(Ui::t('Cancel')) ?></a></div>
 </form>
 </div>
 <?php if (!$catalog->isEmpty()): ?>

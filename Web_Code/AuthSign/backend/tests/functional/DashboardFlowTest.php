@@ -178,7 +178,7 @@ final class DashboardFlowTest extends DashboardTestCase
         $this->submit($http, $page, '/clients/life-app/disable');
         $page = $http->get('/clients/life-app');
         $this->assertStringContainsString('Client disabled.', self::flashText($page));
-        $this->assertStringContainsString('pill off', $page->body);
+        $this->assertStringContainsString('badge rounded-pill text-bg-secondary', $page->body);
         $this->assertNotNull(TestEnv::pdo()->query("SELECT revoked_before FROM clients WHERE id = 'life-app'")->fetchColumn());
 
         $this->submit($http, $page, '/clients/life-app/delete');

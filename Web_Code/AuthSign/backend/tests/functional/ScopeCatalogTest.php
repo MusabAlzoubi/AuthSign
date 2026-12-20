@@ -62,7 +62,7 @@ final class ScopeCatalogTest extends DashboardTestCase
         $http = $this->as('root', self::ADMIN_PW);
         $page = $http->get('/clients/new');
         $this->assertSame(200, $page->status);
-        $this->assertStringContainsString('<textarea id="scopes" name="scopes"', $page->body);
+        $this->assertStringContainsString('<textarea class="form-control" id="scopes" name="scopes"', $page->body);
         $this->assertStringNotContainsString('sc-picker', $page->body);
         $this->assertStringContainsString('Import a scope catalog to pick scopes from a list.', $page->body);
         $this->assertStringContainsString('The scope catalog is empty.', $http->get('/scopes')->body);
@@ -198,7 +198,7 @@ final class ScopeCatalogTest extends DashboardTestCase
         $this->assertSeeOther($this->import($admin, self::fixture()), '/scopes/import');
         $form = $admin->get('/clients/new');
         $this->assertStringContainsString('class="sc-picker" hidden', $form->body);
-        $this->assertStringContainsString('<textarea id="scopes" name="scopes"', $form->body, 'the textarea stays the form field (no-JS fallback)');
+        $this->assertStringContainsString('<textarea class="form-control" id="scopes" name="scopes"', $form->body, 'the textarea stays the form field (no-JS fallback)');
         $this->assertStringContainsString('data-max="200"', $form->body);
 
         // What the picker writes into the textarea: catalog scopes, write+read, a custom scope.

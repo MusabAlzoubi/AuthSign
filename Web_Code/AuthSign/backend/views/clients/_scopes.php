@@ -15,10 +15,10 @@ use backend\components\Ui;
 
 $hasCatalog = !$catalog->isEmpty();
 ?>
-<label for="scopes" id="scopes-label"><?= Ui::e(Ui::t('Allowed scopes')) ?></label>
+<label class="form-label" for="scopes" id="scopes-label"><?= Ui::e(Ui::t('Allowed scopes')) ?></label>
 <div class="sc-fallback">
-<textarea id="scopes" name="scopes" placeholder="orders:read orders:write stock:read" dir="ltr"><?= Ui::e($value) ?></textarea>
-<small class="hint"><?= Ui::e(Ui::t('Space- or newline-separated. Each is module:read or module:write (the whole module), or an endpoint route module/controller/action (that one endpoint only).')) ?>
+<textarea class="form-control" id="scopes" name="scopes" placeholder="orders:read orders:write stock:read" dir="ltr"><?= Ui::e($value) ?></textarea>
+<small class="form-text"><?= Ui::e(Ui::t('Space- or newline-separated. Each is module:read or module:write (the whole module), or an endpoint route module/controller/action (that one endpoint only).')) ?>
 <?php if (!$hasCatalog): ?>
 <?php if ($this->context->canWrite()): ?><a href="<?= Ui::e(Ui::url('/scopes/import')) ?>"><?= Ui::e(Ui::t('Import a scope catalog to pick scopes from a list.')) ?></a><?php endif; ?>
 <?php endif; ?></small>
@@ -50,17 +50,17 @@ $hasCatalog = !$catalog->isEmpty();
 <p class="sc-writewarn small" hidden></p>
 <p class="sc-note small" role="status" aria-live="polite"></p>
 <div class="sc-quick">
-<button type="button" class="btn ghost sm sc-review" aria-pressed="false"><?= Ui::e(Ui::t('Review selection')) ?></button>
-<button type="button" class="btn ghost sm sc-allread"><?= Ui::e(Ui::t('Select all read')) ?></button>
-<button type="button" class="btn ghost sm sc-clear"><?= Ui::e(Ui::t('Clear')) ?></button>
+<button type="button" class="btn btn-outline-secondary btn-sm sc-review" aria-pressed="false"><?= Ui::e(Ui::t('Review selection')) ?></button>
+<button type="button" class="btn btn-outline-secondary btn-sm sc-allread"><?= Ui::e(Ui::t('Select all read')) ?></button>
+<button type="button" class="btn btn-outline-secondary btn-sm sc-clear"><?= Ui::e(Ui::t('Clear')) ?></button>
 </div>
 </div>
 <details class="sc-adv">
 <summary><?= Ui::e(Ui::t('Advanced: custom scope (not in the catalog)')) ?></summary>
 <p class="muted small"><?= Ui::e(Ui::t('For a module or guard route the catalog does not list yet: module:read, module:write or module/controller/action. It is checked by the same rule as on the server.')) ?></p>
-<div class="row">
-<input id="scopes-custom" class="sc-custom" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="module:read · module/controller/action" aria-label="<?= Ui::e(Ui::t('Custom scope')) ?>" aria-describedby="scopes-custom-msg">
-<button type="button" class="btn ghost sm sc-add"><?= Ui::e(Ui::t('Add')) ?></button>
+<div class="d-flex flex-wrap align-items-center gap-2">
+<input id="scopes-custom" class="form-control sc-custom" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="module:read · module/controller/action" aria-label="<?= Ui::e(Ui::t('Custom scope')) ?>" aria-describedby="scopes-custom-msg">
+<button type="button" class="btn btn-outline-secondary btn-sm sc-add"><?= Ui::e(Ui::t('Add')) ?></button>
 </div>
 <p id="scopes-custom-msg" class="sc-msg small" role="status"></p>
 </details>
