@@ -30,43 +30,43 @@ $sortLink = static function (string $col, string $label) use ($f, $q): string {
         . ($on ? ' aria-sort="' . ($f['dir'] === 'desc' ? 'descending' : 'ascending') . '"' : '') . '>' . Ui::e($label) . $arrow . '</a>';
 };
 ?>
-<div class="row between">
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
 <div><h1><?= Ui::e(Ui::t('Tokens')) ?></h1><p class="sub"><?= Ui::e(Ui::t('Every issued access token, by its id (jti). The token itself is never stored.')) ?></p></div>
-<?php if ($isAdmin && $result !== null): ?><a class="btn ghost" href="<?= Ui::e(str_replace('/tokens?', '/tokens/export?', $q(['page' => null]))) ?>"><?= Ui::e(Ui::t('Export CSV')) ?></a><?php endif; ?>
+<?php if ($isAdmin && $result !== null): ?><a class="btn btn-outline-secondary" href="<?= Ui::e(str_replace('/tokens?', '/tokens/export?', $q(['page' => null]))) ?>"><?= Ui::e(Ui::t('Export CSV')) ?></a><?php endif; ?>
 </div>
 
-<form class="card filters" method="get" action="<?= Ui::e(Ui::url('/tokens')) ?>" role="search">
+<form class="card card-body mb-3 filters" method="get" action="<?= Ui::e(Ui::url('/tokens')) ?>" role="search">
 <?php if ($f['per'] !== 50): ?><input type="hidden" name="per" value="<?= (int) $f['per'] ?>"><?php endif; ?>
 <div class="fgrid">
-<div><label for="f-client"><?= Ui::e(Ui::t('Client')) ?></label>
-<select id="f-client" name="client"><option value=""><?= Ui::e(Ui::t('All clients')) ?></option>
+<div><label class="form-label" for="f-client"><?= Ui::e(Ui::t('Client')) ?></label>
+<select class="form-select" id="f-client" name="client"><option value=""><?= Ui::e(Ui::t('All clients')) ?></option>
 <?php foreach ($clients as $cid): ?><option value="<?= Ui::e($cid) ?>"<?= $cid === $f['client'] ? ' selected' : '' ?>><?= Ui::e($cid) ?></option><?php endforeach; ?>
 <?php if ($f['client'] !== '' && !in_array($f['client'], $clients, true)): ?><option value="<?= Ui::e($f['client']) ?>" selected><?= Ui::e($f['client']) ?></option><?php endif; ?>
 </select></div>
-<div><label for="f-status"><?= Ui::e(Ui::t('Status')) ?></label>
-<select id="f-status" name="status">
+<div><label class="form-label" for="f-status"><?= Ui::e(Ui::t('Status')) ?></label>
+<select class="form-select" id="f-status" name="status">
 <option value=""><?= Ui::e(Ui::t('Any')) ?></option>
 <?php foreach (['active', 'expired', 'revoked'] as $s): ?><option value="<?= $s ?>"<?= $f['status'] === $s ? ' selected' : '' ?>><?= Ui::e(Ui::t($s)) ?></option><?php endforeach; ?>
 </select></div>
-<div><label for="f-from"><?= Ui::e(Ui::t('Issued from')) ?></label><input id="f-from" type="date" name="from" value="<?= Ui::e($base['from']) ?>" dir="ltr"></div>
-<div><label for="f-to"><?= Ui::e(Ui::t('to')) ?></label><input id="f-to" type="date" name="to" value="<?= Ui::e($base['to']) ?>" dir="ltr"></div>
-<div><label for="f-scope"><?= Ui::e(Ui::t('Scope contains')) ?></label><input id="f-scope" type="text" name="scope" value="<?= Ui::e($f['scope']) ?>" dir="ltr" placeholder="adt:read"></div>
-<div><label for="f-jti"><?= Ui::e(Ui::t('Token id (jti) starts with')) ?></label><input id="f-jti" type="text" name="jti" value="<?= Ui::e($f['jti']) ?>" dir="ltr"></div>
+<div><label class="form-label" for="f-from"><?= Ui::e(Ui::t('Issued from')) ?></label><input class="form-control" id="f-from" type="date" name="from" value="<?= Ui::e($base['from']) ?>" dir="ltr"></div>
+<div><label class="form-label" for="f-to"><?= Ui::e(Ui::t('to')) ?></label><input class="form-control" id="f-to" type="date" name="to" value="<?= Ui::e($base['to']) ?>" dir="ltr"></div>
+<div><label class="form-label" for="f-scope"><?= Ui::e(Ui::t('Scope contains')) ?></label><input class="form-control" id="f-scope" type="text" name="scope" value="<?= Ui::e($f['scope']) ?>" dir="ltr" placeholder="adt:read"></div>
+<div><label class="form-label" for="f-jti"><?= Ui::e(Ui::t('Token id (jti) starts with')) ?></label><input class="form-control" id="f-jti" type="text" name="jti" value="<?= Ui::e($f['jti']) ?>" dir="ltr"></div>
 </div>
 <input type="hidden" name="sort" value="<?= Ui::e($f['sort']) ?>"><input type="hidden" name="dir" value="<?= Ui::e($f['dir']) ?>">
-<div class="row actions"><button class="btn sm" type="submit"><?= Ui::e(Ui::t('Filter')) ?></button><a class="btn ghost sm" href="<?= Ui::e(Ui::url('/tokens')) ?>"><?= Ui::e(Ui::t('Reset')) ?></a>
+<div class="d-flex flex-wrap align-items-center gap-2 actions"><button class="btn btn-primary btn-sm" type="submit"><?= Ui::e(Ui::t('Filter')) ?></button><a class="btn btn-outline-secondary btn-sm" href="<?= Ui::e(Ui::url('/tokens')) ?>"><?= Ui::e(Ui::t('Reset')) ?></a>
 <span class="muted small"><?= Ui::e(Ui::t('At most {n} days at a time.', ['n' => \common\components\Insights::MAX_RANGE_DAYS])) ?></span></div>
 </form>
 
 <?php if ($result === null): ?>
-<div class="card sc-warn"><?= Ui::e(Ui::t('Token and failure statistics need the database store and migration 007 (./yii migrate).')) ?></div>
+<div class="card card-body mb-3 sc-warn"><?= Ui::e(Ui::t('Token and failure statistics need the database store and migration 007 (./yii migrate).')) ?></div>
 <?php elseif ($result['rows'] === []): ?>
-<div class="card muted"><?= Ui::e(Ui::t('No tokens match these filters.')) ?></div>
+<div class="card card-body mb-3 text-body-secondary"><?= Ui::e(Ui::t('No tokens match these filters.')) ?></div>
 <?php else: ?>
 <p class="muted small"><?= Ui::e(Ui::t('{n} token(s) match.', ['n' => number_format($result['total']) . ($result['capped'] ? '+' : '')])) ?>
 <?= Ui::e(Ui::t('Single-token revocations still listed for the guards: limit {cap}.', ['cap' => $cap])) ?></p>
-<div class="scroll">
-<table class="grid">
+<div class="table-responsive">
+<table class="table table-hover align-middle grid">
 <thead><tr>
 <th><?= Ui::e(Ui::t('Token id (jti)')) ?></th>
 <th><?= $sortLink('client_id', Ui::t('Client')) ?></th>

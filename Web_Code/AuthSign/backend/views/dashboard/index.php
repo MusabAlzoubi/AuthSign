@@ -98,19 +98,19 @@ $link = static function (array $r) use ($isAdmin): string {
     return '/audit';
 };
 ?>
-<div class="row between">
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
 <div><h1><?= Ui::e(Ui::t('Dashboard')) ?></h1><p class="sub"><?= Ui::e(Ui::t('Overview of clients, tokens and security events. Times are UTC.')) ?></p></div>
-<?php if ($isAdmin): ?><a class="btn" href="<?= Ui::e(Ui::url('/clients/new')) ?>">+ <?= Ui::e(Ui::t('New client')) ?></a><?php endif; ?>
+<?php if ($isAdmin): ?><a class="btn btn-primary" href="<?= Ui::e(Ui::url('/clients/new')) ?>">+ <?= Ui::e(Ui::t('New client')) ?></a><?php endif; ?>
 </div>
 
-<nav class="row between" aria-label="<?= Ui::e(Ui::t('Time range')) ?>">
+<nav class="d-flex flex-wrap justify-content-between align-items-start gap-2" aria-label="<?= Ui::e(Ui::t('Time range')) ?>">
 <div class="seg">
 <?php foreach ($rangeLabels as $k => $label): ?><a href="<?= Ui::e(Ui::url($k === '7d' ? '/' : '/?range=' . $k)) ?>"<?= $k === $rangeKey ? ' aria-current="true"' : '' ?>><?= Ui::e($label) ?></a><?php endforeach; ?>
 </div>
 </nav>
 
 <?php if ($data === null): ?>
-<div class="card sc-warn"><?= Ui::e(Ui::t('Token and failure statistics need the database store and migration 007 (./yii migrate).')) ?></div>
+<div class="card card-body mb-3 sc-warn"><?= Ui::e(Ui::t('Token and failure statistics need the database store and migration 007 (./yii migrate).')) ?></div>
 <?php endif; ?>
 
 <section class="kpis" aria-label="<?= Ui::e(Ui::t('Key figures')) ?>">
@@ -175,21 +175,21 @@ $link = static function (array $r) use ($isAdmin): string {
 </section>
 
 <?php if ($data !== null): ?>
-<div class="card">
+<div class="card card-body mb-3">
 <h2><?= Ui::e(Ui::t('Tokens issued vs denied')) ?> · <?= Ui::e($rangeLabels[$rangeKey]) ?></h2>
 <?= Charts::daily($data['series'], $rtl, 'chart-daily') ?>
 </div>
 
 <div class="grid2">
-<div class="card" id="unauth">
-<div class="row between"><h2><?= Ui::e(Ui::t('Unauthorized attempts')) ?></h2><a class="small" href="<?= Ui::e(Ui::url('/failures?from=' . $since)) ?>"><?= Ui::e(Ui::t('All failures')) ?></a></div>
+<div class="card card-body mb-3" id="unauth">
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2"><h2><?= Ui::e(Ui::t('Unauthorized attempts')) ?></h2><a class="small" href="<?= Ui::e(Ui::url('/failures?from=' . $since)) ?>"><?= Ui::e(Ui::t('All failures')) ?></a></div>
 <ul class="unauth">
 <?php foreach ($data['unauthorized'] as $u): ?>
 <li<?= $u['n'] === 0 ? ' class="zero"' : '' ?>><a href="<?= Ui::e(Ui::url('/' . $u['page'] . '?' . http_build_query($u['query']))) ?>"><?= Ui::e($unauthLabels[$u['key']] ?? $u['key']) ?></a><span class="n"><?= $n($u['n']) ?></span></li>
 <?php endforeach; ?>
 </ul>
 </div>
-<div class="card">
+<div class="card card-body mb-3">
 <h2><?= Ui::e(Ui::t('Top offending IPs')) ?></h2>
 <?= Charts::ranked(array_map(static function ($r) use ($since) { return $r + ['href' => Ui::url('/failures?ip=' . rawurlencode($r['label']) . '&from=' . $since)]; }, $data['offenders']['ips']), $rtl, 'denied', 'IP', Ui::t('No attempts without permission in this period.')) ?>
 <h2><?= Ui::e(Ui::t('Top offending clients')) ?></h2>
@@ -202,19 +202,19 @@ $link = static function (array $r) use ($isAdmin): string {
 </div>
 
 <div class="grid2">
-<div class="card">
+<div class="card card-body mb-3">
 <h2><?= Ui::e(Ui::t('Top clients by tokens')) ?></h2>
 <?= Charts::ranked(array_map(static function ($r) use ($since) { return $r + ['href' => Ui::url('/tokens?client=' . rawurlencode($r['label']) . '&from=' . $since)]; }, $data['topClients']), $rtl, 'issued', Ui::t('Client'), Ui::t('No tokens issued in this period.')) ?>
 </div>
-<div class="card">
+<div class="card card-body mb-3">
 <h2><?= Ui::e(Ui::t('Top denial reasons')) ?></h2>
 <?= Charts::ranked(array_map(static function ($r) use ($since) { return $r + ['href' => Ui::url('/failures?event=token_denied&reason=' . rawurlencode($r['label']) . '&from=' . $since)]; }, $data['topReasons']), $rtl, 'denied', Ui::t('Reason'), Ui::t('No denied requests in this period.')) ?>
 </div>
 </div>
 
 <div class="grid2">
-<div class="card">
-<div class="row between"><h2><?= Ui::e(Ui::t('Latest failures')) ?></h2><a class="small" href="<?= Ui::e(Ui::url('/failures')) ?>"><?= Ui::e(Ui::t('All failures')) ?></a></div>
+<div class="card card-body mb-3">
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2"><h2><?= Ui::e(Ui::t('Latest failures')) ?></h2><a class="small" href="<?= Ui::e(Ui::url('/failures')) ?>"><?= Ui::e(Ui::t('All failures')) ?></a></div>
 <?php if ($data['denials'] === []): ?><p class="muted small"><?= Ui::e(Ui::t('Nothing in this period.')) ?></p><?php else: ?>
 <ul class="feed">
 <?php foreach ($data['denials'] as $r): ?>
@@ -224,8 +224,8 @@ $link = static function (array $r) use ($isAdmin): string {
 </ul>
 <?php endif; ?>
 </div>
-<div class="card">
-<div class="row between"><h2><?= Ui::e(Ui::t('Latest admin actions')) ?></h2><a class="small" href="<?= Ui::e(Ui::url('/audit')) ?>"><?= Ui::e(Ui::t('Audit log')) ?></a></div>
+<div class="card card-body mb-3">
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2"><h2><?= Ui::e(Ui::t('Latest admin actions')) ?></h2><a class="small" href="<?= Ui::e(Ui::url('/audit')) ?>"><?= Ui::e(Ui::t('Audit log')) ?></a></div>
 <?php if ($data['actions'] === []): ?><p class="muted small"><?= Ui::e(Ui::t('Nothing in the last 30 days.')) ?></p><?php else: ?>
 <ul class="feed">
 <?php foreach ($data['actions'] as $r): ?>

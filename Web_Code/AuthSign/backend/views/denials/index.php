@@ -28,7 +28,8 @@ $group = static function (array $rows, string $key, string $empty) use ($q, $lab
     if ($rows === []) {
         return '<p class="muted small">' . Ui::e(Ui::t('Nothing in this period.')) . '</p>';
     }
-    $out = '<table class="mini"><tbody>';
+    $out = '<div class="table-responsive">
+<table class="table table-sm align-middle mini"><tbody>';
     foreach ($rows as $r) {
         $text = $r['label'] === '' ? $empty : ($key === 'reason' ? ($labels[$r['label']] ?? $r['label']) : $r['label']);
         $out .= '<tr><td><a href="' . Ui::e($q([$key => $r['label'] === '' ? null : $r['label'], 'page' => null])) . '"' . ($key === 'reason' ? '' : ' dir="ltr"') . '>'
@@ -36,43 +37,45 @@ $group = static function (array $rows, string $key, string $empty) use ($q, $lab
             . '<td class="muted nowrap" dir="ltr">' . Ui::e(gmdate('m-d H:i', $r['last_at'])) . '</td></tr>';
     }
 
-    return $out . '</tbody></table>';
+    return $out . '</tbody></table>
+</div>';
 };
 ?>
 <h1><?= Ui::e(Ui::t('Access denied (API)')) ?></h1>
 <p class="sub"><?= Ui::e(Ui::t('Requests the API guards refused, as reported by guards that have deny reporting switched on (optional). Only the route, method, reason, required scope and source IP are kept; the client and token id only when the token was valid. Never a token, header, URL query or body.')) ?></p>
 
-<form class="card filters" method="get" action="<?= Ui::e(Ui::url('/denials')) ?>" role="search">
+<form class="card card-body mb-3 filters" method="get" action="<?= Ui::e(Ui::url('/denials')) ?>" role="search">
 <?php if ($f['per'] !== 50): ?><input type="hidden" name="per" value="<?= (int) $f['per'] ?>"><?php endif; ?>
 <div class="fgrid">
-<div><label for="d-client"><?= Ui::e(Ui::t('Client')) ?></label><input id="d-client" type="text" name="client" value="<?= Ui::e($f['client']) ?>" dir="ltr"></div>
-<div><label for="d-reason"><?= Ui::e(Ui::t('Reason')) ?></label>
-<select id="d-reason" name="reason"><option value=""><?= Ui::e(Ui::t('All reasons')) ?></option>
+<div><label class="form-label" for="d-client"><?= Ui::e(Ui::t('Client')) ?></label><input class="form-control" id="d-client" type="text" name="client" value="<?= Ui::e($f['client']) ?>" dir="ltr"></div>
+<div><label class="form-label" for="d-reason"><?= Ui::e(Ui::t('Reason')) ?></label>
+<select class="form-select" id="d-reason" name="reason"><option value=""><?= Ui::e(Ui::t('All reasons')) ?></option>
 <?php foreach (Insights::DENIAL_REASONS as $r): ?><option value="<?= Ui::e($r) ?>"<?= $f['reason'] === $r ? ' selected' : '' ?>><?= Ui::e($labels[$r] ?? $r) ?></option><?php endforeach; ?>
 </select></div>
-<div><label for="d-route"><?= Ui::e(Ui::t('Route starts with')) ?></label><input id="d-route" type="text" name="route" value="<?= Ui::e($f['route']) ?>" dir="ltr" placeholder="orders/"></div>
-<div><label for="d-ip">IP</label><input id="d-ip" type="text" name="ip" value="<?= Ui::e($f['ip']) ?>" dir="ltr"></div>
-<div><label for="d-from"><?= Ui::e(Ui::t('From')) ?></label><input id="d-from" type="date" name="from" value="<?= Ui::e($base['from']) ?>" dir="ltr"></div>
-<div><label for="d-to"><?= Ui::e(Ui::t('to')) ?></label><input id="d-to" type="date" name="to" value="<?= Ui::e($base['to']) ?>" dir="ltr"></div>
+<div><label class="form-label" for="d-route"><?= Ui::e(Ui::t('Route starts with')) ?></label><input class="form-control" id="d-route" type="text" name="route" value="<?= Ui::e($f['route']) ?>" dir="ltr" placeholder="orders/"></div>
+<div><label class="form-label" for="d-ip">IP</label><input class="form-control" id="d-ip" type="text" name="ip" value="<?= Ui::e($f['ip']) ?>" dir="ltr"></div>
+<div><label class="form-label" for="d-from"><?= Ui::e(Ui::t('From')) ?></label><input class="form-control" id="d-from" type="date" name="from" value="<?= Ui::e($base['from']) ?>" dir="ltr"></div>
+<div><label class="form-label" for="d-to"><?= Ui::e(Ui::t('to')) ?></label><input class="form-control" id="d-to" type="date" name="to" value="<?= Ui::e($base['to']) ?>" dir="ltr"></div>
 </div>
-<div class="row actions"><button class="btn sm" type="submit"><?= Ui::e(Ui::t('Filter')) ?></button><a class="btn ghost sm" href="<?= Ui::e(Ui::url('/denials')) ?>"><?= Ui::e(Ui::t('Reset')) ?></a>
+<div class="d-flex flex-wrap align-items-center gap-2 actions"><button class="btn btn-primary btn-sm" type="submit"><?= Ui::e(Ui::t('Filter')) ?></button><a class="btn btn-outline-secondary btn-sm" href="<?= Ui::e(Ui::url('/denials')) ?>"><?= Ui::e(Ui::t('Reset')) ?></a>
 <span class="muted small"><?= Ui::e(Ui::t('At most {n} days at a time.', ['n' => Insights::MAX_RANGE_DAYS])) ?></span></div>
 </form>
 
 <?php if ($result === null): ?>
-<div class="card sc-warn"><?= Ui::e(Ui::t('This page needs the database store and migration 008 (./yii migrate).')) ?></div>
+<div class="card card-body mb-3 sc-warn"><?= Ui::e(Ui::t('This page needs the database store and migration 008 (./yii migrate).')) ?></div>
 <?php else: ?>
 <div class="grid2">
-<div class="card"><h2><?= Ui::e(Ui::t('By route')) ?></h2><?= $group($result['routes'], 'route', '—') ?></div>
-<div class="card"><h2><?= Ui::e(Ui::t('By client')) ?></h2><?= $group($result['clients'], 'client', Ui::t('(no valid token)')) ?></div>
+<div class="card card-body mb-3"><h2><?= Ui::e(Ui::t('By route')) ?></h2><?= $group($result['routes'], 'route', '—') ?></div>
+<div class="card card-body mb-3"><h2><?= Ui::e(Ui::t('By client')) ?></h2><?= $group($result['clients'], 'client', Ui::t('(no valid token)')) ?></div>
 </div>
-<div class="card"><h2><?= Ui::e(Ui::t('By reason')) ?></h2><?= $group($result['reasons'], 'reason', '—') ?></div>
+<div class="card card-body mb-3"><h2><?= Ui::e(Ui::t('By reason')) ?></h2><?= $group($result['reasons'], 'reason', '—') ?></div>
 
 <p class="muted small"><?= Ui::e(Ui::t('{n} denied request(s) match.', ['n' => number_format($result['total']) . ($result['capped'] ? '+' : '')])) ?></p>
 <?php if ($result['rows'] === []): ?>
-<div class="card muted"><?= Ui::e(Ui::t('Nothing matches these filters.')) ?></div>
+<div class="card card-body mb-3 text-body-secondary"><?= Ui::e(Ui::t('Nothing matches these filters.')) ?></div>
 <?php else: ?>
-<table class="grid">
+<div class="table-responsive">
+<table class="table table-hover align-middle grid">
 <thead><tr><th><?= Ui::e(Ui::t('When (UTC)')) ?></th><th><?= Ui::e(Ui::t('Reason')) ?></th><th><?= Ui::e(Ui::t('Route')) ?></th><th><?= Ui::e(Ui::t('Client')) ?></th><th>IP</th><th><?= Ui::e(Ui::t('API')) ?></th></tr></thead>
 <tbody>
 <?php foreach ($result['rows'] as $r): ?>
@@ -87,6 +90,7 @@ $group = static function (array $rows, string $key, string $empty) use ($q, $lab
 <?php endforeach; ?>
 </tbody>
 </table>
+</div>
 <?php endif; ?>
 <?= $this->render('/site/_pager', ['page' => $f['page'], 'total' => $result['total'], 'capped' => $result['capped'], 'per' => $f['per'], 'q' => $q]) ?>
 <?php endif; ?>
