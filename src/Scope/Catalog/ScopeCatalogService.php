@@ -52,6 +52,7 @@ final class ScopeCatalogService
         $plain = new ScopeMapper();
         $mapper = new ScopeMapper($applied);
         $modules = [];
+        $linked = [];
         foreach ($raw->modules() as $m) {
             foreach ($m['endpoints'] as $i => $e) {
                 $split = OpenApiCatalogParser::splitPath((string) $e['path']);
@@ -76,11 +77,70 @@ final class ScopeCatalogService
                     && substr($base, -5) === ':read'
                     && WriteVerbs::suspect($action);
                 $m['endpoints'][$i] = $e;
+                if ($route !== null) {
+                    $linked[strtolower($e['version'] . ' ' . $e['method'] . ' ' . $route)] = true;
+                }
             }
-            $modules[] = $m;
+            $modules[(string) $m['module']] = $m;
         }
 
-        return new ScopeCatalog($modules, $raw->source(), $raw->importedAt());
+        $this->addRuleOnlyEndpoints($modules, $linked, $plain, $mapper, $overrides);
+        ksort($modules, SORT_STRING);
+
+        return new ScopeCatalog(array_values($modules), $raw->source(), $raw->importedAt());
+    }
+
+    /**
+     * URL rules of the API (route map) that no OpenAPI operation documents: they are
+     * real routes the guard protects, so they are listed too (source "rules"), under the
+     * module the guard derives from the route, with the rule's URL as their path.
+     *
+     * @param array<string,array<string,mixed>> $modules module key => module (changed)
+     * @param array<string,true> $linked "version VERB route" already in the catalog
+     * @param array<string,array{scope:?string}> $overrides
+     */
+    private function addRuleOnlyEndpoints(array &$modules, array $linked, ScopeMapper $plain, ScopeMapper $mapper, array $overrides): void
+    {
+        foreach ($this->store->routeMap() as $r) {
+            $version = (string) $r['version'];
+            $verb = strtoupper((string) $r['verb']);
+            $route = (string) $r['route'];
+            $key = strtolower($version . ' ' . $verb . ' ' . $route);
+            if (isset($linked[$key])) {
+                continue;
+            }
+            $linked[$key] = true;
+            $base = $plain->required($route, $verb);
+            if ($base === '') {
+                continue;
+            }
+            $module = strtolower(explode('/', trim($route, '/'))[0]);
+            if (!isset($modules[$module])) {
+                $modules[$module] = ['module' => $module, 'name' => $module, 'description' => '', 'endpoints' => []];
+            }
+            $o = $overrides[strtolower($route)] ?? null;
+            $parts = explode('/', trim((string) $r['pattern'], '/'));
+            $e = [
+                'version' => $version,
+                'method' => $verb,
+                'path' => '/' . ($version !== '' ? $version . '/' : '') . 'index.php/' . trim((string) $r['pattern'], '/'),
+                'summary' => '',
+                'description' => '',
+                'scope' => $mapper->required($route, $verb),
+                'tags' => [],
+                'deprecated' => false,
+                'source' => 'rules',
+                'route' => $route,
+                'base_scope' => $base,
+                'override' => ($o !== null && $o['scope'] !== null) ? $o['scope'] : null,
+                'reviewed' => $o !== null && $o['scope'] === null,
+            ];
+            $e['suspect'] = $e['override'] === null && !$e['reviewed']
+                && in_array($verb, ['GET', 'HEAD', 'OPTIONS'], true)
+                && substr($base, -5) === ':read'
+                && WriteVerbs::suspect((string) end($parts));
+            $modules[$module]['endpoints'][] = $e;
+        }
     }
 
     /**
@@ -204,20 +264,25 @@ final class ScopeCatalogService
      * Replace the URL rule → route map.
      *
      * @param array<int,array<string,string>> $rows
-     * @return array{rules:int, endpoints:int, linked:int}
+     * @return array{rules:int, endpoints:int, linked:int, rules_only:int} rules_only: URL rules no OpenAPI operation documents (listed in the catalog too)
      */
     public function importRouteMap(array $rows, string $source, string $actor): array
     {
         $this->store->replaceRouteMap($rows);
         $linked = 0;
         $total = 0;
+        $rulesOnly = 0;
         foreach ($this->catalog()->modules() as $m) {
             foreach ($m['endpoints'] as $e) {
+                if (($e['source'] ?? '') === 'rules') {
+                    $rulesOnly++;
+                    continue;
+                }
                 $total++;
                 $linked += $e['route'] !== null ? 1 : 0;
             }
         }
-        $report = ['rules' => count($rows), 'endpoints' => $total, 'linked' => $linked];
+        $report = ['rules' => count($rows), 'endpoints' => $total, 'linked' => $linked, 'rules_only' => $rulesOnly];
         $this->audit->audit('scope_routes_imported', $actor, null, mb_substr(sprintf(
             '%s rules=%d linked=%d/%d',
             self::source($source),

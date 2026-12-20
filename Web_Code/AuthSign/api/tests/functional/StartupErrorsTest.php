@@ -65,7 +65,8 @@ final class StartupErrorsTest extends TestCase
     public function testMissingConfigAnswersAGenericErrorAndNamesItInTheLogOnly(): void
     {
         // Only what the app needs to boot at all; the issuer settings are missing.
-        [$responses, $log] = self::hit(['AUTH_SERVER_COOKIE_KEY' => 'test-cookie-key-' . str_repeat('x', 32)]);
+        // AUTH_ENV_FILE=none: a developer's local .env must not fill the missing settings in.
+        [$responses, $log] = self::hit(['AUTH_SERVER_COOKIE_KEY' => 'test-cookie-key-' . str_repeat('x', 32), 'AUTH_ENV_FILE' => 'none']);
         foreach ($responses as $r) {
             $this->assertSame(500, $r->status);
             $this->assertSame(self::GENERIC, $r->body);

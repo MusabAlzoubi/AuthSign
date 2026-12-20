@@ -207,6 +207,8 @@ return [
     'override' => 'تجاوز',
     'This GET looks like it changes data, but a :read scope is enough. Review it under Route overrides.' => 'يبدو أن طلب GET هذا يغيّر البيانات، لكن صلاحية :read تكفي لاستدعائه. راجعه في تجاوزات المسارات.',
     'GET may write' => 'GET قد يكتب',
+    'not in Swagger' => 'غير موثّق في Swagger',
+    'From the API URL rules (main.php); not documented in Swagger' => 'من قواعد روابط الـ API (main.php)؛ غير موثّق في Swagger',
     '{n} GET operation(s) look like writes and have no override.' => '{n} عملية GET تبدو عمليات كتابة وليس لها تجاوز.',
     'Review route overrides' => 'راجع تجاوزات المسارات',
     'Route overrides' => 'تجاوزات المسارات',

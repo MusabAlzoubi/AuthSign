@@ -74,8 +74,18 @@ test('catalog + overrides: the catalog shows what the guard will require', funct
 
     $map = UrlRuleRouteMap::fromDirectory(__DIR__ . '/fixtures/sample-api');
     $rep = $svc->importRouteMap($map['rows'], 'console:sample-api', 'ops');
-    assertSame(['rules' => 10, 'endpoints' => 9, 'linked' => 8], $rep);
+    assertSame(['rules' => 10, 'endpoints' => 9, 'linked' => 8, 'rules_only' => 2], $rep);
     $e = overrideEndpoints($svc);
+    $fromRules = [];
+    foreach ($e as $k => $row) {
+        if (($row['source'] ?? '') === 'rules') {
+            $fromRules[$k] = $row['route'] . ' ' . $row['scope'];
+        }
+    }
+    assertSame([
+        'GET /v1/index.php/Orders/both' => 'orders/main/both orders:read',
+        'POST /v1/index.php/Orders/both' => 'orders/main/both orders:write',
+    ], $fromRules, 'URL rules the OpenAPI document does not list are in the catalog too');
     assertSame('integration/customer/delete-customer-link', $e['GET /v1/index.php/customers/deleteCustomerLink']['route']);
     assertSame('integration:read', $e['GET /v1/index.php/customers/deleteCustomerLink']['scope'], 'the guard uses the route module, not the URL module');
 
@@ -103,7 +113,7 @@ test('catalog + overrides: the catalog shows what the guard will require', funct
     assertSame(['orders/item/remove-item' => 'orders:write'], $svc->exportOverrides(), 'reviewed rows are not exported');
 
     $cov = $svc->catalog()->coverage(Scope::fromArray(['orders:read']));
-    assertSame(5, $cov['endpoints'], 'orders:read no longer covers the two removeItem GETs');
+    assertSame(6, $cov['endpoints'], 'orders:read no longer covers the two removeItem GETs (GET Orders/both, from the URL rules, is counted)');
 
     $svc->setOverride('/Claim/Order/Cancel-Order/', 'CLAIM:WRITE', "<b>manual</b>\u{202E}", 'bob');
     $o = $svc->overrides()['claim/order/cancel-order'];

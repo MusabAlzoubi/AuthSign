@@ -24,7 +24,8 @@ use yii\console\ExitCode;
  *       dashboard never fetches URLs). Timeout AUTH_SCOPE_CATALOG_TIMEOUT (10 s), no
  *       redirects, at most AUTH_SCOPE_CATALOG_MAX_BYTES.
  *   ./yii scope-catalog/show
- *       Modules, endpoint counts and the scopes they need.
+ *       Modules, endpoint counts and the scopes they need. URL rules (route map) that
+ *       the OpenAPI document does not list are shown as endpoints too.
  *   ./yii scope-catalog/routes /path/to/api
  *       Read the API's urlManager rules (<version>/modules/<M>/config/main.php, as TEXT,
  *       never executed) so catalog URLs are linked to the guard's Yii routes.
@@ -52,12 +53,13 @@ final class ScopeCatalogController extends Controller
         }
         $r = $this->authsign()->scopeCatalogService()->importRouteMap($map['rows'], 'console:' . basename(rtrim($dir, '/')), 'console');
         $this->stdout(sprintf(
-            "Route map: %d rules from %d files (%d skipped: <params> or invalid route). Catalog endpoints linked: %d of %d.\n",
+            "Route map: %d rules from %d files (%d skipped: <params> or invalid route). Catalog endpoints linked: %d of %d. Routes not in the OpenAPI document, listed too: %d.\n",
             $r['rules'],
             $map['files'],
             $map['skipped'],
             $r['linked'],
-            $r['endpoints']
+            $r['endpoints'],
+            $r['rules_only']
         ));
         $n = count($this->authsign()->scopeCatalogService()->suggestions());
         if ($n > 0) {
@@ -159,10 +161,21 @@ final class ScopeCatalogController extends Controller
         $this->stdout(sprintf("%s, imported %s UTC\n", (string) $catalog->source(), gmdate('Y-m-d H:i', (int) $catalog->importedAt())));
         foreach ($catalog->modules() as $m) {
             $reads = 0;
+            $rules = 0;
             foreach ($m['endpoints'] as $e) {
                 $reads += substr((string) $e['scope'], -5) === ':read' ? 1 : 0;
+                $rules += ($e['source'] ?? '') === 'rules' ? 1 : 0;
             }
-            $this->stdout(sprintf("%-22s %4d endpoints  %s:read %d, %s:write %d\n", $m['module'], count($m['endpoints']), $m['module'], $reads, $m['module'], count($m['endpoints']) - $reads));
+            $this->stdout(sprintf(
+                "%-22s %4d endpoints  %s:read %d, %s:write %d%s\n",
+                $m['module'],
+                count($m['endpoints']),
+                $m['module'],
+                $reads,
+                $m['module'],
+                count($m['endpoints']) - $reads,
+                $rules > 0 ? "  ({$rules} from URL rules, not in the OpenAPI document)" : ''
+            ));
         }
 
         return ExitCode::OK;

@@ -21,6 +21,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   honoured by the guard and by introspection. Older guards ignore the field and keep revoking per client.
 - **Failures page** (refused token requests with reason codes, grouping and per-IP counts) and an optional
   **Access denied (API)** page fed by guard deny reports (`POST /guard/events`).
+- **Scope catalog lists every URL rule**: routes in the API's urlManager rules that the OpenAPI document does not
+  describe are shown too (badge "not in Swagger"), under the module the guard derives from the route, and can be
+  granted as endpoint scopes. `./yii scope-catalog/show` and `scope-catalog/routes` report how many there are.
 - **Admin users page**: create, change role, disable, reset password (shown once), unlock. The last admin and
   your own account are protected. Existing sessions end on reset, disable or role change. `./yii admin/unlock`.
 - **Scope catalog**: import the API's OpenAPI document from the dashboard or `./yii scope-catalog/import`.

@@ -123,7 +123,7 @@ final class ScopeOverridesTest extends DashboardTestCase
         TestEnv::seedClient('reader', ['orders:read']);
         $admin = $this->as('root', self::ADMIN_PW);
         $page = $admin->get('/clients/reader');
-        $this->assertStringContainsString('(4 endpoints in 1 modules)', $page->body, 'orders:read no longer covers removeItem ×2 or closeOrder');
+        $this->assertStringContainsString('(5 endpoints in 1 modules)', $page->body, 'orders:read no longer covers removeItem ×2 or closeOrder; GET Orders/both comes from the URL rules');
     }
 
     public function testManualOverrideEditAndRemove(): void

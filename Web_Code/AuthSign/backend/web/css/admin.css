@@ -207,6 +207,7 @@ code.chip{padding:3px 10px}
 .op-mini{margin:2px 0}.op-mini code{font-size:12px}
 .bdg{font:700 11px/1.2 system-ui,sans-serif;border-radius:3px;padding:3px 6px;flex:none}
 .bdg.ovr{background:var(--next);color:#fff}
+.bdg.rules{background:#6b7280;color:#fff}
 .bdg.sus{background:#fff3cd;color:#7a5200;border:1px solid #c98a00}
 .bdg.ep{background:var(--code);color:var(--ink);border:1px dashed var(--line)}
 .op.sus{box-shadow:inset 0 0 0 1px #c98a00}
