@@ -164,6 +164,8 @@ final class ScopeCatalogTest extends DashboardTestCase
         $this->assertStringNotContainsString("\u{202E}", $page->body, 'bidi overrides removed');
         $js = (string) file_get_contents(TestEnv::root() . '/backend/web/js/scope-picker.js');
         $this->assertDoesNotMatchRegularExpression('/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(/', $js, 'the picker never parses HTML');
+        $this->assertDoesNotMatchRegularExpression('/(sel|known)\s*=\s*\{\}/', $js, 'lookup maps have no prototype (QA-SP-05)');
+        $this->assertSame(3, substr_count($js, 'Object.create(null)'));
     }
 
     public function testViewerBrowsesReadOnly(): void

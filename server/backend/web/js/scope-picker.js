@@ -102,10 +102,10 @@
     this.cover = box.querySelector('.sc-cover');
     this.msg = box.querySelector('.sc-msg');
     this.custom = box.querySelector('.sc-custom');
-    this.known = {};
+    this.known = Object.create(null); // no prototype: "constructor", "__proto__" … are plain keys (QA-SP-05)
     catalog.mods.forEach(function (m) { self.known[m.key] = true; });
     this.order = [];
-    this.sel = {};
+    this.sel = Object.create(null);
     (this.area.value || '').split(/\s+/).forEach(function (s) { if (s !== '') { self.add(s.toLowerCase(), true); } });
 
     // Swap the textarea for the picker. The textarea stays in the form (hidden) and is what gets submitted.
@@ -123,7 +123,7 @@
       self.render();
     });
     box.querySelector('.sc-clear').addEventListener('click', function () {
-      self.order = []; self.sel = {}; self.render();
+      self.order = []; self.sel = Object.create(null); self.render();
     });
     var addBtn = box.querySelector('.sc-add');
     var addCustom = function () {
