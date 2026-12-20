@@ -68,14 +68,6 @@ final class HttpServer
         return new self(['-t', $root . "/{$app}/web", $root . '/router.php'], $env, $root, $ini);
     }
 
-    /** The legacy public/index.php (the contract reference). */
-    public static function legacyIssuer(array $env): self
-    {
-        $repo = TestEnv::repo();
-
-        return new self([$repo . '/public/index.php'], $env, $repo);
-    }
-
     public function logContents(): string
     {
         return (string) @file_get_contents($this->log);

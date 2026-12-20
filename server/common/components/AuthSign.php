@@ -73,7 +73,7 @@ final class AuthSign extends Component
         return $this->pdo;
     }
 
-    /** The issuer, built exactly like buildIssuer() in public/index.php. @throws \RuntimeException */
+    /** The issuer, built exactly like buildIssuer() in the legacy issuer. @throws \RuntimeException */
     public function issuer(): Issuer
     {
         if ($this->issuer === null) {
@@ -159,7 +159,7 @@ final class AuthSign extends Component
     /**
      * Rate-limit counters: Redis (shared by every node) when AUTH_REDIS_HOST is set,
      * with the node-local FileCache as the degraded fallback; otherwise the
-     * node-local FileCache only (per-node limits, as with public/index.php).
+     * node-local FileCache only (per-node limits, as with the legacy issuer).
      *
      * @return Cache&AtomicCounter
      * @throws \RuntimeException when the local cache directory is unsafe (SEC-14)
@@ -189,7 +189,7 @@ final class AuthSign extends Component
         return $this->counters;
     }
 
-    /** Token + introspection policy: same limits, env names and key prefixes as public/index.php. */
+    /** Token + introspection policy: same limits, env names and key prefixes as the legacy issuer. */
     public function tokenEndpoint(): TokenEndpoint
     {
         if ($this->endpoint === null) {
@@ -229,7 +229,7 @@ final class AuthSign extends Component
 
     /**
      * Security events (SEC-13): one `authsign.security {json}` line each in the PHP
-     * error log — the format of public/index.php, so SIEM parsing is unchanged.
+     * error log — the format of the legacy issuer, so SIEM parsing is unchanged.
      *
      * @param array<string,mixed> $context
      */

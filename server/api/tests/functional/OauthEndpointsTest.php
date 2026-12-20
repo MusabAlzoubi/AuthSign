@@ -130,7 +130,7 @@ final class OauthEndpointsTest extends TestCase
         $meta = self::$http->get('/.well-known/oauth-authorization-server');
         $this->assertSame(200, $meta->status);
         $this->assertSame('https://auth.test.invalid/oauth/token', $meta->json()['token_endpoint']);
-        $this->assertStringContainsString('https:\/\/auth.test.invalid', $meta->body, 'plain json_encode (escaped slashes) like public/index.php');
+        $this->assertStringContainsString('https:\/\/auth.test.invalid', $meta->body, 'plain json_encode (escaped slashes) like the legacy issuer');
 
         $rev = self::$http->get('/oauth/revocations');
         $this->assertSame(200, $rev->status);

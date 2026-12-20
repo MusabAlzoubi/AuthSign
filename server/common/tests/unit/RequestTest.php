@@ -11,7 +11,11 @@ use PHPUnit\Framework\TestCase;
 
 final class RequestTest extends TestCase
 {
-    /** The exact normalisation of public/index.php, copied from it. */
+    /**
+     * The exact path normalisation of the removed legacy front controller
+     * (public/index.php), kept here as the reference; the end-to-end contract is
+     * pinned by api/tests/contract/_data.
+     */
     private static function legacy(string $uri): string
     {
         $path = rtrim(parse_url($uri, PHP_URL_PATH) ?: '/', '/');

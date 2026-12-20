@@ -19,7 +19,7 @@ use yii\web\Response;
  * Authenticated by a Bearer token from this issuer with the scope
  * authsign/guard/report; validation and limits live in the core
  * ({@see GuardEventIntake}). Internal network only, like /oauth/revocations.
- * Not served by the legacy single-file entry point public/index.php.
+ * Not part of the legacy issuer contract (api/tests/contract/_data).
  */
 final class GuardController extends Controller
 {

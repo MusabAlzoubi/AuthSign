@@ -3,7 +3,7 @@
 /**
  * api — the OAuth2 issuer (machine clients). Its web root (api/web) is the ONLY
  * one to expose through the public load balancer. The HTTP contract is identical
- * to the legacy public/index.php (checked by api/tests/contract).
+ * to the legacy issuer (pinned by the golden fixtures in api/tests/contract/_data).
  */
 
 use common\components\Env;
@@ -43,7 +43,7 @@ return [
             'showScriptName' => false,
             'enableStrictParsing' => true, // no default controller/action routes, no ?r=
             'normalizer' => false,
-            'cache' => false,         // the path is already normalised like public/index.php
+            'cache' => false,         // the path is already normalised like the legacy issuer
             'rules' => [
                 'POST oauth/token' => 'oauth/token',
                 'POST oauth/introspect' => 'oauth/introspect',

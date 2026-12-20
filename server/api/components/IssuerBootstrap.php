@@ -7,7 +7,7 @@ namespace api\components;
 use Yii;
 
 /**
- * Build the issuer and its rate limiters before routing, like public/index.php
+ * Build the issuer and its rate limiters before routing, like the legacy issuer
  * does on every request (so a broken configuration answers 500 on every path,
  * unknown paths included), with the same log lines.
  */

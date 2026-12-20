@@ -13,7 +13,7 @@ use yii\web\Response;
 
 /**
  * Error action of the api app. An unknown path or a wrong method is answered like
- * public/index.php: after the issuer bootstrap (so broken config is a 500 here
+ * the legacy issuer: after the issuer bootstrap (so broken config is a 500 here
  * too), 404 {"error":"not_found","error_description":"Unknown endpoint."}.
  * Anything else is the generic 500 JSON — never a Yii error page or a trace.
  */

@@ -7,7 +7,7 @@ namespace api\components;
 use yii\web\Response;
 
 /**
- * Writes an issuer response exactly like public/index.php: plain json_encode()
+ * Writes an issuer response exactly like the legacy issuer: plain json_encode()
  * (escaped slashes, as before — not Yii's JSON formatter), the same Content-Type
  * spelling, and the same cache/sniffing headers on every response.
  */

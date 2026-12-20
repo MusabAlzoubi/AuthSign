@@ -9,7 +9,7 @@ use yii\web\HeadersAlreadySentException;
 /**
  * Yii response that sends header names exactly as they were set. Yii's default
  * rewrites them with ucwords() ("WWW-Authenticate" → "Www-Authenticate"); header
- * names are case-insensitive, but the issuer contract with public/index.php is
+ * names are case-insensitive, but the issuer contract (api/tests/contract/_data) is
  * byte-for-byte, so they are kept as written.
  */
 class Response extends \yii\web\Response

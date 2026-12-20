@@ -9,7 +9,7 @@ use AuthSign\Issuer\FormFields;
 /**
  * Client credentials via HTTP Basic (preferred) or the form body
  * (client_secret_post). A line-for-line port of resolveClientCredentials() in
- * public/index.php: Yii's getAuthCredentials() differs on edge cases (a missing
+ * the legacy issuer: Yii's getAuthCredentials() differs on edge cases (a missing
  * password, a header without a colon), and the contract must not change.
  */
 final class ClientCredentials

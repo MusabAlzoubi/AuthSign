@@ -6,11 +6,11 @@ namespace common\components;
 
 /**
  * Yii request with the legacy front controllers' routing semantics, so the HTTP
- * contract of public/index.php is kept exactly:
+ * contract of the legacy issuer is kept exactly:
  *
  *  - The method is the real transport method ($_SERVER['REQUEST_METHOD']), never a
  *    `_method` body field or an X-Http-Method-Override header (SEC-06).
- *  - The path is normalised the way public/index.php does it: trailing slashes are
+ *  - The path is normalised the way the legacy issuer does it: trailing slashes are
  *    dropped, anything up to a `/index.php` segment is removed, and the path is NOT
  *    percent-decoded (`/oauth/%74oken` is not `/oauth/token`). The dashboard decodes
  *    the segments it needs (client ids, kids) itself, like public/admin did.
@@ -40,7 +40,7 @@ class Request extends \yii\web\Request
         return ltrim(self::legacyPath($uri), '/');
     }
 
-    /** The path exactly as public/index.php computes it (always starts with '/'). */
+    /** The path exactly as the legacy issuer computes it (always starts with '/'). */
     public static function legacyPath(string $requestUri): string
     {
         $path = rtrim(parse_url($requestUri, PHP_URL_PATH) ?: '/', '/');

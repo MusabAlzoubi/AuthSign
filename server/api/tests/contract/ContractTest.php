@@ -13,9 +13,9 @@ use PHPUnit\Framework\TestCase;
 /**
  * The issuer's HTTP contract, pinned by golden fixtures (api/tests/contract/_data/).
  *
- * The fixtures were recorded from the legacy front controller public/index.php, the
- * reference that api/ replaced. The same scripted requests run against the Yii2 api
- * app under `php -S` (MySQL test database, throwaway signing key, fresh counter
+ * The fixtures were recorded from the legacy front controller (public/index.php, the
+ * reference that api/ replaced; removed since). The same scripted requests run against
+ * the Yii2 api app under `php -S` (MySQL test database, throwaway signing key, fresh counter
  * directory) and every response must match its fixture: status, every header (name
  * case included; only Date, and the Host line that php -S echoes, excluded), and the
  * body. Run-specific parts are normalised the same way on both sides: a token's jti
@@ -23,8 +23,8 @@ use PHPUnit\Framework\TestCase;
  * timestamps, the PHP version in X-Powered-By, and Retry-After (checked to be inside
  * the window instead).
  *
- * An intended contract change = re-record (AUTH_CONTRACT_RECORD=1) and review the
- * fixture diff in the same commit.
+ * An intended contract change = re-record from api/ (AUTH_CONTRACT_RECORD=1) and review
+ * the fixture diff in the same commit.
  */
 final class ContractTest extends TestCase
 {
@@ -321,11 +321,6 @@ final class ContractTest extends TestCase
         }
     }
 
-    private static function legacyServer(array $env): HttpServer
-    {
-        return HttpServer::legacyIssuer($env + ['AUTH_CACHE_DIR' => TestEnv::newDir('legacy-cache')]);
-    }
-
     private static function apiServer(array $env): HttpServer
     {
         return HttpServer::app('api', $env + ['AUTH_CACHE_DIR' => TestEnv::newDir('yii-cache'), 'AUTH_API_RUNTIME' => TestEnv::newDir('rt')]);
@@ -343,7 +338,7 @@ final class ContractTest extends TestCase
     public function testFullScriptMatchesTheGoldenFixture(): void
     {
         if (self::recording()) {
-            self::writeFixture('script', self::playOn(self::legacyServer(self::env())));
+            self::writeFixture('script', self::playOn(self::apiServer(self::env())));
         }
         $expected = $this->fixture('script');
 
@@ -364,8 +359,6 @@ final class ContractTest extends TestCase
         }
         $this->assertFalse($byName['introspect token array']['body']['active']);
 
-        // The legacy reference still matches its own recording (until it is removed).
-        $this->compare($expected, self::playOn(self::legacyServer(self::env())), 'legacy');
         $this->compare($expected, self::playOn(self::apiServer(self::env())), 'api');
         fwrite(STDERR, sprintf("\n  contract: %d requests compared with the golden fixture, all identical (statuses: %s)\n", count($expected), json_encode($statuses)));
     }
@@ -386,9 +379,8 @@ final class ContractTest extends TestCase
     public function testStartupFailuresMatchTheGoldenFixtureAndLeakNothing(string $fixture, array $override): void
     {
         $env = array_merge(self::env(), $override);
-        $servers = ['legacy' => self::legacyServer($env), 'api' => self::apiServer($env)];
         $results = [];
-        foreach ($servers as $which => $server) {
+        foreach (['api' => self::apiServer($env)] as $which => $server) {
             $http = new HttpClient($server->base);
             $rows = [];
             foreach ([['GET', '/.well-known/jwks.json', null], ['POST', '/oauth/token', 'grant_type=client_credentials'], ['GET', '/nope', null]] as [$m, $p, $b]) {
@@ -406,7 +398,7 @@ final class ContractTest extends TestCase
         }
         $name = 'startup-' . $fixture;
         if (self::recording()) {
-            self::writeFixture($name, $results['legacy']);
+            self::writeFixture($name, $results['api']);
         }
         $expected = $this->fixture($name);
         foreach ($results as $which => $rows) {

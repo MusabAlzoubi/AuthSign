@@ -16,7 +16,7 @@ use yii\web\Response;
 
 /**
  * The issuer endpoints. Each action maps the HTTP request onto the AuthSign core
- * (TokenEndpoint / Issuer) exactly as public/index.php does; no security decision
+ * (TokenEndpoint / Issuer) exactly as the legacy issuer does; no security decision
  * is made here.
  *
  *   POST /oauth/token                          client_credentials grant
@@ -73,7 +73,7 @@ final class OauthController extends Controller
         });
     }
 
-    /** The error mapping of public/index.php's try/catch. */
+    /** The error mapping of the legacy issuer's try/catch. */
     private function handle(callable $fn): Response
     {
         $response = Yii::$app->getResponse();
