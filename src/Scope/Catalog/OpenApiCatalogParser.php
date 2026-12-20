@@ -37,6 +37,10 @@ final class OpenApiCatalogParser
     private const MAX_TAG = 60;
     private const MAX_TAGS = 5;
     private const MAX_REPORTED = 100;
+    /** Bounds that keep json_decode() of a hostile file well under memory_limit=128M (QA-SP-04). */
+    private const MAX_CONTAINERS = 100000;
+    private const MAX_VALUES = 200000;
+    private const MAX_PATHS = 20000;
     private const VERSION_PATTERN = '/^v\d+(?:[._]\d+)*$/i';
 
     private ScopeMapper $mapper;
@@ -47,7 +51,7 @@ final class OpenApiCatalogParser
 
     public function __construct(
         ?ScopeMapper $mapper = null,
-        int $maxBytes = 5242880,
+        int $maxBytes = 3145728,
         int $maxDepth = 64,
         int $maxEndpoints = 5000,
         int $maxModules = 500
@@ -76,6 +80,14 @@ final class OpenApiCatalogParser
         if (trim($json) === '') {
             throw new CatalogImportException('The file is empty.');
         }
+        // Cheap upper bounds before decoding (characters inside strings count too, so
+        // these over-estimate): a small file of tiny values must not explode in memory.
+        if (substr_count($json, '{') + substr_count($json, '[') > self::MAX_CONTAINERS) {
+            throw new CatalogImportException(sprintf('The JSON has too many objects or arrays (limit %d).', self::MAX_CONTAINERS));
+        }
+        if (substr_count($json, ',') > self::MAX_VALUES) {
+            throw new CatalogImportException(sprintf('The JSON has too many values (limit %d).', self::MAX_VALUES));
+        }
         $doc = json_decode($json, true, $this->maxDepth);
         if (json_last_error() === JSON_ERROR_DEPTH) {
             throw new CatalogImportException(sprintf('The JSON is nested too deeply (limit %d levels).', $this->maxDepth));
@@ -101,8 +113,11 @@ final class OpenApiCatalogParser
         if (!$isOpenApi && !$isSwagger) {
             throw new CatalogImportException('The file is not an OpenAPI 3.x or Swagger 2.0 document (no "openapi"/"swagger" version).');
         }
-        if (!isset($doc['paths']) || !is_array($doc['paths']) || ($doc['paths'] !== [] && array_keys($doc['paths']) === range(0, count($doc['paths']) - 1))) {
+        if (!isset($doc['paths']) || !is_array($doc['paths']) || self::isList($doc['paths'])) {
             throw new CatalogImportException('The document has no "paths" object.');
+        }
+        if (count($doc['paths']) > self::MAX_PATHS) {
+            throw new CatalogImportException(sprintf('Too many paths (limit %d).', self::MAX_PATHS));
         }
 
         $tagDescriptions = [];
@@ -298,6 +313,22 @@ final class OpenApiCatalogParser
         return $key;
     }
 
+    /** A non-empty JSON array (list), checked without allocating (QA-SP-04). */
+    private static function isList(array $a): bool
+    {
+        if ($a === []) {
+            return false;
+        }
+        $i = 0;
+        foreach ($a as $k => $_) {
+            if ($k !== $i++) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /**
      * One line of plain text: control and bidi-override characters become spaces,
      * whitespace is collapsed, the result is cut to $max characters. (Escaping for
@@ -305,6 +336,9 @@ final class OpenApiCatalogParser
      */
     public static function clean(string $value, int $max): string
     {
+        if (strlen($value) > $max * 4 + 64) {
+            $value = mb_strcut($value, 0, $max * 4 + 64, 'UTF-8'); // bound the regex work below
+        }
         if (!mb_check_encoding($value, 'UTF-8')) {
             $value = mb_convert_encoding($value, 'UTF-8', 'UTF-8');
         }

@@ -215,7 +215,7 @@ final class AuthSign extends Component
         return new FileScopeCatalogStore((string) Env::get('AUTH_SCOPE_CATALOG_FILE', self::adminDataDir() . '/authsign-scope-catalog.json'));
     }
 
-    /** Import/read the scope catalog. Imports are limited to AUTH_SCOPE_CATALOG_MAX_BYTES (default 5 MiB). */
+    /** Import/read the scope catalog. Imports are limited to AUTH_SCOPE_CATALOG_MAX_BYTES (default 3 MiB). */
     public function scopeCatalogService(): ScopeCatalogService
     {
         if ($this->scopeCatalog === null) {
@@ -231,7 +231,7 @@ final class AuthSign extends Component
 
     public static function scopeCatalogMaxBytes(): int
     {
-        return max(1024, Env::int('AUTH_SCOPE_CATALOG_MAX_BYTES', 5 * 1024 * 1024));
+        return max(1024, Env::int('AUTH_SCOPE_CATALOG_MAX_BYTES', 3 * 1024 * 1024));
     }
 
     public function sessionPolicy(): SessionPolicy

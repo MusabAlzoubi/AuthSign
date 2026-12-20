@@ -239,3 +239,40 @@ test('catalog source label: credentials are removed before truncation, up to the
     $svc->import(catalogFixture(), $long, 'ops');
     assertFalse(strpos((string) $admin->recentAudit(1)[0]['reason'], 'ppp') !== false, 'nothing of the password in the audit log');
 });
+
+test('catalog parser: hostile files within the size limit are refused, not fatal, at memory_limit=128M (QA-SP-04)', function (): void {
+    $dir = sys_get_temp_dir() . '/authsign-mem-' . bin2hex(random_bytes(4));
+    mkdir($dir, 0700);
+    $script = $dir . '/parse.php';
+    file_put_contents($script, '<?php require ' . var_export(dirname(__DIR__, 2) . '/autoload.php', true) . ';'
+        . ' $p = new AuthSign\Scope\Catalog\OpenApiCatalogParser();'
+        . ' try { $r = $p->parseJson((string) file_get_contents($argv[1])); echo "OK ", $r->endpointCount(); }'
+        . ' catch (AuthSign\Scope\Catalog\CatalogImportException $e) { echo "REFUSED ", $e->getMessage(); }'
+        . ' echo " peak=", round(memory_get_peak_usage(true) / 1048576), "M";');
+    $paths = [];
+    for ($i = 0; $i < 25000; $i++) {
+        $paths[] = '"/a' . $i . '":{}';
+    }
+    $mods = [];
+    for ($i = 0; $i < 19000; $i++) {
+        $mods[] = '"/v1/index.php/m' . $i . '/a":{"get":{}}';
+    }
+    $limit = 3145728;
+    $cases = [
+        'numbers' => ['[' . rtrim(str_repeat('1,', intdiv($limit, 2) - 2), ',') . ']', 'REFUSED The JSON has too many values'],
+        'arrays' => [str_repeat('[]', intdiv($limit, 2) - 1), 'REFUSED The JSON has too many objects or arrays'],
+        'paths' => ['{"openapi":"3.0.0","paths":{' . implode(',', $paths) . '}}', 'REFUSED Too many paths'],
+        'modules' => ['{"openapi":"3.0.0","paths":{' . implode(',', $mods) . '}}', 'REFUSED Too many modules'],
+        'one huge string' => ['{"openapi":"3.0.0","paths":{"/a/b":{"get":{"summary":"' . str_repeat('x', $limit - 100) . '"}}}}', 'OK 1'],
+    ];
+    foreach ($cases as $name => [$json, $expect]) {
+        assertTrue(strlen($json) <= $limit, $name . ' fits the size limit');
+        file_put_contents($dir . '/in.json', $json);
+        $out = (string) shell_exec('XDEBUG_MODE=off ' . escapeshellarg(PHP_BINARY) . ' -d memory_limit=128M ' . escapeshellarg($script) . ' ' . escapeshellarg($dir . '/in.json') . ' 2>&1');
+        assertTrue(strpos($out, $expect) !== false && stripos($out, 'fatal') === false, $name . ': ' . substr($out, 0, 300));
+    }
+    foreach (glob($dir . '/*') ?: [] as $f) {
+        unlink($f);
+    }
+    rmdir($dir);
+});

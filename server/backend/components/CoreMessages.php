@@ -42,6 +42,9 @@ final class CoreMessages
         '/^The file is not an OpenAPI 3\\.x or Swagger 2\\.0 document \\(no "openapi"\\/"swagger" version\\)\\.$/u' => 'الملف ليس مستند OpenAPI 3.x أو Swagger 2.0 (لا يوجد إصدار "openapi"/"swagger").',
         '/^The document has no "paths" object\\.$/u' => 'المستند لا يحتوي على كائن "paths".',
         '/^Too many operations \\(limit (\\d+)\\)\\.$/u' => 'عدد العمليات كبير جداً (الحد $1).',
+        '/^The JSON has too many objects or arrays \\(limit (\\d+)\\)\\.$/u' => 'يحتوي JSON على عدد كبير جداً من الكائنات أو المصفوفات (الحد $1).',
+        '/^The JSON has too many values \\(limit (\\d+)\\)\\.$/u' => 'يحتوي JSON على عدد كبير جداً من القيم (الحد $1).',
+        '/^Too many paths \\(limit (\\d+)\\)\\.$/u' => 'عدد المسارات كبير جداً (الحد $1).',
         '/^Too many modules \\(limit (\\d+)\\)\\.$/u' => 'عدد الوحدات كبير جداً (الحد $1).',
         '/^No usable operations were found in the document\\.$/u' => 'لم يُعثر على أي عملية صالحة في المستند.',
     ];
