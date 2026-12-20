@@ -106,3 +106,16 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [ ] Upload a route map in the dashboard (today console only: it needs the API's files)
 - [ ] Catalog diff before replacing (preview step) and keeping the previous catalog for rollback
 - [ ] Serve the catalog once (cached JSON or lazy-loaded rows) instead of rendering ~800 rows into each client page
+
+## Dashboard, tokens, failures, admin users (server/backend)
+- [x] Dashboard home (KPIs, SVG charts with table view, recent failures and admin actions); clients at `/clients`
+- [x] Issued-token register (migration 007, fail closed) + Tokens page (filters, sort, pages, CSV)
+- [x] Per-token revocation: `revoked_jtis` in the revocation document (bounded, refuse beyond the cap), guard + introspection
+- [x] Failures page from `audit_log` (issuer denials recorded, unknown client ids masked)
+- [x] Admin users page (create/role/disable/reset/unlock, last-admin and self protection, sessions end) + `./yii admin/unlock`
+- [x] `./yii cleanup/tokens` (AUTH_TOKEN_RETENTION_DAYS)
+- [ ] Update every Hakeem API guard to this core version (older guards ignore `revoked_jtis`: they revoke per client only)
+- [ ] Retention for `audit_log` (it grows with denials; today kept forever)
+- [ ] Cache dashboard counters (e.g. 60 s in Redis) if the audit log reaches tens of millions of rows per week
+- [ ] Per-username lock: show the remaining lock time; a lock is per window, so it still renews while guessing continues
+

@@ -86,6 +86,9 @@ variables introduced by `server/`.
 | `AUTH_SCOPE_CATALOG_URL` **New** | — | console only | Optional http(s) URL of the API's OpenAPI JSON, fetched **only** by `./yii scope-catalog/import` (never by the dashboard, never editable in the UI) |
 | `AUTH_SCOPE_CATALOG_TIMEOUT` **New** | 10 | console only | Total seconds for that fetch (connect + body; no redirects are followed) |
 | `AUTH_SCOPE_CATALOG_FILE` **New** | `<AUTH_ADMIN_DATA_DIR>/authsign-scope-catalog.json` | backend, console | Catalog file when the admin store is `file` (with `pdo` it is the `scope_catalog` table) |
+| `AUTH_REVOKED_JTI_MAX` **New** | 1000 | backend | Most individually revoked tokens that may be unexpired at once (1–5000). Beyond it a per-token revoke is refused: revoke the whole client (see "Per-token revocation") |
+| `AUTH_TOKEN_RETENTION_DAYS` **New** | 30 | console | `./yii cleanup/tokens` deletes issued-token rows that expired more than this many days ago |
+| `AUTH_KEY_ROTATION_DAYS` **New** | 90 | backend | The dashboard warns when the active signing key is older than this |
 | `AUTH_API_RUNTIME`, `AUTH_BACKEND_RUNTIME`, `AUTH_CONSOLE_RUNTIME` **New** | `<app>/runtime` | each app | Runtime (logs, sessions) dir |
 
 `ADMIN_PASSWORD` **New** (console `admin/add` only): the new admin's password; if unset it is read from stdin.
@@ -112,9 +115,11 @@ ADMIN_PASSWORD='…' ./yii admin/add alice     # or type the password on stdin; 
                                     # sessions end
 ./yii admin/role bob viewer         # admin | viewer (viewer = read only)
 ./yii admin/disable bob             # admin/enable bob
+./yii admin/unlock bob              # clear bob's failed sign-in lock (per-username limit)
 ./yii key/generate --out=/run/secrets/authsign-key.pem   # prints the kid; activate it in the dashboard
 ./yii key/list
 ./yii cleanup/rate-limits           # purge expired file counters (cron, e.g. hourly)
+./yii cleanup/tokens [--days=30]    # purge issued-token rows expired > AUTH_TOKEN_RETENTION_DAYS ago (cron, daily, one node)
 ./yii scope-catalog/import swagger.json   # scope catalog for the dashboard's scope picker (see below)
 ./yii scope-catalog/routes /path/to/HakeemAPIs   # link catalog URLs to guard routes (route overrides)
 ./yii scope-catalog/overrides --format=json      # route overrides for ClientTokenFilter
@@ -165,7 +170,7 @@ setup, not a production deployment (the `X-AuthSign-Node` header exists for the 
 4. **Same signing key and kid on every api node**, and the same `AUTH_SERVER_COOKIE_KEY` on every
    backend node. Point all nodes at the same MySQL and Redis.
 5. Run `./yii migrate` **once, before** rolling out new code.
-6. Cron: `./yii cleanup/rate-limits` hourly on each node.
+6. Cron: `./yii cleanup/rate-limits` hourly on each node; `./yii cleanup/tokens` daily on one node.
 7. `composer install --no-dev`, `./init --env=Production`, `AUTH_ADMIN_SECURE_COOKIE=1`.
 
 ## Sign-in protection
@@ -288,6 +293,77 @@ API should move these actions to POST/DELETE.
 Storage: tables `scope_overrides` and `scope_route_map` (migration `006_scope_overrides.sql`), or the
 catalog file with the file store.
 
+## Dashboard, tokens, failures and admin users
+
+The dashboard opens on a **Dashboard** page; the client list is at `/clients`. Navigation: Dashboard,
+Clients, Tokens, Failures, Scope catalog, Signing keys, Audit log, Admin users (admins only). Statistics
+need the PDO store and migration 007; with the file store those pages say so. Times are UTC.
+
+**Dashboard** (admins and viewers): cards for clients (active/disabled), tokens issued (24 h / 7 days),
+denied token requests (24 h / 7 days), revocations (revoked clients, single tokens still listed), the
+active signing key and its age (warning after `AUTH_KEY_ROTATION_DAYS`), admin users and the scope
+catalog. Charts: tokens issued vs denied per day (14 days), top clients by tokens and top denial reasons
+(7 days). They are SVG drawn on the server (no script, no library, CSP unchanged), with a text summary
+and a *Show as table* toggle, mirrored in Arabic. Below: the latest failures and admin actions, each
+linked to its page. Every query is bounded by a time window on an index (`issued_tokens.issued_at`,
+`audit_log (event, at)`), so the cost follows the window, not the table size.
+
+**Tokens** (admins and viewers): every token the issuer hands out is recorded in `issued_tokens`
+(migration 007): jti, client, granted scope, issued/expires, caller IP. **The token itself, or any hash of
+it, is never stored.** Filters: client, status (active/expired/revoked), issued date range (at most 92
+days), scope contains, jti prefix; sortable by client, issued and expires; 50 per page; counts stop at
+10 000. *Export CSV* (admins, audited as `tokens_exported`, at most 50 000 rows): cells that a spreadsheet
+would evaluate (`= + - @`, tab, CR) get a leading `'`. There is no *delete*: the register is part of the
+audit trail; `./yii cleanup/tokens` removes rows that expired more than `AUTH_TOKEN_RETENTION_DAYS` ago.
+
+*Recording is fail closed:* the issuer writes the row after the rate limits and before it returns the
+token. If the write fails, the request is answered `500 server_error` and no token is handed out, so
+there is never a token the dashboard cannot list or revoke. The issuer already needs this database for
+the client lookup, so this adds no new dependency; the cost is one INSERT by primary key.
+
+### Per-token revocation
+
+*Tokens → a token → Revoke this token* (admins; POST + CSRF; a reason is required and recorded in the
+audit log as `token_revoked`). Only that token stops working; *Revoke all tokens* on the client page is
+still the kill switch for a client.
+
+- **Guards:** `/oauth/revocations` gains a field. Before: `{"revocations": {"client": revoked_before}}`.
+  Now: `{"revocations": {…unchanged…}, "revoked_jtis": {"<jti>": <exp>, …}}`, listing only revoked
+  tokens that have **not expired yet** (they drop out by themselves). Guards poll it as before (≤ 60 s),
+  fail closed as before. A guard built from this version denies a listed jti; **older guards ignore the
+  new field** (they keep revoking per client only), so update every Hakeem API guard. A guard treats a
+  malformed `revoked_jtis` or one with more than 10 000 entries as a failed fetch (last-known-good copy,
+  else 503), never as "nothing revoked". A cached copy written by an older guard is still honoured.
+- **Introspection:** a revoked jti is `{"active": false}` at once.
+- **Limit:** at most `AUTH_REVOKED_JTI_MAX` (default 1000, max 5000) revoked tokens may be unexpired at the
+  same time. Beyond it the revoke is **refused** with "revoke all tokens of the client instead"; an entry
+  is never dropped to make room. Room frees up as revoked tokens expire (at most `AUTH_MAX_TTL`).
+
+### Failures
+
+Refused issuer requests are now also written to `audit_log` (best effort; the error-log line stays the
+source for the SIEM): `token_denied` and `introspect_denied` with the OAuth error code as the reason and
+the caller IP, and `rate_limited` at most once per limit and IP per window. A client id is stored only if
+it names a registered client, else `(unknown client)` (people paste secrets into the wrong field).
+Secrets, tokens, headers and request bodies are never recorded. The page (admins and viewers) shows these
+and the dashboard sign-in failures, with filters (event, client, reason, IP, dates), counts by reason and
+the top IP addresses in the window.
+
+### Admin users
+
+Admins only (viewers get 403 and no menu entry). The list shows role, state, last sign-in and whether the
+per-username sign-in limit currently locks the account. Actions (POST + CSRF, audited with the acting
+admin): **create** (a generated 20-character password shown once on the reveal-once page, or one you set,
+at least 12 characters), **change role**, **disable/enable**, **reset password** (generated, shown once),
+**unlock**. Rules: you cannot change your own account here (use the console), and the last enabled admin
+can be neither demoted nor disabled. A password reset, a disable **or a role change** ends the account's
+open sessions at their next request. There is no *delete*: disable keeps the audit log readable.
+`./yii admin/unlock <user>` does the same unlock from the console; it must share the dashboard's counter
+store (Redis, or the same `AUTH_CACHE_DIR`).
+
+**No e-mail password reset:** the dashboard is internal and sends no mail. An admin resets a password
+here, or an operator runs `./yii admin/add <user>`.
+
 ## Switching from `public/` to `server/`
 
 1. Deploy `server/` next to the old entry points with the same env and database.
@@ -297,7 +373,8 @@ catalog file with the file store.
 2. Run the contract test against your build; it must report "all identical".
 3. Move traffic for the issuer to `api/web`, then the dashboard to `backend/web`.
 4. **Rollback:** point the web root back to `public/`. Both read the same database and env, and
-   migrations 004–006 only add a column with a default and new tables, so the old code keeps working.
+   migrations 004–007 only add columns with a default, an index and new tables, so the old code keeps
+   working. `public/index.php` records issued tokens and denials like `api/` (it needs migration 007).
 
 The old `public/` entry points still work but are **deprecated** and will be removed later.
 
@@ -470,11 +547,49 @@ urlManager في `<version>/modules/<Module>/config/main.php`، مثل
 
 التخزين: الجدولان `scope_overrides` و`scope_route_map` (الترحيل `006_scope_overrides.sql`).
 
+## لوحة المعلومات والرموز والإخفاقات والمستخدمون الإداريون
+
+تفتح اللوحة على صفحة **لوحة المعلومات**، وقائمة التطبيقات صارت على `/clients`. القائمة العلوية: لوحة المعلومات،
+التطبيقات، الرموز، الإخفاقات، دليل الصلاحيات، مفاتيح التوقيع، سجل التدقيق، المستخدمون الإداريون (للمسؤول فقط).
+الإحصاءات تتطلب مخزن قاعدة البيانات والترحيل 007. الأوقات بالتوقيت العالمي (UTC).
+
+- **لوحة المعلومات** (للمسؤول والمُطّلع): بطاقات للتطبيقات، والرموز المُصدَرة (24 ساعة / 7 أيام)، والطلبات المرفوضة،
+  والإلغاءات، ومفتاح التوقيع النشط وعمره (تحذير بعد `AUTH_KEY_ROTATION_DAYS`)، والمستخدمين الإداريين، ودليل
+  الصلاحيات. رسوم بيانية SVG تُرسم على الخادم (بلا سكربت أو مكتبات) مع وصف نصي وزر «عرض كجدول»، ومعكوسة في
+  العربية: المُصدَر مقابل المرفوض يومياً (14 يوماً)، وأكثر التطبيقات، وأكثر أسباب الرفض. ثم أحدث الإخفاقات وأحدث
+  الإجراءات الإدارية، كلٌّ برابط لصفحته. كل استعلام محدود بنافذة زمنية على فهرس.
+- **الرموز**: كل رمز يُصدره المُصدِر يُسجَّل في `issued_tokens` (المعرّف jti، التطبيق، الصلاحيات، الإصدار والانتهاء،
+  عنوان IP). **الرمز نفسه أو أي hash له لا يُخزَّن أبداً.** تصفية (التطبيق، الحالة، التاريخ حتى 92 يوماً، الصلاحية،
+  بداية jti) وفرز وصفحات، و**تصدير CSV** للمسؤول (يُسجَّل في التدقيق، ومحمي من حقن الصيغ). لا يوجد حذف من الواجهة؛
+  `./yii cleanup/tokens` يحذف ما انتهى قبل `AUTH_TOKEN_RETENTION_DAYS` يوماً (الافتراضي 30).
+  **التسجيل يفشل مغلقاً:** إذا تعذّرت كتابة السطر يرد المُصدِر بـ 500 ولا يُسلَّم أي رمز.
+- **إلغاء رمز واحد**: من صفحة الرمز (للمسؤول، POST مع CSRF، السبب إلزامي ويُسجَّل `token_revoked`). وثيقة
+  `/oauth/revocations` يُضاف إليها الحقل `revoked_jtis` بصيغة `{"jti": exp}` للرموز الملغاة التي لم تنتهِ بعد، والحقل
+  `revocations` لم يتغير. الحراس المبنيون من هذه النسخة يرفضون الرمز خلال 60 ثانية كحد أقصى، و**الحراس الأقدم
+  يتجاهلون الحقل** (يبقى عندهم الإلغاء لكل تطبيق فقط) فحدّث حراس Hakeem API. الفحص (introspection) يُرجع
+  `active: false` فوراً. الحد `AUTH_REVOKED_JTI_MAX` (الافتراضي 1000، والأقصى 5000): بعده **يُرفض** الإلغاء مع رسالة
+  «ألغِ جميع رموز التطبيق بدلاً من ذلك»، ولا يُحذف أي إدخال لإفساح المجال. القائمة المشوّهة أو التي تتجاوز 10000
+  إدخال تُعامَل كفشل في الجلب (النسخة الأخيرة السليمة، وإلا 503).
+- **الإخفاقات** (للمسؤول والمُطّلع): الطلبات المرفوضة لدى المُصدِر تُكتب الآن في `audit_log` (`token_denied`،
+  `introspect_denied` برمز الخطأ وعنوان IP، و`rate_limited` مرة واحدة لكل حد وعنوان في النافذة) إضافة إلى إخفاقات
+  تسجيل الدخول للوحة. يُخزَّن معرّف التطبيق فقط إن كان مسجَّلاً، وإلا `(unknown client)`. لا تُسجَّل أسرار أو رموز أو
+  ترويسات. تصفية حسب الحدث والتطبيق والسبب وIP والتاريخ، مع العدد حسب السبب وأكثر العناوين.
+- **المستخدمون الإداريون** (للمسؤول فقط؛ المُطّلع يحصل على 403): القائمة مع الدور والحالة وآخر تسجيل دخول والقفل.
+  إنشاء (كلمة مرور مولّدة تُعرض مرة واحدة، أو يحددها المسؤول بـ 12 حرفاً على الأقل)، تغيير الدور، تعطيل/تفعيل،
+  إعادة تعيين كلمة المرور، فك القفل. لا يمكنك تغيير حسابك من هنا، ولا يمكن خفض أو تعطيل آخر مسؤول مفعّل. إعادة
+  التعيين أو التعطيل **أو تغيير الدور** ينهي جلسات الحساب. كل ذلك POST مع CSRF ومُسجَّل. لا يوجد حذف (التعطيل يحفظ
+  سجل التدقيق). `./yii admin/unlock <user>` يفك القفل من سطر الأوامر (يجب أن يشارك اللوحة نفس مخزن العدادات).
+- **لا توجد إعادة تعيين عبر البريد الإلكتروني**: اللوحة داخلية ولا ترسل بريداً؛ يعيد المسؤول التعيين هنا، أو المشغّل
+  عبر `./yii admin/add <user>`.
+
+متغيرات جديدة: `AUTH_REVOKED_JTI_MAX` (1000)، `AUTH_TOKEN_RETENTION_DAYS` (30)، `AUTH_KEY_ROTATION_DAYS` (90).
+مهمة cron جديدة: `./yii cleanup/tokens` يومياً على عقدة واحدة.
+
 ## الانتقال من `public/` والتراجع
 
 انشر `server/` بجانب القديم بنفس البيئة وقاعدة البيانات. لوحة `public/admin` القديمة ليس فيها وضع قراءة فقط،
 لذلك ترفض أي حساب ليس admin؛ **أوقفها فور تشغيل `server/backend`**. بعد ذلك شغّل اختبار العقد (يجب أن يكون "all
-identical")، ثم حوّل المُصدِر ثم اللوحة. **للتراجع:** أعد جذر الويب إلى `public/`؛ الترحيلات 004–006 تضيف
-عموداً بقيمة افتراضية وجداول جديدة فقط، فالقديم يبقى يعمل. نقاط الدخول في `public/` **مهملة (deprecated)** وستُزال لاحقاً.
+identical")، ثم حوّل المُصدِر ثم اللوحة. **للتراجع:** أعد جذر الويب إلى `public/`؛ الترحيلات 004–007 تضيف
+أعمدة بقيم افتراضية وفهرساً وجداول جديدة فقط، فالقديم يبقى يعمل. نقاط الدخول في `public/` **مهملة (deprecated)** وستُزال لاحقاً.
 
 </div>
