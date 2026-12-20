@@ -105,6 +105,31 @@ final class AuthSign extends Component
         return new PdoIssuedTokenStore($this->pdo());
     }
 
+    /** Denials reported by the API guards (migration 008). */
+    public function guardEvents(): \AuthSign\Issuer\Repository\PdoGuardEventStore
+    {
+        return new \AuthSign\Issuer\Repository\PdoGuardEventStore($this->pdo());
+    }
+
+    /**
+     * POST /guard/events: reporting token with scope authsign/guard/report, at most
+     * AUTH_GUARD_EVENTS_RL batches per client and AUTH_RL_IP requests per IP per window.
+     */
+    public function guardEventIntake(): \AuthSign\Issuer\GuardEventIntake
+    {
+        $window = Env::int('AUTH_RL_WINDOW', 60);
+
+        return new \AuthSign\Issuer\GuardEventIntake(
+            $this->issuer(),
+            new PdoClientRepository($this->pdo()),
+            $this->guardEvents(),
+            new RateLimiter($this->counters(), Env::int('AUTH_GUARD_EVENTS_RL', 120), $window, null, 'authsign.rl.guard.'),
+            $this->securityEvents(),
+            null,
+            new RateLimiter($this->counters(), Env::int('AUTH_RL_IP', 120), $window, null, 'authsign.rl.gip.')
+        );
+    }
+
     /** Dashboard queries over the issuer database, or null with the file store (no database). */
     public function insights(): ?Insights
     {

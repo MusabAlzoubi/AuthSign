@@ -24,6 +24,8 @@ use yii\console\ExitCode;
  *       (default AUTH_TOKEN_RETENTION_DAYS, 30; at least 1), in small batches. Run it
  *       daily from cron on ONE node. Revoked tokens are never needed after they expire
  *       (the guards drop them by themselves); the audit log keeps who revoked what.
+ *       Also deletes guard denials (migration 008) older than
+ *       AUTH_GUARD_EVENTS_RETENTION_DAYS (default 90; at least 1).
  */
 final class CleanupController extends Controller
 {
@@ -49,6 +51,11 @@ final class CleanupController extends Controller
         $before = time() - $days * 86400;
         $removed = \Yii::$app->get('authsign')->issuedTokens()->purgeExpired($before);
         $this->stdout("{$removed} issued-token row(s) that expired before " . gmdate('Y-m-d H:i', $before) . " UTC removed (retention {$days} days).\n");
+
+        $guardDays = max(1, Env::int('AUTH_GUARD_EVENTS_RETENTION_DAYS', 90));
+        $guardBefore = time() - $guardDays * 86400;
+        $removed = \Yii::$app->get('authsign')->guardEvents()->purge($guardBefore);
+        $this->stdout("{$removed} guard denial row(s) older than " . gmdate('Y-m-d H:i', $guardBefore) . " UTC removed (retention {$guardDays} days).\n");
 
         return ExitCode::OK;
     }

@@ -90,7 +90,7 @@ final class TestEnv
     {
         $pdo = self::pdo();
         $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
-        foreach (['client_secrets', 'clients', 'signing_keys', 'audit_log', 'admin_users', 'scope_catalog', 'scope_overrides', 'scope_route_map', 'issued_tokens'] as $t) {
+        foreach (['client_secrets', 'clients', 'signing_keys', 'audit_log', 'admin_users', 'scope_catalog', 'scope_overrides', 'scope_route_map', 'issued_tokens', 'guard_denials'] as $t) {
             $pdo->exec("DELETE FROM `{$t}`");
         }
         $pdo->exec('SET FOREIGN_KEY_CHECKS=1');

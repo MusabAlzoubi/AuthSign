@@ -50,6 +50,7 @@ return [
                 'GET .well-known/jwks.json' => 'oauth/jwks',
                 'GET .well-known/oauth-authorization-server' => 'oauth/metadata',
                 'GET oauth/revocations' => 'oauth/revocations',
+                'POST guard/events' => 'guard/events',
             ],
         ],
         'errorHandler' => [

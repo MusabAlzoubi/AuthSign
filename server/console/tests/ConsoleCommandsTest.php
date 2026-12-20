@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
 /** ./yii migrate (schema parity with migrations/*.sql), admin/*, key/*, cleanup/*. */
 final class ConsoleCommandsTest extends TestCase
 {
-    private const TABLES = ['clients', 'client_secrets', 'signing_keys', 'audit_log', 'admin_users', 'scope_catalog', 'scope_overrides', 'scope_route_map', 'issued_tokens'];
+    private const TABLES = ['clients', 'client_secrets', 'signing_keys', 'audit_log', 'admin_users', 'scope_catalog', 'scope_overrides', 'scope_route_map', 'issued_tokens', 'guard_denials'];
 
     private static function dropAll(): void
     {
@@ -56,13 +56,13 @@ final class ConsoleCommandsTest extends TestCase
     public function testYiiMigrationsBuildExactlyTheSqlFileSchema(): void
     {
         self::dropAll();
-        self::applySqlFiles(['001_init.sql', '002_admin.sql', '003_key_retired_at.sql', '004_admin_role.sql', '005_scope_catalog.sql', '006_scope_overrides.sql', '007_tokens_dashboard.sql']);
+        self::applySqlFiles(['001_init.sql', '002_admin.sql', '003_key_retired_at.sql', '004_admin_role.sql', '005_scope_catalog.sql', '006_scope_overrides.sql', '007_tokens_dashboard.sql', '008_guard_denials.sql']);
         $bySql = self::schema();
 
         self::dropAll();
         [$code, $out, $err] = Console::run(['migrate']);
         $this->assertSame(0, $code, $out . $err);
-        $this->assertStringContainsString('7 migrations were applied', $out);
+        $this->assertStringContainsString('8 migrations were applied', $out);
         $this->assertSame($bySql, self::schema());
     }
 
@@ -201,6 +201,20 @@ final class ConsoleCommandsTest extends TestCase
         $this->assertSame(0, $code, $out);
         $this->assertSame(['live'], $pdo->query('SELECT jti FROM issued_tokens')->fetchAll(\PDO::FETCH_COLUMN));
         $this->assertNotSame(0, Console::run(['cleanup/tokens', '--days=0'])[0]);
+    }
+
+    public function testCleanupTokensAlsoPurgesOldGuardDenials(): void
+    {
+        TestEnv::wipe();
+        $pdo = TestEnv::pdo();
+        $now = time();
+        foreach (['old' => $now - 100 * 86400, 'recent' => $now - 10 * 86400] as $route => $at) {
+            $pdo->exec("INSERT INTO guard_denials (at, received_at, reporter, client_id, reason, route, method) VALUES ({$at}, {$at}, 'gw', NULL, 'missing_token', '{$route}/x', 'GET')");
+        }
+        [$code, $out] = Console::run(['cleanup/tokens'], ['AUTH_GUARD_EVENTS_RETENTION_DAYS' => '90']);
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('1 guard denial row(s)', $out);
+        $this->assertSame(['recent/x'], $pdo->query('SELECT route FROM guard_denials')->fetchAll(\PDO::FETCH_COLUMN));
     }
 
     public function testAdminUnlockClearsThePerUsernameLock(): void

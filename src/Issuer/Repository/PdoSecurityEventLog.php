@@ -14,8 +14,11 @@ use PDO;
  *
  * Recorded: token_denied, introspect_denied (reason = "<OAuth error>:<machine reason>",
  * e.g. invalid_client:wrong_secret, invalid_client:unknown_client, invalid_client:client_disabled,
- * invalid_client:missing_credentials, invalid_scope:scope_not_allowed) and rate_limited (reason = limit=…, at most once per limit and IP
- * per window when a $dedupe limiter is given, so a flood is one row, not millions).
+ * invalid_client:missing_credentials, invalid_scope:scope_not_allowed), guard_events_denied
+ * (POST /guard/events without a valid reporting token; same reason format),
+ * guard_events_dropped (reason = dropped=N api=…: denials a guard could not deliver) and
+ * rate_limited (reason = limit=…, at most once per limit and IP per window when a $dedupe
+ * limiter is given, so a flood is one row, not millions).
  *
  * Never recorded: secrets, tokens, headers or request bodies. The client id is stored
  * only when it names a registered client; anything else is stored as "(unknown client)"
@@ -27,7 +30,7 @@ use PDO;
 final class PdoSecurityEventLog
 {
     public const UNKNOWN_CLIENT = '(unknown client)';
-    private const EVENTS = ['token_denied', 'introspect_denied', 'rate_limited'];
+    private const EVENTS = ['token_denied', 'introspect_denied', 'rate_limited', 'guard_events_denied', 'guard_events_dropped'];
 
     private PDO $pdo;
     private ?RateLimiter $dedupe;
@@ -50,6 +53,8 @@ final class PdoSecurityEventLog
             if ($this->dedupe !== null && !$this->dedupe->hit($reason . '|' . $ip)) {
                 return;
             }
+        } elseif ($event === 'guard_events_dropped') {
+            $reason = 'dropped=' . (int) ($context['dropped'] ?? 0) . ' api=' . substr((string) ($context['api'] ?? ''), 0, 64);
         } else {
             // "<oauth error>:<machine reason>", e.g. invalid_client:wrong_secret, so filtering on
             // either part works ("Reason contains").
