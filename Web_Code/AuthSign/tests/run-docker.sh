@@ -52,10 +52,21 @@ for v in $PHP_VERSIONS; do
       set -eo pipefail
       php -v | head -1
       php -r "require \"Web_Code/AuthSign/vendor/autoload.php\"; echo \"Yii \", (new ReflectionClass(\"yii\\BaseYii\"))->getMethod(\"getVersion\")->invoke(null), PHP_EOL;"
+      rc=0
       echo "--- core (php tests/run.php)"
-      php tests/run.php | tail -1
+      php tests/run.php >/tmp/core.out 2>&1 || rc=1
+      grep -v "^  ok " /tmp/core.out
       echo "--- server (phpunit: common, console, api, backend, contract)"
-      cd Web_Code/AuthSign && vendor/bin/phpunit --log-junit /tmp/junit.xml 2>&1 | grep -v "^\[" | tail -6
+      cd Web_Code/AuthSign
+      vendor/bin/phpunit --log-junit /tmp/junit.xml >/tmp/phpunit.out 2>&1 || rc=1
+      grep -E "^(Tests: |OK \()" /tmp/phpunit.out || tail -20 /tmp/phpunit.out
+      if grep -qE "^[0-9]+\) " /tmp/phpunit.out; then
+        echo "--- failing tests"
+        grep -E "^[0-9]+\) " /tmp/phpunit.out
+        echo "--- details"
+        sed -n "/^There w/,\$p" /tmp/phpunit.out | grep -v "^\[" | head -300
+      fi
+      exit $rc
     ' || status=1
 done
 exit $status
