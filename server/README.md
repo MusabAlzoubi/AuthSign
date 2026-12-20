@@ -82,9 +82,9 @@ variables introduced by `server/`.
 | `AUTH_REDIS_TIMEOUT` **New** | 1 | all | Connect/read timeout in seconds |
 | `AUTH_REDIS_PREFIX` **New** | `authsign:` | api | Key prefix for rate-limit counters |
 | `AUTH_REDIS_RETRY` **New** | 10 | api | Seconds a node stays on its local file counters after a Redis failure |
-| `AUTH_SCOPE_CATALOG_MAX_BYTES` **New** | 5242880 | backend, console | Largest OpenAPI file a scope-catalog import accepts (see "Scope catalog and picker") |
+| `AUTH_SCOPE_CATALOG_MAX_BYTES` **New** | 3145728 | backend, console | Largest OpenAPI file a scope-catalog import accepts (see "Scope catalog and picker") |
 | `AUTH_SCOPE_CATALOG_URL` **New** | — | console only | Optional http(s) URL of the API's OpenAPI JSON, fetched **only** by `./yii scope-catalog/import` (never by the dashboard, never editable in the UI) |
-| `AUTH_SCOPE_CATALOG_TIMEOUT` **New** | 10 | console only | Seconds for that fetch (no redirects are followed) |
+| `AUTH_SCOPE_CATALOG_TIMEOUT` **New** | 10 | console only | Total seconds for that fetch (connect + body; no redirects are followed) |
 | `AUTH_SCOPE_CATALOG_FILE` **New** | `<AUTH_ADMIN_DATA_DIR>/authsign-scope-catalog.json` | backend, console | Catalog file when the admin store is `file` (with `pdo` it is the `scope_catalog` table) |
 | `AUTH_API_RUNTIME`, `AUTH_BACKEND_RUNTIME`, `AUTH_CONSOLE_RUNTIME` **New** | `<app>/runtime` | each app | Runtime (logs, sessions) dir |
 
@@ -116,6 +116,8 @@ ADMIN_PASSWORD='…' ./yii admin/add alice     # or type the password on stdin; 
 ./yii key/list
 ./yii cleanup/rate-limits           # purge expired file counters (cron, e.g. hourly)
 ./yii scope-catalog/import swagger.json   # scope catalog for the dashboard's scope picker (see below)
+./yii scope-catalog/routes /path/to/HakeemAPIs   # link catalog URLs to guard routes (route overrides)
+./yii scope-catalog/overrides --format=json      # route overrides for ClientTokenFilter
 ```
 
 Migrations are the same SQL files the plain-PHP version uses, so an existing database is picked up
@@ -186,16 +188,20 @@ each one needs).
 
 - Dashboard: *Scope catalog → Import* (admin role, CSRF), upload `swagger.json`
   (e.g. `Swagger/output/swagger.json` from the Swagger project). Limits: `AUTH_SCOPE_CATALOG_MAX_BYTES`
-  (5 MiB) and PHP's `upload_max_filesize`/`post_max_size` (raise them if your file is bigger than 2 MB),
-  JSON depth 64, 5000 operations, 500 modules.
+  (3 MiB) and PHP's `upload_max_filesize`/`post_max_size` (raise them if your file is bigger than 2 MB),
+  JSON depth 64, 100 000 objects/arrays and 200 000 values (checked before decoding, so a hostile file is
+  refused well under `memory_limit=128M`), 20 000 paths, 5000 operations, 500 modules. If you raise the
+  size limit, raise `memory_limit` for the console too.
 - Console: `./yii scope-catalog/import /path/to/swagger.json`, or `./yii scope-catalog/import` with
   `AUTH_SCOPE_CATALOG_URL` set by ops (http/https, `AUTH_SCOPE_CATALOG_TIMEOUT`, no redirects, same size
-  limit). `./yii scope-catalog/show` lists the modules.
+  limit). The timeout is a total deadline. `./yii scope-catalog/show` lists the modules.
 - **The dashboard never fetches a URL.** (The old auth server fetched an admin-typed URL: SSRF.)
 
 Each import shows a report (modules, endpoints per version, skipped or odd paths and why, new and
 removed modules, clients whose scopes are outside the new catalog) and is written to the audit log
-(`scope_catalog_imported`).
+(`scope_catalog_imported`; refused files are logged as `scope_catalog_import_refused`). The audit row
+is written in the same database transaction as the catalog. Credentials, query and fragment of a URL are
+never stored or logged.
 
 **How paths become scopes.** Module = the path segment after `index.php/` (or, without `index.php`,
 the first segment after an optional version prefix such as `v1`, `v1_0_1`, `v2`), lowercased: the same
@@ -219,6 +225,69 @@ only ever set with `textContent` in `js/scope-picker.js`; the CSP is unchanged (
 Storage: table `scope_catalog` (migration `005_scope_catalog.sql`, one row per module, endpoints as
 JSON) or, with the file store, `AUTH_SCOPE_CATALOG_FILE`. The issuer and the guard never read it.
 
+### Route overrides (GET operations that change data)
+
+Hakeem API has state-changing actions on **GET** (e.g. `GET orders/removeItem`). By the verb rule they
+need only `module:read`, so a read-only client can call them. A **route override** makes the guard
+require another scope (normally `module:write`) for one route.
+
+**Route keys are the guard's route, not the URL.** `ClientTokenFilter` passes `$action->getUniqueId()` to
+`ScopeMapper`, i.e. the Yii route `module/controller/action` with Yii ids, compared lowercased. Hakeem API
+maps URLs to routes with urlManager rules in `<version>/modules/<Module>/config/main.php`, e.g.
+`'GET orders/removeItem' => 'orders/item/remove-item'`. So the override key is
+`orders/item/remove-item`, never `orders/removeItem`. The OpenAPI file only has URLs, so the
+dashboard needs the rules to link them:
+
+```bash
+./yii scope-catalog/routes /path/to/api   # reads the rules as TEXT (never includes the configs)
+```
+
+On the real API this reads 1052 rules from 64 files and links 786 of 791 catalog endpoints (11 rules
+with `<params>` or invalid targets are skipped). Known differences between URL and route: the URL rule
+can spell the action differently (`ADT/saveMovment` → `adt/movement/save-movement`), the route module
+can differ from the URL module (a URL module can map to a differently named code module; the catalog then
+shows the scope the guard really needs, e.g. `integration:read`), the same route serves several
+versions (`v1`, `v1_0_1` … share one key), and one action may answer both GET and POST (an override
+applies to every verb of that route). **Uncertainty:** rules defined outside these files (another
+config, `<params>` patterns, modules nested in modules, a `defaultRoute`, a module registered under a
+different id) are not seen; endpoints without a linked route show no guard route and cannot be
+accepted as suggestions until the rule is found (add them by hand). The authoritative key is the
+`route` field of the guard's deny log (`report` mode).
+
+**Dashboard: Scope catalog → Route overrides** (viewers read-only; changes admin only, CSRF, audited):
+
+- *Suggestions*: GET operations whose action name looks like a write (delete, update, insert, save, add,
+  remove, change, set, create, cancel, reset, assign, sign, submit, send, edit, undo, mark, discharge …,
+  as a word in camelCase/kebab/snake, and not starting with a read verb like get/list/find, so
+  `getSettings` is not flagged). On the real API: 35 suggestions. **Nothing is applied automatically**:
+  accept one or many as *Require write* (the server computes `module:write`), or mark them *Reviewed*
+  (the verb rule stays; the warning disappears; not exported).
+- *Overrides*: the list, remove, and *Add an override by hand* (route, scope, reason).
+- Catalog rows show the guard route (hover the path), an **override** badge, and **⚠ GET may write** on
+  suspected GET-writes that have no override yet. The picker, "covers N endpoints" and "What this
+  client can reach" use the overridden scopes.
+- *Export for the API guard* with **Copy config**: a PHP array for `ClientTokenFilter::$scopeOverrides`
+  and a JSON file for the new `ClientTokenFilter::$scopeOverridesFile`. Same output:
+  `./yii scope-catalog/overrides --format=php|json`.
+
+**The dashboard does not change the API.** Deploy the map to every Hakeem API version app, e.g.:
+
+```php
+'clientAuth' => [
+    'class' => \AuthSign\Yii\ClientTokenFilter::class,
+    // …
+    'scopeOverridesFile' => '/etc/authsign/scope-overrides.json', // ./yii scope-catalog/overrides --format=json
+],
+```
+
+A missing or invalid overrides file (or an invalid inline entry) is a config error at startup: the guard
+never silently falls back to the verb rule. Clients that already hold `module:read` lose access to an
+overridden route once the API reloads the map: check the report-mode deny log first. Long term, Hakeem
+API should move these actions to POST/DELETE.
+
+Storage: tables `scope_overrides` and `scope_route_map` (migration `006_scope_overrides.sql`), or the
+catalog file with the file store.
+
 ## Switching from `public/` to `server/`
 
 1. Deploy `server/` next to the old entry points with the same env and database.
@@ -228,7 +297,7 @@ JSON) or, with the file store, `AUTH_SCOPE_CATALOG_FILE`. The issuer and the gua
 2. Run the contract test against your build; it must report "all identical".
 3. Move traffic for the issuer to `api/web`, then the dashboard to `backend/web`.
 4. **Rollback:** point the web root back to `public/`. Both read the same database and env, and
-   migrations 004 and 005 only add a column with a default and a new table, so the old code keeps working.
+   migrations 004–006 only add a column with a default and new tables, so the old code keeps working.
 
 The old `public/` entry points still work but are **deprecated** and will be removed later.
 
@@ -326,7 +395,7 @@ Codeception 5 يتطلب PHP 8، و Codeception 4 منتهي الدعم ويُظ
 **الاستيراد** (يستبدل الدليل كاملاً، ولا يغيّر صلاحيات أي تطبيق):
 
 - من اللوحة: *دليل الصلاحيات ← استيراد* (للمسؤول فقط، مع CSRF)، ارفع `swagger.json`
-  (مثل `Swagger/output/swagger.json` من مشروع Swagger). الحدود: `AUTH_SCOPE_CATALOG_MAX_BYTES` (5 ميجابايت)
+  (مثل `Swagger/output/swagger.json` من مشروع Swagger). الحدود: `AUTH_SCOPE_CATALOG_MAX_BYTES` (3 ميجابايت)
   و`upload_max_filesize`/`post_max_size` في PHP (ارفعهما إذا تجاوز الملف 2 ميجابايت)، عمق JSON حتى 64،
   و5000 عملية، و500 وحدة.
 - من سطر الأوامر: `./yii scope-catalog/import /path/to/swagger.json`، أو `./yii scope-catalog/import` مع
@@ -359,11 +428,53 @@ GET/HEAD/OPTIONS تحتاج `module:read` وبقية الطرق `module:write`،
 التخزين: جدول `scope_catalog` (الترحيل `005_scope_catalog.sql`) أو، مع مخزن الملفات، `AUTH_SCOPE_CATALOG_FILE`.
 المُصدِر والحارس لا يقرآنه أبداً.
 
+### تجاوزات المسارات (عمليات GET التي تغيّر البيانات)
+
+في Hakeem API إجراءات تغيّر البيانات عبر **GET** (مثل `GET orders/removeItem`). حسب قاعدة الطريقة تحتاج
+`module:read` فقط، فيستطيع تطبيق للقراءة فقط استدعاءها. **تجاوز المسار** يجعل الحارس يتطلب صلاحية أخرى (عادة
+`module:write`) لمسار واحد.
+
+**مفتاح التجاوز هو مسار الحارس وليس الرابط.** يمرّر `ClientTokenFilter` القيمة `$action->getUniqueId()` إلى
+`ScopeMapper`، أي مسار Yii بصيغة `module/controller/action` بأحرف صغيرة. يربط Hakeem API الروابط بالمسارات بقواعد
+urlManager في `<version>/modules/<Module>/config/main.php`، مثل
+`'GET orders/removeItem' => 'orders/item/remove-item'`، فالمفتاح هو `orders/item/remove-item`.
+ملف OpenAPI فيه الروابط فقط، لذلك تحتاج اللوحة هذه القواعد:
+
+```bash
+./yii scope-catalog/routes /path/to/api   # يقرأ القواعد كنص فقط ولا ينفّذ ملفات الإعداد
+```
+
+على الـ API الحقيقي: 1052 قاعدة من 64 ملفاً تربط 786 من 791 نقطة وصول. فروق معروفة: قد يختلف اسم الإجراء في
+الرابط عن المسار (`ADT/saveMovment` → `adt/movement/save-movement`)، وقد تختلف وحدة المسار عن وحدة الرابط
+(قد يرتبط موديول الرابط بموديول كود باسم مختلف، فيعرض الدليل الصلاحية التي يتطلبها الحارس فعلاً)، ونفس المسار
+يخدم عدة إصدارات، وقد يجيب إجراء واحد على GET وPOST معاً (التجاوز يطبَّق على كل الطرق). **حدود اليقين:** القواعد
+المعرّفة خارج هذه الملفات (أو بأنماط `<params>`، أو وحدات داخل وحدات، أو معرّف وحدة مختلف) لا تُرى؛ نقاط الوصول دون
+مسار مربوط لا يمكن قبولها كاقتراح حتى تُعرف قاعدتها (أضفها يدوياً). المرجع النهائي هو الحقل `route` في سجل الرفض
+لدى الحارس (وضع report).
+
+**في اللوحة: دليل الصلاحيات ← تجاوزات المسارات** (المُطّلع للقراءة فقط؛ التغيير للمسؤول مع CSRF وسجل تدقيق):
+
+- *المقترحات*: عمليات GET يبدو اسمها كتابة (delete وupdate وsave وcancel وsend وsign …) ككلمة مستقلة، ولا تبدأ
+  بفعل قراءة مثل get/list/find (فلا يُعلَّم `getSettings`). على الـ API الحقيقي: 35 اقتراحاً. **لا يُطبَّق شيء
+  تلقائياً**: اقبل واحداً أو عدة كـ *تتطلب الكتابة* (يحسب الخادم `module:write`)، أو علّمها *مُراجَع* (تبقى قاعدة
+  الطريقة ويختفي التحذير ولا تُصدَّر).
+- *التجاوزات*: القائمة والإزالة و*إضافة تجاوز يدوياً*.
+- صفوف الدليل تعرض مسار الحارس (عند المرور على المسار)، وشارة **تجاوز**، وتحذير **⚠ GET قد يكتب**. المنتقي
+  و"تغطي N نقطة وصول" و"ما يستطيع هذا التطبيق الوصول إليه" تستخدم الصلاحيات بعد التجاوز.
+- *تصدير لحارس الـ API* مع زر **نسخ الإعدادات**: مصفوفة PHP لـ `scopeOverrides` وملف JSON للخاصية الجديدة
+  `scopeOverridesFile`. نفس الناتج: `./yii scope-catalog/overrides --format=php|json`.
+
+**لوحة التحكم لا تغيّر الـ API.** انشر الخريطة في كل تطبيق إصدار من Hakeem API عبر `scopeOverridesFile`. الملف
+المفقود أو غير الصالح خطأ إعداد عند التشغيل. التطبيقات التي لديها `module:read` تفقد الوصول للمسار المُتجاوَز بعد
+تحميل الخريطة: راجع سجل الرفض في وضع report أولاً. على المدى البعيد يجب نقل هذه الإجراءات إلى POST/DELETE.
+
+التخزين: الجدولان `scope_overrides` و`scope_route_map` (الترحيل `006_scope_overrides.sql`).
+
 ## الانتقال من `public/` والتراجع
 
 انشر `server/` بجانب القديم بنفس البيئة وقاعدة البيانات. لوحة `public/admin` القديمة ليس فيها وضع قراءة فقط،
 لذلك ترفض أي حساب ليس admin؛ **أوقفها فور تشغيل `server/backend`**. بعد ذلك شغّل اختبار العقد (يجب أن يكون "all
-identical")، ثم حوّل المُصدِر ثم اللوحة. **للتراجع:** أعد جذر الويب إلى `public/`؛ الترحيلان 004 و005 يضيفان
-عموداً بقيمة افتراضية وجدولاً جديداً فقط، فالقديم يبقى يعمل. نقاط الدخول في `public/` **مهملة (deprecated)** وستُزال لاحقاً.
+identical")، ثم حوّل المُصدِر ثم اللوحة. **للتراجع:** أعد جذر الويب إلى `public/`؛ الترحيلات 004–006 تضيف
+عموداً بقيمة افتراضية وجداول جديدة فقط، فالقديم يبقى يعمل. نقاط الدخول في `public/` **مهملة (deprecated)** وستُزال لاحقاً.
 
 </div>

@@ -99,6 +99,10 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] Catalog from the API's OpenAPI JSON (parser with ScopeMapper rule, limits, report); stores Array/File/PDO; migration 005
 - [x] Import: dashboard upload (admin, CSRF) and `./yii scope-catalog/import [file]` / `AUTH_SCOPE_CATALOG_URL` (console only; no SSRF from the UI); audited
 - [x] Swagger-style picker on client create/edit (search, version, Read/Write toggles, chips, coverage, custom scope, no-JS fallback); read-only catalog page; "what this client can reach"
-- [ ] Per-route scope overrides of the Hakeem API in the catalog import (pass the API's `scopeOverrides` to the parser; config not shared yet)
+- [x] Route overrides shared by guard and catalog (route map from urlManager rules, suggestions for GET-writes, export, `scopeOverridesFile`) — OBS-SP-01/QA-SP-01
+- [x] QA-SP-02..06 (total fetch deadline, credential stripping, memory bounds, prototype-free picker maps, audited refusals in-transaction)
+- [ ] Deploy the exported overrides to every Hakeem API version app (ops; check the report-mode deny log first)
+- [ ] Hakeem API: move state-changing GET actions to POST/DELETE (then drop their overrides)
+- [ ] Upload a route map in the dashboard (today console only: it needs the API's files)
 - [ ] Catalog diff before replacing (preview step) and keeping the previous catalog for rollback
 - [ ] Serve the catalog once (cached JSON or lazy-loaded rows) instead of rendering ~800 rows into each client page
