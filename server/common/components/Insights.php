@@ -265,9 +265,10 @@ final class Insights
         }
         if ($f['ip'] !== '') {
             // Our own rows carry the IP in `ip`; dashboard sign-in rows carry "ip=…" in reason.
-            $w[] = '(ip = :ip OR reason LIKE :ipr)';
+            $w[] = '(ip = :ip OR reason = :ipr OR reason LIKE :ipr2)';
             $p[':ip'] = $f['ip'];
-            $p[':ipr'] = 'ip=' . self::like($f['ip']) . '%';
+            $p[':ipr'] = 'ip=' . $f['ip'];
+            $p[':ipr2'] = 'ip=' . self::like($f['ip']) . ' %';
         }
         $where = implode(' AND ', $w);
         $limit = max(1, min(200, $perPage));
