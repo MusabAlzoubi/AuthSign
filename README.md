@@ -6,7 +6,7 @@ tokens inside Hakeem API — all from one package, with **locally verified ES256
 runtime dependencies** (crypto is built on PHP's `openssl`).
 
 It replaces the current auth server (an HTTP `validateToken` call on every API request) and the
-copied `TokenManagement` code in every project. See `PLAN.md` for the design and `TODO.md` for
+copied `TokenManagement` code in every project. See [docs/DESIGN.md](docs/DESIGN.md) for the design and [docs/TODO.md](docs/TODO.md) for
 status. The background and the review that motivated this are in the report artifact.
 
 ## Why
@@ -24,7 +24,7 @@ PHP 7.4+ with `ext-openssl` and `ext-json`. Nothing else at runtime.
 
 Milestone 1 (crypto + JWT core) is done and tested: `Base64Url`, `Es256`, `KeyPair`, `Jwks`,
 `TokenBuilder`, `TokenVerifier`, `Scope`. The client, guard, issuer and Yii adapters are next
-(see `TODO.md`).
+(see [docs/TODO.md](docs/TODO.md)).
 
 ## Server (Yii2) — `server/`
 
@@ -74,7 +74,7 @@ $claims->scope()->grants('certificate:read');        // route authorisation
 
 ## Upgrade notes (config / contract changes)
 
-Changes that consumers must act on. Details: `docs/auth-architecture/17-CHANGELOG.md`.
+Changes that consumers must act on. Details: [CHANGELOG.md](CHANGELOG.md).
 
 - **Revocation fails closed.** If the guard cannot fetch `/oauth/revocations` and holds no
   last-known-good copy, it answers `503 temporarily_unavailable` instead of allowing the request.

@@ -8,21 +8,14 @@
         "ext-openssl": "*",
         "ext-json": "*"
     },
-    "require-dev": {
-        "phpunit/phpunit": "^9.5"
-    },
     "suggest": {
         "yiisoft/yii2": "Thin Yii2 adapters (AuthClient component, ClientTokenFilter) live under AuthSign\\Yii",
-        "ext-apcu": "Fast shared token cache for the client"
+        "ext-apcu": "Fast shared token cache for the client",
+        "ext-mbstring": "Needed by the service side only (AuthSign\\Admin, AuthSign\\Scope\\Catalog), which the AuthSign server uses"
     },
     "autoload": {
         "psr-4": {
             "AuthSign\\": "src/"
-        }
-    },
-    "autoload-dev": {
-        "psr-4": {
-            "AuthSign\\Tests\\": "tests/"
         }
     },
     "config": {

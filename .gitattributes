@@ -1,0 +1,17 @@
+# What a Composer install of the package (musab/authsign) receives: dist archives
+# (git archive / composer archive) leave out everything marked export-ignore, so
+# consumers get only src/, migrations/, autoload.php, composer.json, LICENSE and
+# README.md. The server app, tests, docs and examples stay in the repository.
+/.gitattributes    export-ignore
+/.gitignore        export-ignore
+/.claude           export-ignore
+/CHANGELOG.md      export-ignore
+/docs              export-ignore
+/examples          export-ignore
+/server            export-ignore
+/tests             export-ignore
+
+# Binary assets of the dashboard (fonts): never diffed or converted.
+*.woff2 binary
+*.png   binary
+*.ico   binary

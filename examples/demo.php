@@ -9,7 +9,7 @@ declare(strict_types=1);
  *   php examples/demo.php
  */
 
-require __DIR__ . '/../tests/bootstrap.php'; // reuse the tiny autoloader
+require dirname(__DIR__) . '/autoload.php'; // the package's own autoloader (no Composer needed)
 
 use AuthSign\Jwt\Jwks;
 use AuthSign\Jwt\KeyPair;
