@@ -50,6 +50,7 @@ $list = $result !== null ? $result['rows'] : (array) $rows;
 <?php if ($list === []): ?>
 <div class="card muted"><?= Ui::e($result !== null ? Ui::t('Nothing matches these filters.') : Ui::t('Nothing logged yet.')) ?></div>
 <?php else: ?>
+<div class="scroll">
 <table class="grid">
 <thead><tr><th><?= Ui::e(Ui::t('When (UTC)')) ?></th><th><?= Ui::e(Ui::t('Event')) ?></th><th><?= Ui::e(Ui::t('Actor')) ?></th><th><?= Ui::e(Ui::t('Client')) ?></th><th>IP</th><th><?= Ui::e(Ui::t('Detail')) ?></th></tr></thead>
 <tbody>
@@ -65,6 +66,7 @@ $list = $result !== null ? $result['rows'] : (array) $rows;
 <?php endforeach; ?>
 </tbody>
 </table>
+</div>
 <?php endif; ?>
 <?php if ($result !== null): ?>
 <?= $this->render('/site/_pager', ['page' => $f['page'], 'total' => $result['total'], 'capped' => $result['capped'], 'per' => $f['per'], 'q' => $q]) ?>

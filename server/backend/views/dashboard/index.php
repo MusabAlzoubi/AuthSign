@@ -97,136 +97,119 @@ $link = static function (array $r) use ($isAdmin): string {
 
     return '/audit';
 };
+/** A stat card: icon, label, value, detail lines, optional trend; $warn adds an attention marker (with text, not colour alone). */
+$kpi = static function (string $href, string $icon, string $label, string $value, string $detail, string $trendHtml = '', bool $warn = false, string $tone = 'brand'): string {
+    return '<a class="kpi' . ($warn ? ' warn' : '') . '" href="' . Ui::e($href) . '">'
+        . '<span class="kpi-top"><span class="kl">' . Ui::e($label) . '</span><span class="kpi-ic tone-' . $tone . '">' . Ui::icon($icon) . '</span></span>'
+        . '<span class="kv">' . $value . '</span>'
+        . ($detail !== '' ? '<span class="ks">' . $detail . '</span>' : '')
+        . $trendHtml
+        . '</a>';
+};
 ?>
-<div class="row between">
+<div class="page-head">
 <div><h1><?= Ui::e(Ui::t('Dashboard')) ?></h1><p class="sub"><?= Ui::e(Ui::t('Overview of clients, tokens and security events. Times are UTC.')) ?></p></div>
-<?php if ($isAdmin): ?><a class="btn" href="<?= Ui::e(Ui::url('/clients/new')) ?>">+ <?= Ui::e(Ui::t('New client')) ?></a><?php endif; ?>
-</div>
-
-<nav class="row between" aria-label="<?= Ui::e(Ui::t('Time range')) ?>">
+<div class="page-actions">
+<nav aria-label="<?= Ui::e(Ui::t('Time range')) ?>">
 <div class="seg">
 <?php foreach ($rangeLabels as $k => $label): ?><a href="<?= Ui::e(Ui::url($k === '7d' ? '/' : '/?range=' . $k)) ?>"<?= $k === $rangeKey ? ' aria-current="true"' : '' ?>><?= Ui::e($label) ?></a><?php endforeach; ?>
 </div>
 </nav>
+<?php if ($isAdmin): ?><a class="btn" href="<?= Ui::e(Ui::url('/clients/new')) ?>"><?= Ui::icon('plus') ?><?= Ui::e(Ui::t('New client')) ?></a><?php endif; ?>
+</div>
+</div>
 
 <?php if ($data === null): ?>
 <div class="card sc-warn"><?= Ui::e(Ui::t('Token and failure statistics need the database store and migration 007 (./yii migrate).')) ?></div>
 <?php endif; ?>
 
-<section class="kpis" aria-label="<?= Ui::e(Ui::t('Key figures')) ?>">
-<a class="kpi" href="<?= Ui::e(Ui::url('/clients')) ?>">
-<span class="kl"><?= Ui::e(Ui::t('Clients')) ?></span>
-<span class="kv"><?= $n($enabled) ?></span>
-<span class="ks"><?= Ui::e(Ui::t('active')) ?> · <?= $n($disabled) ?> <?= Ui::e(Ui::t('disabled')) ?></span>
-</a>
-<a class="kpi" href="<?= Ui::e(Ui::url('/tokens?from=' . $since)) ?>">
-<span class="kl"><?= Ui::e(Ui::t('Tokens issued')) ?></span>
-<span class="kv"><?= $sum !== null ? $n($sum['issued']['cur']) : '—' ?></span>
-<span class="ks"><?= Ui::e($rangeLabels[$rangeKey]) ?></span>
-<?= $sum !== null ? $trend($sum['issued'], false) : '' ?>
-</a>
-<a class="kpi<?= $sum !== null && $sum['denied']['cur'] > 0 ? ' warn' : '' ?>" href="<?= Ui::e(Ui::url('/failures?event=token_denied&from=' . $since)) ?>">
-<span class="kl"><?= Ui::e(Ui::t('Denied token requests')) ?></span>
-<span class="kv"><?= $sum !== null ? $n($sum['denied']['cur']) : '—' ?></span>
-<span class="ks"><?= Ui::e($rangeLabels[$rangeKey]) ?></span>
-<?= $sum !== null ? $trend($sum['denied'], true) : '' ?>
-</a>
-<a class="kpi<?= $sum !== null && $sum['unauthorized']['cur'] > 0 ? ' warn' : '' ?>" href="#unauth">
-<span class="kl"><?= Ui::e(Ui::t('Unauthorized attempts')) ?></span>
-<span class="kv"><?= $sum !== null ? $n($sum['unauthorized']['cur']) : '—' ?></span>
-<span class="ks"><?= Ui::e(Ui::t('issuer and dashboard')) ?> · <?= Ui::e($rangeLabels[$rangeKey]) ?></span>
-<?= $sum !== null ? $trend($sum['unauthorized'], true) : '' ?>
-</a>
-<a class="kpi<?= $sum !== null && $sum['api_denied']['cur'] > 0 ? ' warn' : '' ?>" href="<?= Ui::e(Ui::url('/denials?from=' . $since)) ?>">
-<span class="kl"><?= Ui::e(Ui::t('API requests denied')) ?></span>
-<span class="kv"><?= $sum !== null ? $n($sum['api_denied']['cur']) : '—' ?></span>
-<span class="ks"><?= Ui::e(Ui::t('reported by guards')) ?> · <?= Ui::e($rangeLabels[$rangeKey]) ?></span>
-<?= $sum !== null ? $trend($sum['api_denied'], true) : '' ?>
-</a>
-<a class="kpi" href="<?= Ui::e(Ui::url('/tokens?status=revoked')) ?>">
-<span class="kl"><?= Ui::e(Ui::t('Revocations')) ?></span>
-<span class="kv"><?= $n($revokedClients) ?></span>
-<span class="ks"><?= Ui::e(Ui::t('clients revoked')) ?> · <?= $c !== null ? $n($c['revoked_tokens_live']) : '—' ?> <?= Ui::e(Ui::t('single tokens still listed')) ?></span>
-</a>
-<a class="kpi<?= $activeKey === null || ($keyAge !== null && $keyAge >= $rotationDays) ? ' warn' : '' ?>" href="<?= Ui::e(Ui::url('/keys')) ?>">
-<span class="kl"><?= Ui::e(Ui::t('Active signing key')) ?></span>
-<?php if ($activeKey === null): ?>
-<span class="kv">—</span><span class="ks"><?= Ui::e(Ui::t('No active key recorded.')) ?></span>
-<?php else: ?>
-<span class="kv"><?= Ui::e(Ui::t('{n} days', ['n' => (int) $keyAge])) ?></span>
-<span class="ks" dir="ltr"><code><?= Ui::e($activeKey['kid']) ?></code></span>
-<?php if ($keyAge >= $rotationDays): ?><span class="ks wtxt">⚠ <?= Ui::e(Ui::t('Rotation due (every {n} days).', ['n' => $rotationDays])) ?></span><?php endif; ?>
-<?php endif; ?>
-</a>
-<a class="kpi" href="<?= Ui::e(Ui::url($isAdmin ? '/admins' : '/audit')) ?>">
-<span class="kl"><?= Ui::e(Ui::t('Admin users')) ?></span>
-<span class="kv"><?= $n(count($admins)) ?></span>
-<span class="ks"><?= $n($adminCount) ?> <?= Ui::e(Ui::t('admins')) ?> · <?= $n($viewerCount) ?> <?= Ui::e(Ui::t('viewers')) ?><?= $disabledAdmins > 0 ? ' · ' . $n($disabledAdmins) . ' ' . Ui::e(Ui::t('disabled')) : '' ?></span>
-</a>
-<a class="kpi<?= $catalog->isEmpty() ? ' warn' : '' ?>" href="<?= Ui::e(Ui::url('/scopes')) ?>">
-<span class="kl"><?= Ui::e(Ui::t('Scope catalog')) ?></span>
-<?php if ($catalog->isEmpty()): ?>
-<span class="kv">—</span><span class="ks"><?= Ui::e(Ui::t('Not imported yet.')) ?></span>
-<?php else: ?>
-<span class="kv"><?= $n($catalog->endpointCount()) ?></span>
-<span class="ks"><?= Ui::e(Ui::t('endpoints in {m} modules', ['m' => count($catalog->modules())])) ?><?= $catalog->importedAt() ? ' · <span dir="ltr">' . Ui::e(gmdate('Y-m-d', (int) $catalog->importedAt())) . '</span>' : '' ?></span>
-<?php endif; ?>
-</a>
+<h2 class="section-h"><?= Ui::e(Ui::t('Activity')) ?> <span class="muted"><?= Ui::e($rangeLabels[$rangeKey]) ?></span></h2>
+<section class="kpis" aria-label="<?= Ui::e(Ui::t('Activity')) ?>">
+<?= $kpi(Ui::url('/tokens?from=' . $since), 'tokens', Ui::t('Tokens issued'), $sum !== null ? $n($sum['issued']['cur']) : '—', Ui::e($rangeLabels[$rangeKey]), $sum !== null ? $trend($sum['issued'], false) : '', false, 'brand') ?>
+<?= $kpi(Ui::url('/failures?event=token_denied&from=' . $since), 'failures', Ui::t('Denied token requests'), $sum !== null ? $n($sum['denied']['cur']) : '—', Ui::e($rangeLabels[$rangeKey]), $sum !== null ? $trend($sum['denied'], true) : '', $sum !== null && $sum['denied']['cur'] > 0, 'warn') ?>
+<?= $kpi('#unauth', 'lock', Ui::t('Unauthorized attempts'), $sum !== null ? $n($sum['unauthorized']['cur']) : '—', Ui::e(Ui::t('issuer and dashboard')) . ' · ' . Ui::e($rangeLabels[$rangeKey]), $sum !== null ? $trend($sum['unauthorized'], true) : '', $sum !== null && $sum['unauthorized']['cur'] > 0, 'danger') ?>
+<?= $kpi(Ui::url('/denials?from=' . $since), 'denials', Ui::t('API requests denied'), $sum !== null ? $n($sum['api_denied']['cur']) : '—', Ui::e(Ui::t('reported by guards')) . ' · ' . Ui::e($rangeLabels[$rangeKey]), $sum !== null ? $trend($sum['api_denied'], true) : '', $sum !== null && $sum['api_denied']['cur'] > 0, 'danger') ?>
 </section>
 
 <?php if ($data !== null): ?>
-<div class="card">
-<h2><?= Ui::e(Ui::t('Tokens issued vs denied')) ?> · <?= Ui::e($rangeLabels[$rangeKey]) ?></h2>
+<div class="layout-main">
+<div class="card chart-card">
+<div class="card-h"><h2><?= Ui::e(Ui::t('Tokens issued vs denied')) ?></h2><span class="muted small"><?= Ui::e($rangeLabels[$rangeKey]) ?></span></div>
 <?= Charts::daily($data['series'], $rtl, 'chart-daily') ?>
 </div>
-
-<div class="grid2">
 <div class="card" id="unauth">
-<div class="row between"><h2><?= Ui::e(Ui::t('Unauthorized attempts')) ?></h2><a class="small" href="<?= Ui::e(Ui::url('/failures?from=' . $since)) ?>"><?= Ui::e(Ui::t('All failures')) ?></a></div>
+<div class="card-h"><h2><?= Ui::e(Ui::t('Unauthorized attempts')) ?></h2><a class="small" href="<?= Ui::e(Ui::url('/failures?from=' . $since)) ?>"><?= Ui::e(Ui::t('All failures')) ?></a></div>
 <ul class="unauth">
 <?php foreach ($data['unauthorized'] as $u): ?>
 <li<?= $u['n'] === 0 ? ' class="zero"' : '' ?>><a href="<?= Ui::e(Ui::url('/' . $u['page'] . '?' . http_build_query($u['query']))) ?>"><?= Ui::e($unauthLabels[$u['key']] ?? $u['key']) ?></a><span class="n"><?= $n($u['n']) ?></span></li>
 <?php endforeach; ?>
 </ul>
 </div>
+</div>
+<?php endif; ?>
+
+<h2 class="section-h"><?= Ui::e(Ui::t('System health')) ?></h2>
+<section class="kpis kpis-sm" aria-label="<?= Ui::e(Ui::t('System health')) ?>">
+<?= $kpi(Ui::url('/clients'), 'clients', Ui::t('Clients'), $n($enabled), Ui::e(Ui::t('active')) . ' · ' . $n($disabled) . ' ' . Ui::e(Ui::t('disabled'))) ?>
+<?= $kpi(Ui::url('/tokens?status=revoked'), 'close', Ui::t('Revocations'), $n($revokedClients), Ui::e(Ui::t('clients revoked')) . ' · ' . ($c !== null ? $n($c['revoked_tokens_live']) : '—') . ' ' . Ui::e(Ui::t('single tokens still listed')), '', false, 'neutral') ?>
+<?php
+if ($activeKey === null) {
+    $keyHtml = $kpi(Ui::url('/keys'), 'keys', Ui::t('Active signing key'), '—', Ui::e(Ui::t('No active key recorded.')), '', true, 'warn');
+} else {
+    $due = $keyAge >= $rotationDays;
+    $keyHtml = $kpi(Ui::url('/keys'), 'keys', Ui::t('Active signing key'), Ui::e(Ui::t('{n} days', ['n' => (int) $keyAge])),
+        '<span dir="ltr"><code>' . Ui::e($activeKey['kid']) . '</code></span>',
+        $due ? '<span class="ks wtxt">⚠ ' . Ui::e(Ui::t('Rotation due (every {n} days).', ['n' => $rotationDays])) . '</span>' : '', $due, $due ? 'warn' : 'ok');
+}
+echo $keyHtml;
+?>
+<?= $kpi(Ui::url($isAdmin ? '/admins' : '/audit'), 'admins', Ui::t('Admin users'), $n(count($admins)), $n($adminCount) . ' ' . Ui::e(Ui::t('admins')) . ' · ' . $n($viewerCount) . ' ' . Ui::e(Ui::t('viewers')) . ($disabledAdmins > 0 ? ' · ' . $n($disabledAdmins) . ' ' . Ui::e(Ui::t('disabled')) : ''), '', false, 'neutral') ?>
+<?= $catalog->isEmpty()
+    ? $kpi(Ui::url('/scopes'), 'scopes', Ui::t('Scope catalog'), '—', Ui::e(Ui::t('Not imported yet.')), '', true, 'warn')
+    : $kpi(Ui::url('/scopes'), 'scopes', Ui::t('Scope catalog'), $n($catalog->endpointCount()), Ui::e(Ui::t('endpoints in {m} modules', ['m' => count($catalog->modules())])) . ($catalog->importedAt() ? ' · <span dir="ltr">' . Ui::e(gmdate('Y-m-d', (int) $catalog->importedAt())) . '</span>' : ''), '', false, 'neutral') ?>
+</section>
+
+<?php if ($data !== null): ?>
+<h2 class="section-h"><?= Ui::e(Ui::t('Analysis')) ?> <span class="muted"><?= Ui::e($rangeLabels[$rangeKey]) ?></span></h2>
+<div class="grid2">
 <div class="card">
-<h2><?= Ui::e(Ui::t('Top offending IPs')) ?></h2>
+<div class="card-h"><h2><?= Ui::e(Ui::t('Top clients by tokens')) ?></h2></div>
+<?= Charts::ranked(array_map(static function ($r) use ($since) { return $r + ['href' => Ui::url('/tokens?client=' . rawurlencode($r['label']) . '&from=' . $since)]; }, $data['topClients']), $rtl, 'issued', Ui::t('Client'), Ui::t('No tokens issued in this period.')) ?>
+</div>
+<div class="card">
+<div class="card-h"><h2><?= Ui::e(Ui::t('Top denial reasons')) ?></h2></div>
+<?= Charts::ranked(array_map(static function ($r) use ($since) { return $r + ['href' => Ui::url('/failures?event=token_denied&reason=' . rawurlencode($r['label']) . '&from=' . $since)]; }, $data['topReasons']), $rtl, 'denied', Ui::t('Reason'), Ui::t('No denied requests in this period.')) ?>
+</div>
+<div class="card">
+<div class="card-h"><h2><?= Ui::e(Ui::t('Top offending IPs')) ?></h2></div>
 <?= Charts::ranked(array_map(static function ($r) use ($since) { return $r + ['href' => Ui::url('/failures?ip=' . rawurlencode($r['label']) . '&from=' . $since)]; }, $data['offenders']['ips']), $rtl, 'denied', 'IP', Ui::t('No attempts without permission in this period.')) ?>
-<h2><?= Ui::e(Ui::t('Top offending clients')) ?></h2>
+</div>
+<div class="card">
+<div class="card-h"><h2><?= Ui::e(Ui::t('Top offending clients')) ?></h2></div>
 <?= Charts::ranked(array_map(static function ($r) use ($since) { return $r + ['href' => Ui::url('/failures?client=' . rawurlencode($r['label']) . '&from=' . $since)]; }, $data['offenders']['clients']), $rtl, 'denied', Ui::t('Client'), Ui::t('No attempts without permission in this period.')) ?>
 <?php if ($data['offenders']['api_clients'] !== []): ?>
-<h2><?= Ui::e(Ui::t('Clients most denied by the API guards')) ?></h2>
+<h3 class="sub-h"><?= Ui::e(Ui::t('Clients most denied by the API guards')) ?></h3>
 <?= Charts::ranked(array_map(static function ($r) use ($since) { return $r + ['href' => Ui::url('/denials?client=' . rawurlencode($r['label']) . '&from=' . $since)]; }, $data['offenders']['api_clients']), $rtl, 'denied', Ui::t('Client'), '') ?>
 <?php endif; ?>
 </div>
 </div>
 
+<h2 class="section-h"><?= Ui::e(Ui::t('Recent activity')) ?></h2>
 <div class="grid2">
 <div class="card">
-<h2><?= Ui::e(Ui::t('Top clients by tokens')) ?></h2>
-<?= Charts::ranked(array_map(static function ($r) use ($since) { return $r + ['href' => Ui::url('/tokens?client=' . rawurlencode($r['label']) . '&from=' . $since)]; }, $data['topClients']), $rtl, 'issued', Ui::t('Client'), Ui::t('No tokens issued in this period.')) ?>
-</div>
-<div class="card">
-<h2><?= Ui::e(Ui::t('Top denial reasons')) ?></h2>
-<?= Charts::ranked(array_map(static function ($r) use ($since) { return $r + ['href' => Ui::url('/failures?event=token_denied&reason=' . rawurlencode($r['label']) . '&from=' . $since)]; }, $data['topReasons']), $rtl, 'denied', Ui::t('Reason'), Ui::t('No denied requests in this period.')) ?>
-</div>
-</div>
-
-<div class="grid2">
-<div class="card">
-<div class="row between"><h2><?= Ui::e(Ui::t('Latest failures')) ?></h2><a class="small" href="<?= Ui::e(Ui::url('/failures')) ?>"><?= Ui::e(Ui::t('All failures')) ?></a></div>
-<?php if ($data['denials'] === []): ?><p class="muted small"><?= Ui::e(Ui::t('Nothing in this period.')) ?></p><?php else: ?>
+<div class="card-h"><h2><?= Ui::e(Ui::t('Latest failures')) ?></h2><a class="small" href="<?= Ui::e(Ui::url('/failures')) ?>"><?= Ui::e(Ui::t('All failures')) ?></a></div>
+<?php if ($data['denials'] === []): ?><p class="empty-inline"><?= Ui::icon('check') ?><span><?= Ui::e(Ui::t('Nothing in this period.')) ?></span></p><?php else: ?>
 <ul class="feed">
 <?php foreach ($data['denials'] as $r): ?>
-<li><a href="<?= Ui::e(Ui::url($link($r))) ?>"><code><?= Ui::e($r['event']) ?></code> <span class="muted"><?= Ui::e($r['reason'] ?? '') ?></span></a>
+<li class="bad"><a href="<?= Ui::e(Ui::url($link($r))) ?>"><code><?= Ui::e($r['event']) ?></code> <span class="muted"><?= Ui::e($r['reason'] ?? '') ?></span></a>
 <span class="meta"><span dir="ltr"><?= Ui::e(gmdate('m-d H:i', (int) $r['at'])) ?></span><?= $r['client_id'] !== null ? ' · <code>' . Ui::e($r['client_id']) . '</code>' : '' ?><?= $r['ip'] !== null ? ' · <span dir="ltr">' . Ui::e($r['ip']) . '</span>' : '' ?></span></li>
 <?php endforeach; ?>
 </ul>
 <?php endif; ?>
 </div>
 <div class="card">
-<div class="row between"><h2><?= Ui::e(Ui::t('Latest admin actions')) ?></h2><a class="small" href="<?= Ui::e(Ui::url('/audit')) ?>"><?= Ui::e(Ui::t('Audit log')) ?></a></div>
-<?php if ($data['actions'] === []): ?><p class="muted small"><?= Ui::e(Ui::t('Nothing in the last 30 days.')) ?></p><?php else: ?>
+<div class="card-h"><h2><?= Ui::e(Ui::t('Latest admin actions')) ?></h2><a class="small" href="<?= Ui::e(Ui::url('/audit')) ?>"><?= Ui::e(Ui::t('Audit log')) ?></a></div>
+<?php if ($data['actions'] === []): ?><p class="empty-inline"><?= Ui::icon('check') ?><span><?= Ui::e(Ui::t('Nothing in the last 30 days.')) ?></span></p><?php else: ?>
 <ul class="feed">
 <?php foreach ($data['actions'] as $r): ?>
 <li><a href="<?= Ui::e(Ui::url($link($r))) ?>"><code><?= Ui::e($r['event']) ?></code><?= $r['client_id'] !== null ? ' <code>' . Ui::e($r['client_id']) . '</code>' : '' ?></a>

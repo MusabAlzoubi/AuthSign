@@ -32,7 +32,7 @@ $sortLink = static function (string $col, string $label) use ($f, $q): string {
 ?>
 <div class="row between">
 <div><h1><?= Ui::e(Ui::t('Tokens')) ?></h1><p class="sub"><?= Ui::e(Ui::t('Every issued access token, by its id (jti). The token itself is never stored.')) ?></p></div>
-<?php if ($isAdmin && $result !== null): ?><a class="btn ghost" href="<?= Ui::e(str_replace('/tokens?', '/tokens/export?', $q(['page' => null]))) ?>"><?= Ui::e(Ui::t('Export CSV')) ?></a><?php endif; ?>
+<?php if ($isAdmin && $result !== null): ?><a class="btn ghost" href="<?= Ui::e(str_replace('/tokens?', '/tokens/export?', $q(['page' => null]))) ?>"><?= Ui::icon('upload') ?><?= Ui::e(Ui::t('Export CSV')) ?></a><?php endif; ?>
 </div>
 
 <form class="card filters" method="get" action="<?= Ui::e(Ui::url('/tokens')) ?>" role="search">
@@ -63,8 +63,7 @@ $sortLink = static function (string $col, string $label) use ($f, $q): string {
 <?php elseif ($result['rows'] === []): ?>
 <div class="card muted"><?= Ui::e(Ui::t('No tokens match these filters.')) ?></div>
 <?php else: ?>
-<p class="muted small"><?= Ui::e(Ui::t('{n} token(s) match.', ['n' => number_format($result['total']) . ($result['capped'] ? '+' : '')])) ?>
-<?= Ui::e(Ui::t('Single-token revocations still listed for the guards: limit {cap}.', ['cap' => $cap])) ?></p>
+<p class="muted small"><?= Ui::e(Ui::t('{n} token(s) match.', ['n' => number_format($result['total']) . ($result['capped'] ? '+' : '')])) ?> <?= Ui::e(Ui::t('Single-token revocations still listed for the guards: limit {cap}.', ['cap' => $cap])) ?></p>
 <div class="scroll">
 <table class="grid">
 <thead><tr>

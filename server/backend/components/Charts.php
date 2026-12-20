@@ -23,10 +23,10 @@ final class Charts
     public static function daily(array $days, bool $rtl, string $id): string
     {
         $w = 720;
-        $h = 230;
+        $h = 240;
         $padS = 44; // axis labels side
         $padE = 10;
-        $padT = 12;
+        $padT = 14;
         $padB = 34;
         $n = max(1, count($days));
         $hourly = $days !== [] && strlen((string) $days[0]['day']) > 10;
@@ -45,6 +45,8 @@ final class Charts
         $slot = $plotW / $n;
         $barW = max(3.0, min(18.0, ($slot - 8) / 2));
         $x0 = $rtl ? $padE : $padS; // left edge of the plot
+        $lIssued = Ui::t('Issued');
+        $lDenied = Ui::t('Denied');
 
         $svg = [];
         // Grid + y labels (recessive).
@@ -60,34 +62,43 @@ final class Charts
             $cx = $x0 + $slot * ($pos + 0.5);
             $first = $rtl ? 'denied' : 'issued';
             $pair = [$first, $first === 'issued' ? 'denied' : 'issued'];
+            $title = Ui::e($lIssued . ': ' . number_format($d['issued']) . ' · ' . $lDenied . ': ' . number_format($d['denied']) . ' · ' . $d['day']);
+            // One hit area per bucket (the whole slot, bigger than the bars); the tooltip lists both series.
+            $g = '<g class="mk" data-tip="' . Ui::e($d['day'] . ($hourly ? ' UTC' : '')) . '" data-issued="' . (int) $d['issued'] . '" data-denied="' . (int) $d['denied'] . '"><title>' . $title . '</title>'
+                . sprintf('<rect class="hit" x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="4"/>', $cx - $slot / 2 + 1, $padT, max(1.0, $slot - 2), $plotH);
             foreach ($pair as $k => $series) {
                 $val = (int) $d[$series];
                 $bh = $top > 0 ? $plotH * $val / $top : 0;
                 $bx = $cx - $barW - 1 + $k * ($barW + 2); // 2px gap between the pair
-                $label = Ui::t($series === 'issued' ? 'Issued' : 'Denied') . ': ' . number_format($val) . ' · ' . $d['day'];
-                $svg[] = '<g class="mk"><title>' . Ui::e($label) . '</title>'
-                    . sprintf('<rect class="hit" x="%.1f" y="%.1f" width="%.1f" height="%.1f"/>', $bx - 1, $padT, $barW + 2, $plotH)
-                    . ($val > 0 ? '<path class="c-' . $series . '" d="' . self::bar($bx, $padT + $plotH, $barW, $bh) . '"/>' : '')
-                    . '</g>';
+                $g .= $val > 0 ? '<path class="c-' . $series . '" d="' . self::bar($bx, $padT + $plotH, $barW, $bh) . '"/>' : '';
             }
+            $svg[] = $g . '</g>';
             if (($n - 1 - $i) % $step === 0) { // every $step-th bucket, always the latest
-                $svg[] = sprintf('<text class="ax" x="%.1f" y="%.1f" text-anchor="middle">%s</text>', $cx, $h - $padB + 18, Ui::e($hourly ? substr($d['day'], 11, 5) : substr($d['day'], 5)));
+                $svg[] = sprintf('<text class="ax" x="%.1f" y="%.1f" text-anchor="middle">%s</text>', $cx, $h - $padB + 20, Ui::e($hourly ? substr($d['day'], 11, 5) : substr($d['day'], 5)));
             }
         }
         $summary = $hourly
             ? Ui::t('Tokens issued vs denied per hour, last {n} hours: {i} issued, {d} denied.', ['n' => count($days), 'i' => number_format($tIssued), 'd' => number_format($tDenied)])
             : Ui::t('Tokens issued vs denied per day, last {n} days: {i} issued, {d} denied.', ['n' => count($days), 'i' => number_format($tIssued), 'd' => number_format($tDenied)]);
+        $all = $tIssued + $tDenied;
+        $rate = $all > 0 ? round(100 * $tDenied / $all, 1) : null;
 
         $rows = '';
         foreach (array_reverse($days) as $d) {
-            $rows .= '<tr><td dir="ltr">' . Ui::e($d['day']) . '</td><td>' . number_format($d['issued']) . '</td><td>' . number_format($d['denied']) . '</td></tr>';
+            $rows .= '<tr><td dir="ltr">' . Ui::e($d['day']) . '</td><td class="n">' . number_format($d['issued']) . '</td><td class="n">' . number_format($d['denied']) . '</td></tr>';
         }
 
+        // Legend doubles as the direct label: series name + its total for the period.
         return '<figure class="chart">'
-            . '<div class="legend"><span class="key k-issued"></span>' . Ui::e(Ui::t('Issued')) . ' <span class="key k-denied"></span>' . Ui::e(Ui::t('Denied')) . '</div>'
-            . '<svg id="' . Ui::e($id) . '" class="viz" viewBox="0 0 ' . $w . ' ' . $h . '" role="img" aria-label="' . Ui::e($summary) . '" preserveAspectRatio="xMidYMid meet">'
-            . implode('', $svg) . '</svg>'
-            . '<details class="tbl"><summary>' . Ui::e(Ui::t('Show as table')) . '</summary><table class="mini"><thead><tr><th>' . Ui::e(Ui::t($hourly ? 'Hour (UTC)' : 'Day (UTC)')) . '</th><th>' . Ui::e(Ui::t('Issued')) . '</th><th>' . Ui::e(Ui::t('Denied')) . '</th></tr></thead><tbody>' . $rows . '</tbody></table></details>'
+            . '<div class="legend">'
+            . '<span class="lg-item"><span class="key k-issued"></span><span class="lg-l">' . Ui::e($lIssued) . '</span><b class="lg-v">' . number_format($tIssued) . '</b></span>'
+            . '<span class="lg-item"><span class="key k-denied"></span><span class="lg-l">' . Ui::e($lDenied) . '</span><b class="lg-v">' . number_format($tDenied) . '</b></span>'
+            . '<span class="lg-item lg-rate"><span class="lg-l">' . Ui::e(Ui::t('Denial rate')) . '</span><b class="lg-v">' . ($rate === null ? '—' : Ui::e(rtrim(rtrim(number_format($rate, 1), '0'), '.')) . '%') . '</b></span>'
+            . '</div>'
+            . '<div class="viz-wrap"><svg id="' . Ui::e($id) . '" class="viz" viewBox="0 0 ' . $w . ' ' . $h . '" role="img" aria-label="' . Ui::e($summary) . '" preserveAspectRatio="xMidYMid meet"'
+            . ' data-l-issued="' . Ui::e($lIssued) . '" data-l-denied="' . Ui::e($lDenied) . '">'
+            . implode('', $svg) . '</svg></div>'
+            . '<details class="tbl"><summary>' . Ui::e(Ui::t('Show as table')) . '</summary><div class="scroll"><table class="mini"><thead><tr><th>' . Ui::e(Ui::t($hourly ? 'Hour (UTC)' : 'Day (UTC)')) . '</th><th class="n">' . Ui::e($lIssued) . '</th><th class="n">' . Ui::e($lDenied) . '</th></tr></thead><tbody>' . $rows . '</tbody></table></div></details>'
             . '</figure>';
     }
 
@@ -99,7 +110,7 @@ final class Charts
     public static function ranked(array $rows, bool $rtl, string $series, string $labelHeader, string $empty): string
     {
         if ($rows === []) {
-            return '<p class="muted small">' . Ui::e($empty) . '</p>';
+            return '<p class="empty-inline">' . Ui::icon('check') . '<span>' . Ui::e($empty) . '</span></p>';
         }
         $max = max(1, max(array_column($rows, 'n')));
         $out = '<ul class="ranked">';
@@ -107,16 +118,17 @@ final class Charts
             $pct = max(1.0, 100 * $r['n'] / $max);
             $x = $rtl ? 100 - $pct : 0;
             $label = $r['label'] === '' ? '—' : $r['label'];
-            $name = isset($r['href']) ? '<a href="' . Ui::e($r['href']) . '"><code>' . Ui::e($label) . '</code></a>' : '<code>' . Ui::e($label) . '</code>';
-            $out .= '<li><span class="rk-name">' . $name . '</span>'
+            $name = isset($r['href']) ? '<a href="' . Ui::e($r['href']) . '" title="' . Ui::e($label) . '"><code>' . Ui::e($label) . '</code></a>' : '<code title="' . Ui::e($label) . '">' . Ui::e($label) . '</code>';
+            $out .= '<li><span class="rk-name" dir="ltr">' . $name . '</span>'
                 . '<svg class="rk-bar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
-                . sprintf('<rect class="c-%s" x="%.2f" y="0" width="%.2f" height="10" rx="1"/>', Ui::e($series), $x, $pct)
+                . '<rect class="trk" x="0" y="0" width="100" height="10" rx="2"/>'
+                . sprintf('<rect class="c-%s" x="%.2f" y="0" width="%.2f" height="10" rx="2"/>', Ui::e($series), $x, $pct)
                 . '</svg><span class="rk-n">' . number_format($r['n']) . '</span></li>';
         }
         $out .= '</ul>';
-        $table = '<details class="tbl"><summary>' . Ui::e(Ui::t('Show as table')) . '</summary><table class="mini"><thead><tr><th>' . Ui::e($labelHeader) . '</th><th>' . Ui::e(Ui::t('Count')) . '</th></tr></thead><tbody>';
+        $table = '<details class="tbl"><summary>' . Ui::e(Ui::t('Show as table')) . '</summary><table class="mini"><thead><tr><th>' . Ui::e($labelHeader) . '</th><th class="n">' . Ui::e(Ui::t('Count')) . '</th></tr></thead><tbody>';
         foreach ($rows as $r) {
-            $table .= '<tr><td><code>' . Ui::e($r['label']) . '</code></td><td>' . number_format($r['n']) . '</td></tr>';
+            $table .= '<tr><td><code>' . Ui::e($r['label']) . '</code></td><td class="n">' . number_format($r['n']) . '</td></tr>';
         }
 
         return $out . $table . '</tbody></table></details>';

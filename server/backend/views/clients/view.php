@@ -71,20 +71,22 @@ $post = static function (string $path, string $label, string $class = 'btn', str
 <?php $secrets = $client['secrets'] ?? []; if ($secrets === []): ?>
 <p class="muted"><?= Ui::e(Ui::t('No active secrets — rotate to add one.')) ?></p>
 <?php else: ?>
-<table>
+<div class="scroll">
+<table class="grid">
 <thead><tr><th><?= Ui::e(Ui::t('Id')) ?></th><th><?= Ui::e(Ui::t('Label')) ?></th><th><?= Ui::e(Ui::t('Created (UTC)')) ?></th><th><?= Ui::e(Ui::t('Expires (UTC)')) ?></th><th></th></tr></thead>
 <tbody>
 <?php foreach ($secrets as $s): ?>
 <tr>
-<td><code><?= Ui::e($s['id']) ?></code></td>
-<td><?= Ui::e($s['label'] ?? '—') ?></td>
-<td class="muted" dir="ltr"><?= $s['created_at'] ? gmdate('Y-m-d H:i', (int) $s['created_at']) : '—' ?></td>
-<td class="muted" dir="ltr"><?= $s['expires_at'] !== null ? gmdate('Y-m-d H:i', (int) $s['expires_at']) : '—' ?></td>
-<td><?= $post($u . '/secrets/' . rawurlencode((string) $s['id']) . '/delete', Ui::t('Delete'), 'btn ghost sm', Ui::t('Delete this secret? Any client still using it will stop working.')) ?></td>
+<td data-label="<?= Ui::e(Ui::t('Id')) ?>"><code><?= Ui::e($s['id']) ?></code></td>
+<td data-label="<?= Ui::e(Ui::t('Label')) ?>"><?= Ui::e($s['label'] ?? '—') ?></td>
+<td data-label="<?= Ui::e(Ui::t('Created (UTC)')) ?>" class="muted" dir="ltr"><?= $s['created_at'] ? gmdate('Y-m-d H:i', (int) $s['created_at']) : '—' ?></td>
+<td data-label="<?= Ui::e(Ui::t('Expires (UTC)')) ?>" class="muted" dir="ltr"><?= $s['expires_at'] !== null ? gmdate('Y-m-d H:i', (int) $s['expires_at']) : '—' ?></td>
+<td data-label="<?= Ui::e(Ui::t('Actions')) ?>"><?= $post($u . '/secrets/' . rawurlencode((string) $s['id']) . '/delete', Ui::t('Delete'), 'btn ghost sm', Ui::t('Delete this secret? Any client still using it will stop working.')) ?></td>
 </tr>
 <?php endforeach; ?>
 </tbody>
 </table>
+</div>
 <?php endif; ?>
 </div>
 
@@ -114,4 +116,4 @@ $post = static function (string $path, string $label, string $class = 'btn', str
 <p class="muted small" dir="ltr"><?= Ui::e(Ui::t('revoked before {t} UTC', ['t' => gmdate('Y-m-d H:i', (int) $client['revoked_before'])])) ?></p>
 <?php endif; ?>
 
-<p class="row"><a href="<?= Ui::e(Ui::url('/clients')) ?>"><?= Ui::e(Ui::t('Back to clients')) ?></a> · <a href="<?= Ui::e(Ui::url('/tokens?client=' . rawurlencode($id))) ?>"><?= Ui::e(Ui::t('Tokens of this client')) ?></a> · <a href="<?= Ui::e(Ui::url('/failures?client=' . rawurlencode($id))) ?>"><?= Ui::e(Ui::t('Failures of this client')) ?></a> · <a href="<?= Ui::e(Ui::url('/denials?client=' . rawurlencode($id))) ?>"><?= Ui::e(Ui::t('API requests denied for this client')) ?></a></p>
+<p class="row links"><a href="<?= Ui::e(Ui::url('/clients')) ?>">← <?= Ui::e(Ui::t('Back to clients')) ?></a> · <a href="<?= Ui::e(Ui::url('/tokens?client=' . rawurlencode($id))) ?>"><?= Ui::e(Ui::t('Tokens of this client')) ?></a> · <a href="<?= Ui::e(Ui::url('/failures?client=' . rawurlencode($id))) ?>"><?= Ui::e(Ui::t('Failures of this client')) ?></a> · <a href="<?= Ui::e(Ui::url('/denials?client=' . rawurlencode($id))) ?>"><?= Ui::e(Ui::t('API requests denied for this client')) ?></a></p>

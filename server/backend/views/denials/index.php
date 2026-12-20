@@ -72,6 +72,7 @@ $group = static function (array $rows, string $key, string $empty) use ($q, $lab
 <?php if ($result['rows'] === []): ?>
 <div class="card muted"><?= Ui::e(Ui::t('Nothing matches these filters.')) ?></div>
 <?php else: ?>
+<div class="scroll">
 <table class="grid">
 <thead><tr><th><?= Ui::e(Ui::t('When (UTC)')) ?></th><th><?= Ui::e(Ui::t('Reason')) ?></th><th><?= Ui::e(Ui::t('Route')) ?></th><th><?= Ui::e(Ui::t('Client')) ?></th><th>IP</th><th><?= Ui::e(Ui::t('API')) ?></th></tr></thead>
 <tbody>
@@ -87,6 +88,7 @@ $group = static function (array $rows, string $key, string $empty) use ($q, $lab
 <?php endforeach; ?>
 </tbody>
 </table>
+</div>
 <?php endif; ?>
 <?= $this->render('/site/_pager', ['page' => $f['page'], 'total' => $result['total'], 'capped' => $result['capped'], 'per' => $f['per'], 'q' => $q]) ?>
 <?php endif; ?>
