@@ -11,6 +11,7 @@
 - [Installation](#installation)
   - [Pre-Requisite](#pre-requisite)
   - [Installation steps](#installation-steps)
+  - [Troubleshooting](#troubleshooting)
   - [Required action](#required-action)
   - [Cron jobs](#cron-jobs)
   - [Security Services](#security-services)
@@ -130,23 +131,19 @@ A client with no scope can call nothing (deny by default).
 <a name="installation-steps"></a>
 - ### Installation steps
 
-  ###### **Step 1**: Get the code and install dependencies
+  All commands run from `Web_Code/AuthSign` unless stated otherwise.
+  Apache needs **no changes and no `.htaccess`**: every URL goes through `index.php`
+  (`…/index.php/oauth/token`, `…/index.php/login`), like the other Hakeem projects.
+
+  ###### **Step 1**: Install dependencies and initialise
 
   ```bash
   cd /var/www/html/authsign/Web_Code/AuthSign
   composer install
+  ./init --env=Development --overwrite=All   # Production on servers
   ```
 
-  ###### **Step 2**: Initialise the application
-
-  ```bash
-  ./init
-  # Choose: [0] Development  or  [1] Production
-  ```
-
-  Non-interactive: `./init --env=Production --overwrite=All`
-
-  ###### **Step 3**: Create the database
+  ###### **Step 2**: Create the database
 
   ```sql
   CREATE DATABASE authsign DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -154,114 +151,150 @@ A client with no scope can call nothing (deny by default).
   GRANT ALL PRIVILEGES ON authsign.* TO 'authsign'@'localhost';
   ```
 
-  ###### **Step 4**: Configure the environment
+  ###### **Step 3**: Create `.env`
 
   ```bash
   cp .env.example .env
-  chown <deploy-user>:www-data .env
-  chmod 640 .env   # readable by owner and www-data; not visible to others
   ```
 
-  Minimum required values in `.env`:
+  Fill in at least:
 
   ```env
   AUTH_DB_DSN=mysql:host=127.0.0.1;port=3306;dbname=authsign
   AUTH_DB_USER=authsign
   AUTH_DB_PASSWORD=<password>
 
+  # Local: http://127.0.0.1/authsign/Web_Code/AuthSign/api/web/index.php
   AUTH_ISSUER_URL=https://auth.example.internal
   AUTH_AUDIENCE=hakeem-api
   AUTH_SIGNING_KEY_FILE=/etc/authsign/keys/signing.pem
-  AUTH_SIGNING_KID=<printed by key/generate in step 7>
+  AUTH_SIGNING_KID=<printed in step 5>
 
-  AUTH_SERVER_COOKIE_KEY=<openssl rand -hex 32>
-  # Only if the panel is not on a dedicated vhost:
+  AUTH_SERVER_COOKIE_KEY=<output of: openssl rand -hex 32>
+  # Local only (panel under a sub-folder, not its own vhost):
   AUTH_ADMIN_BASE=/authsign/Web_Code/AuthSign/backend/web
   ```
 
-  See `.env.example` for the full list (rate limits, Redis, retention, etc.).
+  `.env.example` lists every other variable (rate limits, Redis, retention…).
 
-  ###### **Step 5**: Run the database migrations
+  ###### **Step 4**: Migrations and first admin accounts
 
   ```bash
   ./yii migrate
+  ./yii seeder/admins     # creates "admin" and "viewer"; passwords are printed ONCE
   ```
 
-  ###### **Step 6**: Create the first admin accounts (first install only)
+  Forgot a password? `ADMIN_PASSWORD='<new>' ./yii admin/add admin`
 
-  ```bash
-  ./yii seeder/admins
-  # Creates: admin (full rights) and viewer (read only)
-  # Passwords are printed once — store them securely and change them.
-  ```
-
-  To add more accounts later:
-
-  ```bash
-  ADMIN_PASSWORD='…' ./yii admin/add <username> --role=admin
-  ```
-
-  ###### **Step 7**: Generate the signing key
+  ###### **Step 5**: Signing key
 
   ```bash
   sudo install -d -m 0700 -o www-data -g www-data /etc/authsign/keys
   sudo -u www-data ./yii key/generate --out=/etc/authsign/keys/signing.pem
-  sudo chmod 0400 /etc/authsign/keys/signing.pem
-  # Copy the printed kid into AUTH_SIGNING_KID in .env
+  # Put the printed kid (e.g. key-20261220-ec473) into AUTH_SIGNING_KID in .env
   ```
 
-  ###### **Step 8**: Web server document roots
+  `./yii key/list` shows the kid again later. `AUTH_SIGNING_KID` is this short id, **not** the key itself.
 
-  | Virtual host | Document root | Accessible from |
-  |---|---|---|
-  | `auth.example.internal` | `Web_Code/AuthSign/api/web` | Applications + Hakeem API (HTTPS) |
-  | `auth-admin.example.internal` | `Web_Code/AuthSign/backend/web` | Internal admin network only |
+  ###### **Step 6**: File permissions (once, with sudo)
 
-  Each `web/` directory needs an `.htaccess` for pretty URLs:
-
-  ```apache
-  RewriteEngine On
-  RewriteCond %{REQUEST_FILENAME} !-f
-  RewriteCond %{REQUEST_FILENAME} !-d
-  RewriteRule . index.php [L]
-  ```
-
-  Apache must permit `.htaccess` files. Add `AllowOverride All` to the directory block in your
-  vhost config (or in a conf-available snippet for local development):
-
-  ```apache
-  <Directory /path/to/backend/web>
-      Options FollowSymLinks
-      AllowOverride All
-      Require all granted
-  </Directory>
-  ```
-
-  The default Ubuntu/Debian Apache config ships with `AllowOverride None`, which silently
-  ignores `.htaccess` and causes every route except the homepage to return 404.
-
-  After adding the snippet, enable it and reload:
+  Apache runs as `www-data`; AuthSign refuses to start when its secrets or state are readable
+  or writable by the wrong user. Run once:
 
   ```bash
-  sudo a2enconf authsign   # or reload the vhost that contains the Directory block
-  sudo systemctl reload apache2
+  # .env: readable by you and Apache only
+  sudo chown $USER:www-data .env && chmod 640 .env
+
+  # state directories: owned by Apache, private
+  sudo install -d -m 0700 -o www-data -g www-data api/runtime/authsign-cache backend/runtime/authsign-cache
   ```
 
-  Also fix the runtime cache directory permissions before first login — AuthSign's `SecurePath`
-  security check rejects directories writable by group or others:
+  > Some editors save by writing a new file, which drops the `www-data` group. If Apache then
+  > reports *"Missing config"* or *"Permission denied"*, run the `.env` line again.
+
+  ###### **Step 7**: Check it works
 
   ```bash
-  chmod 700 Web_Code/AuthSign/backend/runtime/authsign-cache
+  ISS=http://127.0.0.1/authsign/Web_Code/AuthSign/api/web/index.php   # your AUTH_ISSUER_URL
+  curl -s "$ISS/.well-known/jwks.json"                  # → {"keys":[…]}
   ```
 
-  ###### **Step 9**: Import the scope catalog
+  Admin panel: `http://localhost/authsign/Web_Code/AuthSign/backend/web/` → log in as `admin`.
+
+  ###### **Step 8**: Register clients and import the scope catalog
 
   ```bash
   ./yii scope-catalog/import /path/to/hakeem-api-swagger.json
-  # Or set AUTH_SCOPE_CATALOG_URL and run without a path argument.
   ```
 
-  This populates the admin panel's scope picker with every endpoint from Hakeem API's OpenAPI file.
+  In the admin panel → **Clients**, create one client per caller (the secret is shown once):
+
+  | Client id | Used by | Scopes |
+  |---|---|---|
+  | `hakeemi-public` | Portal, guest pages | what guests may call |
+  | `hakeemi-private` | Portal, after login | what logged-in users may call |
+  | `hakeem-api-guard` | Hakeem API guard (deny reports) | `authsign/guard/report` |
+
+  Test a client: `curl -s -u '<id>:<secret>' -d grant_type=client_credentials "$ISS/oauth/token"`
+
+  ###### **Step 9**: Connect Hakeem API and the portal
+
+  The issuer URL must be **exactly the same** in all three places. It is written into every
+  token (`iss`), and the guard builds the JWKS, revocation and token URLs from it.
+
+  | Where | Setting | Value (local) |
+  |---|---|---|
+  | AuthSign `Web_Code/AuthSign/.env` | `AUTH_ISSUER_URL` | `http://127.0.0.1/authsign/Web_Code/AuthSign/api/web/index.php` |
+  | Hakeem API `common/config/authsign-local.php` | `issuer` | same |
+  | Portal `Web_Code/Hakeemi_Public/.env` | `AUTHSIGN_URL` | same |
+
+  Hakeem API — `common/config/authsign-local.php` (git-ignored, holds a secret):
+
+  ```php
+  <?php
+  return [
+      'mode'                 => 'enforce',   // 'report' = log only, never block
+      'issuer'               => 'http://127.0.0.1/authsign/Web_Code/AuthSign/api/web/index.php',
+      'allowInsecure'        => true,        // local http only; never in production
+      'autoload'             => '/var/www/html/authsign/autoload.php',
+      'reporterClientId'     => 'hakeem-api-guard',
+      'reporterClientSecret' => '<secret>',
+  ];
+  ```
+
+  ```bash
+  sudo chown $USER:www-data common/config/authsign-local.php && chmod 640 common/config/authsign-local.php
+  ```
+
+  Portal — `.env`:
+
+  ```env
+  AUTHSIGN_ENABLED=true
+  AUTHSIGN_URL="http://127.0.0.1/authsign/Web_Code/AuthSign/api/web/index.php"
+  AUTHSIGN_PUBLIC_CLIENT_ID="hakeemi-public"
+  AUTHSIGN_PUBLIC_CLIENT_SECRET="<secret>"
+  AUTHSIGN_PRIVATE_CLIENT_ID="hakeemi-private"
+  AUTHSIGN_PRIVATE_CLIENT_SECRET="<secret>"
+  ```
+
+  More detail in [Integration](#integration-hakeem-api-and-portals).
+
+<a name="troubleshooting"></a>
+- ### Troubleshooting
+
+  Apache's log (`/var/log/apache2/error.log`) names the cause.
+
+  | Symptom | Cause | Fix |
+  |---|---|---|
+  | `Missing config: AUTH_DB_DSN` | Apache can't read `.env` | Step 6, `.env` line |
+  | `AUTH_SIGNING_KEY_FILE is not readable` | key not readable by `www-data` | Step 5 |
+  | `State path is owned by another user` / `writable by group/others` | state dir made by your user, or mode not `700` | Step 6, `install -d` line |
+  | `require(…authsign-local.php): Permission denied` (Hakeem API 500) | file lost the `www-data` group | Step 9 `chown` line |
+  | Hakeem API rejects tokens: `invalid_token` | issuer differs between the three places | Step 9 table |
+  | Portal: `Connection refused` | `AUTHSIGN_URL` points at a port nothing listens on | Step 9 table |
+  | Portal: `Unrecognized format ''` | `AUTHSIGN_URL` without `/index.php` → Apache returns an HTML 404 | add `/index.php` |
+  | Apache `404 Not Found` on `…/backend/web/login` or `…/api/web/oauth/token` | URL without `/index.php`; Apache has no rewrite (and needs none) | use `…/index.php/login`, `…/index.php/oauth/token` |
+  | `pdo_mysql.so: undefined symbol: mysqlnd_allocator` | Apache PHP loads `pdo_mysql` before `mysqlnd` | comment out `extension=pdo_mysql` in `/etc/php/7.4/apache2/php.ini`, restart Apache |
 
 <a name="required-action"></a>
 - ### Required action
