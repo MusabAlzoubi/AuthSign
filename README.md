@@ -1,539 +1,533 @@
-# AuthSign — Auth server
+# AuthSign — Auth Server
 
 ## Table of contents
 
-1. [Introduction](#introduction)
-2. [High Level Design](#high-level-design)
-   - [Token signing algorithm (ES256)](#token-signing-algorithm-es256)
-   - [What is the token made of?](#what-is-the-token-made-of)
-   - [How is it generated and checked?](#how-is-it-generated-and-checked)
-   - [Client scope](#client-scope)
-   - [Revocation](#revocation)
-3. [Installation](#installation)
-   - [Pre-Requisite](#pre-requisite)
-   - [Installation steps](#installation-steps)
-   - [Required action](#required-action)
-   - [Cron jobs](#cron-jobs)
-   - [Security Services](#security-services)
-4. [Admin Panel Notes](#admin-panel-notes)
-5. [Rest API](#rest-api)
-6. [The package (guard and client)](#the-package-guard-and-client)
-7. [Integration (Hakeem API and portals)](#integration-hakeem-api-and-portals)
-8. [Repository layout](#repository-layout)
-9. [Testing](#testing)
-10. [Releases](#releases)
-11. [References](#references)
+- [Introduction](#introduction)
+- [High Level Design](#high-level-design)
+  - [How it works](#how-it-works)
+  - [Token content](#token-content)
+  - [Client scope](#client-scope)
+  - [Revocation](#revocation)
+- [Installation](#installation)
+  - [Pre-Requisite](#pre-requisite)
+  - [Installation steps](#installation-steps)
+  - [Required action](#required-action)
+  - [Cron jobs](#cron-jobs)
+  - [Security Services](#security-services)
+- [Admin Panel Notes](#admin-panel-notes)
+- [Rest API](#rest-api)
+- [The package (guard and client)](#the-package-guard-and-client)
+- [Integration (Hakeem API and portals)](#integration-hakeem-api-and-portals)
+- [Repository layout](#repository-layout)
+- [Testing](#testing)
+- [Releases](#releases)
+- [References](#references)
 
 ---
 
+<a name="introduction"></a>
 ## Introduction
 
-AuthSign is an **OAuth 2.0 (Client Credentials Grant)** layer over Hakeem API. It protects the API's
-resources from unauthorized access and manages each project's access scope.
+AuthSign is an **OAuth 2.0 (Client Credentials Grant)** layer that protects Hakeem API and controls
+which application can call which endpoint.
 
 It has two parts:
 
-| Part | Where | What it does |
+| Part | Location | Role |
 |---|---|---|
-| **Service** (issuer + admin panel) | `Web_Code/AuthSign/` (Yii2, runs on its own servers) | Issues signed access tokens, publishes the public keys and the revocation list, and hosts the admin panel. The only holder of the private signing key. |
-| **Package** `musab/authsign` (guard + client) | `src/` (installed with Composer into Hakeem API and the calling apps) | The **guard** checks every API request locally (signature, expiry, revocation, scope) with no network call; the **client** gets and renews the app's token. Holds no secret. |
+| **Service** — issuer + admin panel | `Web_Code/AuthSign/` | Issues signed tokens, publishes public keys, hosts the admin panel. Holds the private signing key. |
+| **Package** `musab/authsign` — guard + client | `src/` | Installed in Hakeem API and portals via Composer. Guard verifies tokens locally (no network call per request); client fetches and renews tokens. |
 
-AuthSign authenticates the **application**. The user's permissions stay with RBAC inside Hakeem API; a
-request is accepted only when both the application's scope and the user's role allow it.
+AuthSign authenticates the **application**, not the user. User permissions remain with RBAC inside
+Hakeem API; a request is allowed only when both the application scope and the user role permit it.
 
+---
+
+<a name="high-level-design"></a>
 ## High Level Design
 
-The Client Credentials grant is used by an application to get an access token outside the context of
-a user, to call the API on behalf of itself.
+<a name="how-it-works"></a>
+### How it works
 
 ```
- App (+ client)                AuthSign service              Hakeem API (+ guard)
-      │  1. client_id + secret        │                               │
-      │ ─────────────────────────────►│                               │
-      │                               │ 2. checks secret, client      │
-      │                               │    enabled, rate limits       │
-      │  3. signed access token       │                               │
-      │ ◄─────────────────────────────│                               │
-      │  4. request + X-Client-Token: Bearer <token>                  │
-      │ ─────────────────────────────────────────────────────────────►│
-      │                               │                               │ 5. guard verifies locally:
-      │                               │   (background, every ≤60 s:   │    signature, iss, aud, exp,
-      │                               │    public keys + revocations) │    revocation, scope
-      │                               │ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─►│
-      │  6. response (or 401 / 403)                                   │
-      │ ◄─────────────────────────────────────────────────────────────│
+ Portal / App              AuthSign Service             Hakeem API
+      │                          │                           │
+      │  1. client_id + secret   │                           │
+      │ ────────────────────────►│                           │
+      │  2. access token (JWT)   │                           │
+      │ ◄────────────────────────│                           │
+      │                          │                           │
+      │  3. API request + X-Client-Token: Bearer <token>     │
+      │ ─────────────────────────────────────────────────────►│
+      │                          │  (every ≤60 s:            │  4. guard verifies locally:
+      │                          │   public keys +           │     signature, iss, aud,
+      │                          │   revocation list)        │     expiry, scope
+      │  5. response / 401 / 403 │                           │
+      │ ◄─────────────────────────────────────────────────────│
 ```
 
-1. The application authenticates with the AuthSign service using its **client id and secret**.
-2. The service checks the secret (stored as a hash only), that the client is enabled and not revoked, and the rate limits.
-3. The service responds with an **access token** valid for 10 minutes by default. The client caches it and renews it before it expires.
-4. The application calls Hakeem API with the token in the `X-Client-Token: Bearer …` header.
-5. The **guard** inside Hakeem API verifies the token **locally** and checks that the client holds the scope the requested route needs. It never calls the service on the request path.
-6. The API responds with the requested data, or `401` (missing, invalid, expired or revoked token) or `403` (scope not granted).
+1. The application authenticates with its **client id and secret**.
+2. AuthSign returns an **access token** (valid 10 minutes by default).
+3. The application calls Hakeem API with the token in `X-Client-Token: Bearer …`.
+4. The **guard** inside Hakeem API verifies the token locally — no call to AuthSign on the request path.
+5. The API responds, or returns `401` (bad/expired/revoked token) or `403` (scope not granted).
 
-If the service is down, Hakeem API keeps working with the tokens already issued. If the guard has no
-saved copy of the public keys, it answers `503`; it never lets an unchecked request through.
+If AuthSign is down, Hakeem API keeps working with tokens already issued.
 
-### Token signing algorithm (ES256)
+<a name="token-content"></a>
+### Token content
 
-Tokens are JWTs (RFC 7519) in the access-token profile of RFC 9068 (`typ: at+jwt`), signed with
-**ES256** (ECDSA on the P-256 curve with SHA-256). The service signs with a **private key** that never
-leaves it; guards hold only the **public key** (published as a JWKS at `/.well-known/jwks.json`),
-which can verify a signature but cannot create one. The verifier pins the algorithm to ES256 and never
-reads `alg` from the token, so `none` / `HS256` / `RS256` forgeries are rejected. No external JWT
-library is used: signing and verification are built on PHP's `openssl`.
-
-### What is the token made of?
+Tokens are JWTs (ES256 / ECDSA P-256) signed with a private key that never leaves the service.
+Guards hold only the public key (served at `/.well-known/jwks.json`) — it can verify but not sign.
 
 ```
-header . payload . signature        (each part base64url)
-
-header:  { "alg": "ES256", "typ": "at+jwt", "kid": "<signing key id>" }
-payload: { "iss": "https://auth.example.internal",   issuer (the AuthSign service)
-           "aud": "hakeem-api",                        audience (who must accept it)
-           "sub": "orders-app", "client_id": "orders-app",
-           "scope": "orders:read stock/item/view",     what the client may call
-           "iat": 1766232000, "nbf": 1766232000,       issued at / not before
-           "exp": 1766232600,                          expires (10 min later)
-           "jti": "<random id>" }                      unique token id (for revocation)
+header:  { "alg": "ES256", "typ": "at+jwt", "kid": "key-20261220-…" }
+payload: { "iss": "https://auth.example.internal",
+           "aud": "hakeem-api",
+           "sub": "my-portal", "client_id": "my-portal",
+           "scope": "orders:read scheduling:write",
+           "iat": …, "nbf": …, "exp": …,
+           "jti": "<unique id>" }
 ```
 
-### How is it generated and checked?
-
-- **Generated** by the service on `POST /oauth/token`: the requested scope is reduced to what the
-  client is allowed, the claims above are signed with the active key, and the token id is recorded
-  (`issued_tokens`). If the record cannot be written, **no token is issued**. The token itself is
-  never stored.
-- **Checked** by the guard on every request: signature with a known key, `iss`, `aud`, `exp`/`nbf`
-  (30 s leeway), `typ`, revocation (client and token id), then the scope for the route.
-
+<a name="client-scope"></a>
 ### Client scope
 
-Each client (one per application) is given a list of scopes in the admin panel. The guard works out
-the scope a request needs from the **actual route** executed in the API (the Yii route
-`module/controller/action`), never from a header the caller sends.
+Each client is assigned scopes in the admin panel. The guard resolves the required scope from
+the **actual Yii route**, not from anything the caller sends.
 
 | Scope | Grants |
 |---|---|
-| `orders:read` | every read (GET/HEAD/OPTIONS) route of the `orders` module |
-| `orders:write` | every route of the module, read and write (write includes read) |
-| `orders/item/view` | **one endpoint only**: that route, and nothing else in the module |
+| `orders:read` | Every GET / HEAD route in the `orders` module |
+| `orders:write` | Every route in the module (write includes read) |
+| `orders/item/view` | That one endpoint only |
 
-- A client with **no scope can call nothing** (deny by default).
-- **Route overrides** make a specific route require another scope, e.g. a `GET` action that changes
-  data can be made to require `:write`. They are managed in the admin panel and exported to the guard.
-- Scopes are picked in the admin panel from a **scope catalog** imported from the API's Swagger/OpenAPI
-  file, with search, filters and a checkbox per module and per endpoint.
+A client with no scope can call nothing (deny by default).
 
+<a name="revocation"></a>
 ### Revocation
 
-- **Whole client:** disabling or revoking a client invalidates all its tokens.
-- **One token:** revoke a single token (by its id) from the Tokens page, with a reason.
-- Guards refresh the revocation list in the background; a revocation reaches every guard within
-  **60 seconds**. Introspection (`POST /oauth/introspect`, RFC 7662) reflects it immediately.
+- **Whole client**: disable or revoke from the admin panel — all its tokens stop working.
+- **Single token**: revoke by token id from the Tokens page, with a reason.
+- Guards refresh the revocation list every ≤ 60 seconds; a revocation reaches every guard within that window.
 
+---
+
+<a name="installation"></a>
 ## Installation
 
-### Pre-Requisite
+<a name="pre-requisite"></a>
+- ### Pre-Requisite
 
-The following software is required:
+  The following software is required:
 
-- Must be installed on **internal EHS servers only**; the admin panel must never be reachable from the internet.
-- PHP **7.4 or 8.x** with `openssl`, `json`, `pdo_mysql`, `mbstring` (tested on 7.4.33 and 8.4.29).
-- Composer **2**.
-- MySQL **5.7+ / 8** (or MariaDB).
-- Redis (required when more than one server runs the service; shared rate limits and admin sessions).
-- Yii **2.0.55 or later** (CVE-2026-39850); the lock file pins 2.0.56.
+  - PHP **7.4 or 8.x** with extensions: `openssl`, `json`, `pdo_mysql`, `mbstring`
+  - Composer **2**
+  - MySQL **5.7+ / 8** (or MariaDB)
+  - Redis — required only when running more than one node (shared sessions and rate limits)
+  - The service must run on **internal EHS servers only**; the admin panel must never be reachable from the internet.
 
-### Installation steps
+<a name="installation-steps"></a>
+- ### Installation steps
 
-Under `/var/www/html/` do the following.
+  ###### **Step 1**: Get the code and install dependencies
 
-**1. Get the code and install dependencies**
+  ```bash
+  cd /var/www/html/authsign/Web_Code/AuthSign
+  composer install
+  ```
 
-```bash
-cd /var/www/html/authsign/Web_Code/AuthSign
-composer install --no-dev --optimize-autoloader     # development: composer install
-```
+  ###### **Step 2**: Initialise the application
 
-Composer also publishes the dashboard's Bootstrap CSS to `backend/web/vendor/` (git-ignored).
+  ```bash
+  ./init
+  # Choose: [0] Development  or  [1] Production
+  ```
 
-**2. Initialise the application**
+  Non-interactive: `./init --env=Production --overwrite=All`
 
-```text
-$ ./init
-Yii Application Initialization Tool v1.0
+  ###### **Step 3**: Create the database
 
-Which environment do you want the application to be initialized in?
+  ```sql
+  CREATE DATABASE authsign DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+  CREATE USER 'authsign'@'localhost' IDENTIFIED BY '<strong password>';
+  GRANT ALL PRIVILEGES ON authsign.* TO 'authsign'@'localhost';
+  ```
 
-  [0] Development
-  [1] Production
+  ###### **Step 4**: Configure the environment
 
-  Your choice [0-1, or "q" to quit] 1
+  ```bash
+  cp .env.example .env
+  chmod 640 .env   # owner = deploy user, group = www-data
+  ```
 
-  Initialize the application under 'Production' environment? [yes|no] yes
+  Minimum required values in `.env`:
 
-  Start initialization ...
+  ```env
+  AUTH_DB_DSN=mysql:host=127.0.0.1;port=3306;dbname=authsign
+  AUTH_DB_USER=authsign
+  AUTH_DB_PASSWORD=<password>
 
-   generate api/config/main-local.php
-   generate api/config/params-local.php
-   generate api/web/index.php
-   generate backend/config/main-local.php
-   generate backend/config/params-local.php
-   generate backend/web/index.php
-   generate common/config/main-local.php
-   ...
-   generate yii
+  AUTH_ISSUER_URL=https://auth.example.internal
+  AUTH_AUDIENCE=hakeem-api
+  AUTH_SIGNING_KEY_FILE=/etc/authsign/keys/signing.pem
+  AUTH_SIGNING_KID=<printed by key/generate in step 7>
 
-  ... initialization completed.
-```
+  AUTH_SERVER_COOKIE_KEY=<openssl rand -hex 32>
+  # Only if the panel is not on a dedicated vhost:
+  AUTH_ADMIN_BASE=/authsign/Web_Code/AuthSign/backend/web
+  ```
 
-Non-interactive: `./init --env=Production --overwrite=All`. The generated files are git-ignored and
-contain **no secrets**: every value is read from environment variables (step 4). `init` does not
-`chmod 0777` anything; the app creates its runtime folders with mode `0700` and refuses
-group/world-writable state folders.
+  See `.env.example` for the full list (rate limits, Redis, retention, etc.).
 
-**3. Create the database**
+  ###### **Step 5**: Run the database migrations
 
-```sql
-CREATE DATABASE authsign DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'authsign'@'localhost' IDENTIFIED BY '<strong password>';
-GRANT ALL PRIVILEGES ON authsign.* TO 'authsign'@'localhost';
-```
+  ```bash
+  ./yii migrate
+  ```
 
-**4. Configure the environment**
+  ###### **Step 6**: Create the first admin accounts (first install only)
 
-All configuration is in `AUTH_*` environment variables. Choose one way:
+  ```bash
+  ./yii seeder/admins
+  # Creates: admin (full rights) and viewer (read only)
+  # Passwords are printed once — store them securely and change them.
+  ```
 
-- **`.env` file** (simplest): `cp .env.example .env`, edit it, then `chmod 600 .env` (owner = the
-  service user). `.env` is git-ignored; `.env.example` lists every variable with a comment.
-- **Real environment variables** (web server / PHP-FPM pool, systemd or Docker). They always win over
-  `.env`, so production can set them and keep no file at all.
+  To add more accounts later:
 
-The private signing key is always a file (`AUTH_SIGNING_KEY_FILE`), never a value in `.env`. One-shot
-passwords (`ADMIN_PASSWORD`, `SEED_*_PASSWORD`) are read from the real environment only.
+  ```bash
+  ADMIN_PASSWORD='…' ./yii admin/add <username> --role=admin
+  ```
 
-```bash
-AUTH_DB_DSN='mysql:host=127.0.0.1;dbname=authsign'
-AUTH_DB_USER='authsign'
-AUTH_DB_PASSWORD='<from the secret store>'
-AUTH_ISSUER_URL='https://auth.example.internal'   # becomes the token "iss"
-AUTH_AUDIENCE='hakeem-api'                        # becomes the token "aud"
-AUTH_SIGNING_KEY_FILE='/etc/authsign/keys/signing.pem'
-AUTH_SIGNING_KID='<kid printed by key/generate>'
-AUTH_SERVER_COOKIE_KEY='<32+ random characters>'  # admin panel cookie key
-AUTH_REDIS_HOST='10.0.0.20'                       # when more than one server
-AUTH_TRUSTED_PROXIES='10.0.0.5'                   # the load balancer, if any
-```
+  ###### **Step 7**: Generate the signing key
 
-The full list (rate limits, lifetimes, retention, Redis, admin sign-in limits) is in
-[Web_Code/AuthSign/README.md](Web_Code/AuthSign/README.md#configuration-environment-variables).
+  ```bash
+  sudo install -d -m 0700 -o www-data -g www-data /etc/authsign/keys
+  sudo -u www-data ./yii key/generate --out=/etc/authsign/keys/signing.pem
+  sudo chmod 0400 /etc/authsign/keys/signing.pem
+  # Copy the printed kid into AUTH_SIGNING_KID in .env
+  ```
 
-**5. Run the migrations**
+  ###### **Step 8**: Web server document roots
 
-```text
-$ ./yii migrate
-Yii Migration Tool (based on Yii v2.0.56)
+  | Virtual host | Document root | Accessible from |
+  |---|---|---|
+  | `auth.example.internal` | `Web_Code/AuthSign/api/web` | Applications + Hakeem API (HTTPS) |
+  | `auth-admin.example.internal` | `Web_Code/AuthSign/backend/web` | Internal admin network only |
 
-Creating migration history table "authsign_migration"...Done.
-Total 10 new migrations to be applied:
-	m261220_000001_create_clients
-	m261220_000002_create_client_secrets
-	m261220_000003_create_signing_keys
-	m261220_000004_create_audit_log
-	m261220_000005_create_admin_users
-	m261220_000006_create_scope_catalog
-	m261220_000007_create_scope_overrides
-	m261220_000008_create_scope_route_map
-	m261220_000009_create_issued_tokens
-	m261220_000010_create_guard_denials
+  Each `web/` directory needs an `.htaccess` for pretty URLs:
 
-Apply the above migrations? (yes|no) [no]:yes
-...
-10 migrations were applied.
+  ```apache
+  RewriteEngine On
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule . index.php [L]
+  ```
 
-Migrated up successfully.
-```
+  ###### **Step 9**: Import the scope catalog
 
-The schema is defined once, in `Web_Code/AuthSign/console/migrations`: one migration per table (`m261220_000001…000010`), each in its final form.
-Rolling back is refused.
+  ```bash
+  ./yii scope-catalog/import /path/to/hakeem-api-swagger.json
+  # Or set AUTH_SCOPE_CATALOG_URL and run without a path argument.
+  ```
 
-**6. Seed the first accounts (first installation only)**
+  This populates the admin panel's scope picker with every endpoint from Hakeem API's OpenAPI file.
 
-```text
-$ ./yii seeder/admins
-'admin' created (role: admin), password: <shown once>
-'viewer' created (role: viewer), password: <shown once>
-Shown once and not stored anywhere else: hand it over securely and change it (./yii admin/add <user>).
-```
+<a name="required-action"></a>
+- ### Required action
 
-- Creates one **admin** (full rights) and one **viewer** (read only). Other names:
-  `./yii seeder/admins --admin=<name> --viewer=<name>`.
-- Passwords come from `SEED_ADMIN_PASSWORD` / `SEED_VIEWER_PASSWORD` (at least 12 characters), or are
-  generated and printed **once** on the terminal. There are **no default passwords**.
-- Safe to run again: existing accounts are left unchanged (nothing is truncated or reset).
-- More accounts later: `ADMIN_PASSWORD='…' ./yii admin/add <user> --role=admin|viewer`.
+  After installation, the following teams act **once and only after the team has approved the integration**:
 
-**7. Generate the signing key**
+  1. **Hakeem API team** — add the guard (see [Integration → Hakeem API](#integration-hakeem-api-and-portals)).
+  2. **Each portal / calling application** — register a client in the admin panel, wire up `TokenManagement` (see [Integration → Portals](#integration-hakeem-api-and-portals)).
+  3. **Infrastructure team** — DNS + TLS for the two hosts, firewall rules, load balancer pool, cron jobs.
 
-```bash
-sudo install -d -m 0700 -o www-data -g www-data /etc/authsign/keys
-sudo -u www-data ./yii key/generate --out=/etc/authsign/keys/signing.pem   # prints the kid
-sudo chmod 0400 /etc/authsign/keys/signing.pem
-```
+<a name="cron-jobs"></a>
+- ### Cron jobs
 
-Put the path in `AUTH_SIGNING_KEY_FILE` and the printed kid in `AUTH_SIGNING_KID` on **every** issuer
-node, reload PHP-FPM, then press **Activate** for that key on the admin panel's *Signing keys* page.
-The private key is ES256 (EC P-256); there is no separate public-key file to manage: the service
-publishes the public key in its JWKS.
+  Run on **one node only** inside `/var/www/html/authsign/Web_Code/AuthSign`:
 
-**8. Web server**
+  ```bash
+  # Daily — delete expired token rows and old deny reports
+  ./yii cleanup/tokens
 
-| Virtual host | Document root | Reachable from |
-|---|---|---|
-| Issuer, e.g. `auth.example.internal` | `Web_Code/AuthSign/api/web` | the applications and Hakeem API servers (HTTPS) |
-| Admin panel, e.g. `auth-admin.example.internal` | `Web_Code/AuthSign/backend/web` | the internal admin network only |
+  # Hourly — delete expired rate-limit counter files (file fallback, no Redis)
+  ./yii cleanup/rate-limits
+  ```
 
-Block `/oauth/revocations` and `/guard/events` from outside the internal network. Never point a
-document root at `Web_Code/AuthSign/` or the repository root.
+<a name="security-services"></a>
+- ### Security Services
 
-**9. Import the scope catalog** (so scopes can be picked in the admin panel)
+  Built in; nothing extra to install:
 
-```bash
-./yii scope-catalog/import /path/to/swagger.json   # or set AUTH_SCOPE_CATALOG_URL and omit the path
-./yii scope-catalog/routes /path/to/api            # link catalog URLs to the API's routes (single-endpoint scopes)
-```
+  - **Fail closed** — any doubt (missing keys, broken revocation list, unexpected error) refuses the request.
+  - **No secrets at rest in clear** — client secrets and passwords are stored as hashes; a secret is shown once; tokens are never stored (only their id); logs never contain secrets or tokens.
+  - **Rate limits** — per IP, per client, and per failed authentication attempt; shared through Redis.
+  - **Admin panel** — CSRF on every change, sign-in lockout per IP and per username, idle (15 min) and absolute (8 h) session timeouts, strict Content-Security-Policy (no inline scripts, no CDN), full audit log.
 
-The import can also be done from the admin panel (*Scope catalog → Import*).
+---
 
-### Required action
-
-Changes other teams apply **after** this installation, and **only after the team has approved the
-integration**:
-
-1. **Hakeem API (developer team):** `composer require musab/authsign`, then add the guard to the base
-   controller's `behaviors()` in **report** mode first (logs what it would refuse, blocks nothing):
-
-   ```php
-   'clientAuth' => [
-       'class'              => \AuthSign\Yii\ClientTokenFilter::class,
-       'mode'               => 'report',          // off | report | enforce
-       'issuer'             => 'https://auth.example.internal',
-       'audience'           => 'hakeem-api',
-       'jwksUrl'            => 'https://auth.example.internal/.well-known/jwks.json',
-       'revocationsUrl'     => 'https://auth.example.internal/oauth/revocations',
-       'header'             => 'X-Client-Token',  // request header that carries "Bearer <token>"
-       'legacyHeaders'      => [],                // old header names accepted during migration only
-       'scopeOverridesFile' => '@common/config/scope-overrides.json', // exported from the admin panel
-       'public'             => ['site/*'],        // routes that need no token
-       'cache'              => 'cache',
-   ],
-   ```
-
-   Move to `enforce` one module at a time, once the report log shows no unexpected refusals.
-2. **Each calling application:** register a client in the admin panel, keep its secret in the app's
-   environment (never in Git, never in an APK/IPA/JS bundle), and add `AuthSign\Yii\AuthClient`; it sends
-   `X-Client-Token: Bearer …` on every call. Example: [examples/yii-consumer-config.php](examples/yii-consumer-config.php).
-3. **Integration / infrastructure team:** DNS and TLS for the two hosts, load balancer pool, firewall
-   rules from step 8, and the cron jobs below.
-
-### Cron jobs
-
-Run inside `/var/www/html/authsign/Web_Code/AuthSign`, on **one** node only:
-
-```bash
-# daily: delete issued-token rows that expired more than AUTH_TOKEN_RETENTION_DAYS ago (30),
-#        and guard-reported denials older than AUTH_GUARD_EVENTS_RETENTION_DAYS (90)
-./yii cleanup/tokens            # or: ./yii cleanup/tokens --days=30
-
-# hourly: delete expired rate-limit counter files (file fallback when Redis is not used)
-./yii cleanup/rate-limits
-```
-
-### Security Services
-
-Built in; nothing to install:
-
-- **Fail closed:** any doubt (no keys, broken revocation list, unexpected error) refuses the request.
-- **No secret at rest in clear:** client secrets and admin passwords are stored as hashes; a secret
-  is shown once; tokens are never stored (only their id); logs never contain secrets, tokens or headers.
-- **Rate limits** per IP, per client and for failed authentications, shared through Redis.
-- **Admin panel:** CSRF on every change, roles (admin / viewer), sign-in lockout per IP and per user,
-  equal response time for unknown users, idle (15 min) and absolute (8 h) session timeouts, a strict
-  Content-Security-Policy (no inline script, no CDN), and an audit log of every action.
-- **Optional deny reporting:** guards can send refused requests (never the token or body) to the
-  service, shown on *Access denied (API)*. Off by default.
-
+<a name="admin-panel-notes"></a>
 ## Admin Panel Notes
 
-Log in to the admin panel to manage clients, scopes and keys:
+**URL (local dev):** `http://localhost/authsign/Web_Code/AuthSign/backend/web/`  
+**URL (production):** `https://auth-admin.example.internal/`
 
-- URL: `https://auth-admin.example.internal/login` (Docker trial: `http://127.0.0.1:8081/login`).
-- Accounts: the ones created by `./yii seeder/admins` (step 6). **Passwords are never written in
-  this file or any document.**
-- Roles: **admin** changes things; **viewer** only reads.
-- Language: Arabic (RTL) and English; theme: system / light / dark (the choice is kept in the browser).
-- Interface: Bootstrap 5.3.8 with Hakeem colours and self-hosted Roboto / Almarai fonts; no CDN, so the
-  strict CSP stays on. Charts show a tooltip on hover and on keyboard focus (arrow keys) and always have
-  a "Show as table" view; tables become cards on phones.
+Log in with the accounts created by `./yii seeder/admins`.  
+Roles: **admin** can change everything; **viewer** can only read.  
+Language: Arabic (default) and English — toggle in the top bar.
 
 | Page | Use |
 |---|---|
-| Dashboard | Activity figures with trends (24 h / 7 d / 30 d), tokens issued vs denied with the denial rate, unauthorized attempts, system health (clients, revocations, signing-key age, admins, scope catalog), top clients, reasons, IPs, latest failures and admin actions |
-| Clients | Create, edit, enable/disable, revoke all tokens, rotate the secret (shown once), pick scopes |
-| Tokens | Every issued token by id; filters, CSV export, revoke one token |
-| Failures | Refused token requests with a reason, grouped by reason and IP |
-| Access denied (API) | Requests refused by the guards (when deny reporting is on) |
-| Audit log | Every event and admin action, paginated, with filters |
-| Scope catalog | Import the API's OpenAPI file; route overrides; export the guard's override file |
-| Signing keys | Generate, activate, retire, delete; a four-step rotation chart shows how many keys are in each state and which step is waiting |
-| Admin users | Add, change role, disable, reset password, unlock (admin only) |
+| **Dashboard** | Token issuance vs. denials (24 h / 7 d / 30 d), system health, top clients, latest failures |
+| **Clients** | Create a client per application, set its scopes, rotate secret, enable/disable/revoke |
+| **Tokens** | Every issued token with filters; revoke a single token by id; CSV export |
+| **Failures** | Token requests refused by the service (bad secret, rate limit, etc.) |
+| **Access denied (API)** | Requests refused by guards — visible when deny reporting is enabled |
+| **Scope catalog** | Import the API's OpenAPI file; manage route overrides; export the guard's override file |
+| **Signing keys** | Generate, activate, retire, delete; four-step key rotation guide |
+| **Admin users** | Add accounts, change roles, disable, reset password, unlock |
+| **Audit log** | Every event and admin action, with filters |
 
-Console equivalents: `./yii admin/add|role|disable|enable|unlock`, `./yii key/generate|list`,
-`./yii scope-catalog/import|routes|show|overrides`.
+---
 
+<a name="rest-api"></a>
 ## Rest API
 
-| Method and path | Purpose | Auth |
-|---|---|---|
-| `POST /oauth/token` | Get an access token (`grant_type=client_credentials`, optional `scope`) | client id + secret (HTTP Basic or form) |
-| `GET /.well-known/jwks.json` | Public signing keys | none |
-| `GET /.well-known/oauth-authorization-server` | Server metadata (RFC 8414) | none |
-| `GET /oauth/revocations` | Revocation list for the guards | internal network only |
-| `POST /oauth/introspect` | Live state of a token (RFC 7662) | client id + secret |
-| `POST /guard/events` | Deny reports from guards (optional) | token with scope `authsign/guard/report` |
+| Method | Path | Purpose | Auth |
+|---|---|---|---|
+| `POST` | `/oauth/token` | Get an access token (`grant_type=client_credentials`, optional `scope`) | client id + secret (HTTP Basic or form) |
+| `GET`  | `/.well-known/jwks.json` | Public signing keys (for guards) | none |
+| `GET`  | `/.well-known/oauth-authorization-server` | Server metadata (RFC 8414) | none |
+| `GET`  | `/oauth/revocations` | Revocation list (for guards — internal network only) | none |
+| `POST` | `/oauth/introspect` | Live state of one token (RFC 7662) | client id + secret |
+| `POST` | `/guard/events` | Deny reports from guards (optional) | token with scope `authsign/guard/report` |
+
+**Example — get a token:**
 
 ```bash
-curl -s -u 'orders-app:<secret>' -d grant_type=client_credentials -d scope='orders:read' \
-     https://auth.example.internal/oauth/token
-# {"access_token":"eyJ…","token_type":"Bearer","expires_in":600,"scope":"orders:read"}
+curl -s \
+  -u 'my-portal:<secret>' \
+  -d grant_type=client_credentials \
+  -d scope='orders:read scheduling:write' \
+  https://auth.example.internal/oauth/token
 
-curl -s https://hakeem-api.example.internal/v1/... -H 'X-Client-Token: Bearer eyJ…'
+# Response:
+# {"access_token":"eyJ…","token_type":"Bearer","expires_in":600,"scope":"orders:read scheduling:write"}
 ```
 
-Errors follow RFC 6749: `400 invalid_request`, `401 invalid_client`, `400 invalid_scope`,
-`429` (with `Retry-After`). The full HTTP contract is pinned by the contract test in
-`Web_Code/AuthSign/api/tests/contract/`.
+**Example — call Hakeem API with the token:**
 
+```bash
+curl -s https://hakeem-api.example.internal/v1/orders \
+  -H 'X-Client-Token: Bearer eyJ…'
+```
+
+Error responses follow RFC 6749: `400 invalid_request`, `401 invalid_client`, `400 invalid_scope`, `429` with `Retry-After`.
+
+---
+
+<a name="the-package-guard-and-client"></a>
 ## The package (guard and client)
 
-```json
-"repositories": [{ "type": "vcs", "url": "<AuthSign repository URL>" }],
-"require": { "musab/authsign": "^1.0" }
+The package is installed in Hakeem API and in each portal with Composer:
+
+```bash
+composer require musab/authsign
 ```
 
-PHP 7.4+ with `ext-openssl` and `ext-json`, **no other runtime dependency**. A Composer install gets
-only `src/`, `autoload.php`, `composer.json`, `LICENSE` and this README
-(`.gitattributes` export-ignore). Yii integration: `AuthSign\Yii\ClientTokenFilter` (guard) and
-`AuthSign\Yii\AuthClient` (client); examples in `examples/yii-*-config.php`.
+No dependencies beyond PHP `ext-openssl` and `ext-json`. A Composer install includes only
+`src/`, `composer.json`, `LICENSE`, and this README (`.gitattributes` excludes everything else).
 
 ```php
-use AuthSign\Jwt\{KeyPair, Jwks, TokenBuilder, TokenVerifier};
+// Guard side (Hakeem API): verify a token locally.
+$verifier = new \AuthSign\Jwt\TokenVerifier(
+    \AuthSign\Jwt\Jwks::fromJson($jwksJson),
+    'https://auth.example.internal',
+    'hakeem-api'
+);
+$claims = $verifier->verify($token);       // throws on any problem
+$claims->scope()->grants('orders:read');   // true / false
 
-// Issuer side: sign a 10-minute access token for a client.
-$key   = KeyPair::generate('key-2026-12');
-$token = (new TokenBuilder($key))->issue('https://auth.example.internal', 'hakeem-api',
-             'orders-app', 'orders:read', 600);
-$jwks  = (new Jwks([$key]))->toJson();               // served at /.well-known/jwks.json
-
-// Guard side: verify locally against the JWKS.
-$verifier = new TokenVerifier(Jwks::fromJson($jwks), 'https://auth.example.internal', 'hakeem-api');
-$claims   = $verifier->verify($token);               // throws on anything unexpected
-$claims->scope()->grants('orders:read');
-```
-
-Try it without Composer: `php examples/demo.php` (issue, publish, verify) and
-`php examples/pilot/pilot.php` (key, client, token, revoke, audit).
-
-## Integration (Hakeem API and portals)
-
-Both sides install the package (see above) and read their values from the environment.
-
-**Protected API (e.g. Hakeem API): the guard.** Attach `ClientTokenFilter` as a behaviour of the base
-controller. It verifies the token locally (JWKS), checks the scope for the route and HTTP method, and
-polls the revocation list (≤ 60 s). Roll out with `mode` = `report` (log only), read the deny log, then
-switch to `enforce`. Full example: `examples/yii-hakeemapi-config.php`.
-
-```php
-'clientAuth' => [
-    'class'          => \AuthSign\Yii\ClientTokenFilter::class,
-    'issuer'         => getenv('AUTH_ISSUER_URL'),
-    'audience'       => getenv('AUTH_AUDIENCE'),
-    'jwksUrl'        => getenv('AUTH_ISSUER_URL') . '/.well-known/jwks.json',
-    'revocationsUrl' => getenv('AUTH_ISSUER_URL') . '/oauth/revocations',
-    'public'         => ['site/*'],                       // routes that need no token
-    'scopeOverridesFile' => '@common/config/scope-overrides.json', // exported from the dashboard
-    'cache'          => 'cache',
-    'mode'           => getenv('AUTH_MODE') ?: 'report',  // off | report | enforce
-],
-```
-
-**Calling application (portal, mobile backend, service): the client.** Register it in the dashboard,
-then configure `AuthClient`. It fetches a token with client_credentials, caches it until shortly before
-expiry, refreshes once for all workers, and retries once on `invalid_token`. The secret stays on the
-server; never put it in a mobile app or a JavaScript bundle. Full example: `examples/yii-consumer-config.php`.
-
-```php
-'authSign' => [
-    'class'        => \AuthSign\Yii\AuthClient::class,
-    'tokenUrl'     => getenv('AUTH_TOKEN_URL'),
-    'clientId'     => getenv('AUTH_CLIENT_ID'),
+// Client side (portal): issue and cache a token.
+$client = new \AuthSign\Yii\AuthClient([
+    'tokenUrl'     => 'https://auth.example.internal/oauth/token',
+    'clientId'     => 'my-portal',
     'clientSecret' => getenv('AUTH_CLIENT_SECRET'),
     'scope'        => 'orders:read',
     'cache'        => 'cache',
-    'mutex'        => 'mutex',
-],
-// usage: $headers['Authorization'] = 'Bearer ' . Yii::$app->authSign->token();
+]);
+$token = $client->token();   // fetched once, cached, auto-renewed
 ```
 
-The token proves **which application** is calling. Which **user** may do what stays with the user
-session and RBAC: a request is allowed only when the application scope and the user's role both allow it.
+---
 
+<a name="integration-hakeem-api-and-portals"></a>
+## Integration (Hakeem API and portals)
+
+### Hakeem API — adding the guard
+
+###### **Step 1**: Install the package
+
+```bash
+cd /var/www/html/hakeem-API/Web_Code/HakeemAPIs
+composer require musab/authsign
+```
+
+###### **Step 2**: Copy the integration file
+
+Copy [`examples/integrations/AuthSignGuard.php`](examples/integrations/AuthSignGuard.php)
+to `common/components/AuthSignGuard.php` in Hakeem API.
+
+###### **Step 3**: Attach the guard to each API version
+
+At the **end** of each version's `config/main.php`:
+
+```php
+return AuthSignGuard::attach($config, 'v1');
+```
+
+###### **Step 4**: Configure via `common/config/params.php`
+
+```php
+'authsign' => [
+    'mode'   => 'report',                        // start with report, switch to enforce later
+    'issuer' => 'https://auth.example.internal',
+    'public' => ['site/*', 'login/*'],           // routes that need no token
+],
+```
+
+Or use environment variables (override params):
+
+```env
+AUTHSIGN_ISSUER=https://auth.example.internal
+AUTHSIGN_MODE=report
+```
+
+###### **Step 5**: Roll out safely
+
+| Mode | Behaviour |
+|---|---|
+| `off` | Guard not attached — no change to existing behaviour |
+| `report` | Guard logs what it would refuse, but never blocks a request |
+| `enforce` | Guard blocks requests with no valid token or wrong scope |
+
+Start with `report`, read the deny log in the admin panel (*Access denied (API)*),
+fix any unexpected refusals, then switch to `enforce` one module at a time.
+
+---
+
+### Portals — getting and using tokens
+
+###### **Step 1**: Install the package
+
+```bash
+composer require musab/authsign
+```
+
+###### **Step 2**: Copy the integration file
+
+Copy [`examples/integrations/TokenManagement.php`](examples/integrations/TokenManagement.php)
+to `common/models/TokenManagement.php` in the portal.
+
+###### **Step 3**: Register a client in the admin panel
+
+Log in to the admin panel → **Clients** → **New client**.
+Copy the printed `client_id` and `client_secret` — the secret is shown only once.
+
+Each portal has two clients: one for **guest** users and one for **logged-in** users.
+
+###### **Step 4**: Configure via `common/config/params.php`
+
+```php
+'authsign' => [
+    'enabled'                => true,
+    'token_url'              => 'https://auth.example.internal/oauth/token',
+    'timeout'                => 5,
+    'public_client_id'       => 'my-portal-public',
+    'public_client_secret'   => getenv('AUTH_PUBLIC_SECRET'),
+    'private_client_id'      => 'my-portal-private',
+    'private_client_secret'  => getenv('AUTH_PRIVATE_SECRET'),
+],
+```
+
+Store the secrets in the server environment — never in Git.
+
+###### **Step 5**: Use in the portal
+
+```php
+// Before any API call — ensures a valid token is in the session.
+TokenManagement::generateToken('public');    // guest pages
+TokenManagement::generateToken('private');   // after login
+
+// On logout.
+TokenManagement::destroyToken();
+```
+
+`CallApi` automatically sends the token in the `webauthorization` header with every request.
+The token is cached in the session and renewed 30 seconds before it expires.
+
+---
+
+<a name="repository-layout"></a>
 ## Repository layout
 
 ```
 authsign/
-├── src/                     package: Jwt, Guard, Client, Issuer, Scope, Admin, Yii
-├── tests/                   package tests: php tests/run.php
-├── examples/                demo, pilot, Yii config examples
-├── docs/                    DESIGN.md, TODO.md, UPGRADE.md
+├── src/                         Package: Jwt, Guard, Client, Issuer, Scope, Yii integration
+├── tests/                       Package tests (php tests/run.php — no database needed)
+├── examples/
+│   ├── integrations/
+│   │   ├── AuthSignGuard.php    Integration file for Hakeem API
+│   │   └── TokenManagement.php  Integration file for portals
+│   ├── demo.php                 Issue, publish, verify (standalone demo)
+│   └── yii-*.php               Yii config examples
+├── docs/                        DESIGN.md, UPGRADE.md, TODO.md
 ├── CHANGELOG.md
-└── Web_Code/AuthSign/       service (Yii2 advanced)
-    ├── api/                 issuer endpoints        (web root: api/web)
-    ├── backend/             admin panel             (web root: backend/web)
-    ├── console/             ./yii commands, migrations (the schema) and the seeder
-    ├── common/              shared components and config
-    ├── .env.example         every configuration variable (copy to .env)
-    ├── environments/        dev / prod templates for ./init
-    ├── docker/              multi-node trial (2 issuers, 2 panels, LB, MySQL, Redis)
-    └── tests/               run-docker.sh (PHP 7.4 and 8.4)
+└── Web_Code/AuthSign/           Service (Yii2 advanced template)
+    ├── api/                     Issuer endpoints       (web root: api/web)
+    ├── backend/                 Admin panel            (web root: backend/web)
+    ├── console/                 ./yii commands + migrations
+    ├── common/                  Shared config and components
+    └── .env.example             All environment variables documented
 ```
 
+---
+
+<a name="testing"></a>
 ## Testing
 
 ```bash
-php tests/run.php                              # package: 186+ tests, pure PHP
-cd Web_Code/AuthSign && tests/run-docker.sh    # service: every suite on PHP 7.4 and 8.4 (throwaway MySQL + Redis)
-cd Web_Code/AuthSign/docker && KEEP=1 ./demo.sh   # multi-node trial: 27 checks, stays up on :8080 / :8081
+# Package tests — 186+ tests, pure PHP, no database:
+php tests/run.php
+
+# Full service tests on PHP 7.4 and 8.4 (Docker — throwaway MySQL + Redis):
+cd Web_Code/AuthSign && tests/run-docker.sh
+
+# Multi-node trial (2 issuers, 2 panels, load balancer, MySQL, Redis):
+cd Web_Code/AuthSign/docker && KEEP=1 ./demo.sh
+# Runs 27 checks then stays up at :8080 (issuer) / :8081 (admin panel).
+# Stop with: docker compose down  (add -v to delete its data)
 ```
 
-Stop the trial with `docker compose down` (add `-v` to delete its data).
+---
 
+<a name="releases"></a>
 ## Releases
 
-- Work happens on branch `auth-architecture-review`; `main` is updated only after team review.
-- Every change is listed in [CHANGELOG.md](CHANGELOG.md). Changes that need action on upgrade (config,
-  migrations, deploy order) are in [docs/UPGRADE.md](docs/UPGRADE.md).
-- Deploy order: run the migrations, upgrade the **service** first, wait `AUTH_MAX_TTL`, then upgrade the
-  guards.
-- Design and status: [docs/DESIGN.md](docs/DESIGN.md), [docs/TODO.md](docs/TODO.md). Service details:
-  [Web_Code/AuthSign/README.md](Web_Code/AuthSign/README.md) (English and Arabic).
+- Active branch: `auth-architecture-review`; merged into `main` after team review.
+- All changes are listed in [CHANGELOG.md](CHANGELOG.md).
+- Changes that need action on upgrade (config, migrations, deploy order) are in [docs/UPGRADE.md](docs/UPGRADE.md).
+- **Deploy order**: run migrations first, then upgrade the **service**, wait `AUTH_MAX_TTL` seconds, then upgrade the guards.
 
+---
+
+<a name="references"></a>
 ## References
 
 - OAuth 2.0 Client Credentials Grant — [RFC 6749 §4.4](https://datatracker.ietf.org/doc/html/rfc6749#section-4.4)
-- JWT Profile for OAuth 2.0 Access Tokens — [RFC 9068](https://datatracker.ietf.org/doc/html/rfc9068)
-- JSON Web Token — [RFC 7519](https://datatracker.ietf.org/doc/html/rfc7519); JSON Web Key — [RFC 7517](https://datatracker.ietf.org/doc/html/rfc7517)
-- Token Introspection — [RFC 7662](https://datatracker.ietf.org/doc/html/rfc7662); Authorization Server Metadata — [RFC 8414](https://datatracker.ietf.org/doc/html/rfc8414)
-- OAuth 2.0 Security Best Current Practice — [RFC 9700](https://datatracker.ietf.org/doc/html/rfc9700)
-- Yii 2 advanced template — <https://www.yiiframework.com/extension/yiisoft/yii2-app-advanced>
+- JWT for OAuth 2.0 Access Tokens — [RFC 9068](https://datatracker.ietf.org/doc/html/rfc9068)
+- Token Introspection — [RFC 7662](https://datatracker.ietf.org/doc/html/rfc7662)
+- Authorization Server Metadata — [RFC 8414](https://datatracker.ietf.org/doc/html/rfc8414)
+- AuthSign service config — [Web_Code/AuthSign/README.md](Web_Code/AuthSign/README.md)
