@@ -50,8 +50,7 @@ return [
             'class' => \common\components\Request::class,
             // Shared by every dashboard node; required (the app refuses to start without it).
             'cookieValidationKey' => (string) Env::get('AUTH_SERVER_COOKIE_KEY', ''),
-            // Routing never depends on SCRIPT_NAME (differs between Apache, nginx+FPM, php -S).
-            'scriptUrl' => '/index.php',
+            'scriptUrl' => $base . '/index.php',
             'baseUrl' => $base,
             'stripPrefix' => $base,
             'csrfParam' => '_csrf-backend',

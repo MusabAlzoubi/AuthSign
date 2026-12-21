@@ -158,7 +158,8 @@ A client with no scope can call nothing (deny by default).
 
   ```bash
   cp .env.example .env
-  chmod 640 .env   # owner = deploy user, group = www-data
+  chown <deploy-user>:www-data .env
+  chmod 640 .env   # readable by owner and www-data; not visible to others
   ```
 
   Minimum required values in `.env`:
@@ -223,6 +224,34 @@ A client with no scope can call nothing (deny by default).
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule . index.php [L]
+  ```
+
+  Apache must permit `.htaccess` files. Add `AllowOverride All` to the directory block in your
+  vhost config (or in a conf-available snippet for local development):
+
+  ```apache
+  <Directory /path/to/backend/web>
+      Options FollowSymLinks
+      AllowOverride All
+      Require all granted
+  </Directory>
+  ```
+
+  The default Ubuntu/Debian Apache config ships with `AllowOverride None`, which silently
+  ignores `.htaccess` and causes every route except the homepage to return 404.
+
+  After adding the snippet, enable it and reload:
+
+  ```bash
+  sudo a2enconf authsign   # or reload the vhost that contains the Directory block
+  sudo systemctl reload apache2
+  ```
+
+  Also fix the runtime cache directory permissions before first login — AuthSign's `SecurePath`
+  security check rejects directories writable by group or others:
+
+  ```bash
+  chmod 700 Web_Code/AuthSign/backend/runtime/authsign-cache
   ```
 
   ###### **Step 9**: Import the scope catalog

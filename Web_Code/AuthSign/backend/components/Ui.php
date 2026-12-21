@@ -13,7 +13,12 @@ final class Ui
 {
     public static function url(string $path): string
     {
-        return Env::adminBase() . $path;
+        $base = Env::adminBase();
+        // Static files served directly by Apache (no routing through index.php)
+        if ($path !== '' && preg_match('#^/(css|js|fonts|vendor)(/|$)#', $path)) {
+            return $base . $path;
+        }
+        return $base . '/index.php' . $path;
     }
 
     public static function csrf(): string

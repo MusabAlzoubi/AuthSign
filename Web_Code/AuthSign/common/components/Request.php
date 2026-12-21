@@ -45,6 +45,7 @@ class Request extends \yii\web\Request
     {
         $path = rtrim(parse_url($requestUri, PHP_URL_PATH) ?: '/', '/');
 
-        return '/' . ltrim(preg_replace('#^.*/index\.php#', '', $path) ?: $path, '/');
+        $stripped = preg_replace('#^.*/index\.php#', '', $path);
+        return '/' . ltrim($stripped !== null ? $stripped : $path, '/');
     }
 }
